@@ -64,11 +64,18 @@ Two more owned areas sit outside `src/`, with owners and checks like any Layer:
   Vite, Vitest, Playwright and Storybook config, `package.json` and `pnpm-lock.yaml`, the repo-root tests, and
   `.claude/settings.json` (it guards the Together key, ADR 0005).
 
-`task check` runs the checks of each area a change touches versus main. A change to core, shared or the Guard files
-could break every Layer, so it runs the `check:<layer>` of every Layer whose folder holds more than its README, then
-the end-to-end suite. A change to app, pages or `e2e/`
-runs the end-to-end suite after its Layer checks; any other Layer runs only its own check. A change to the rules
-themselves never passes as "no areas touched".
+`task check` runs the checks of each area a change touches versus main, and of every Layer that may import a touched
+Layer, directly or through another Layer (types-only imports count), read from the one list in
+`.dependency-cruiser.cjs` (`node .dependency-cruiser.cjs hooks` prints them): a change to the components runs the
+checks of components, widgets, pages and app, and none of the server side; a change to the hooks reaches the widgets'
+and pages' stories, so it cannot break them unnoticed; a change to the server runs server, infrastructure and app. App
+may import every Layer, so its small check runs with every Layer change and proves the wiring. The fakes, which only
+tests and stories import, run only their own check, which already runs every test and story that uses them. Letting a
+Layer import one more Layer in the rules is all it takes for its check to follow. A change to core, shared or the
+Guard files could break every Layer, so it runs the `check:<layer>` of every Layer whose folder holds more than its
+README. The end-to-end suite runs after the Layer checks when app, pages or `e2e/` themselves changed, or core, shared
+or the Guard files did: never because an import reached app or pages. A change to the rules themselves never passes as
+"no areas touched".
 
 ## Considered options
 

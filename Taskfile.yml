@@ -64,14 +64,16 @@ tasks:
               -e 's|^e2e/.*|e2e|p' \
               -e 's#^(\.dependency-cruiser\.cjs|Taskfile\.yml|tsconfig[^/]*\.json|eslint\.config\.[^/]*|vite\.config\.[^/]*|vitest\.config\.[^/]*|playwright\.config\.[^/]*|\.storybook/.*|package\.json|pnpm-lock\.yaml|[^/]*\.test\.ts|\.claude/settings\.json)$#guard#p' \
             | sort -u
-      # The Layers to check: every Layer with more than its README when core, shared or guard changed, since every
-      # Layer depends on them (`task boundaries` fails a folder under src/ that is in no Layer); otherwise only the
-      # touched ones
+      # The Layers to check, of those whose folder holds more than their README: every Layer when core, shared or
+      # guard changed, since every Layer depends on them (`task boundaries` fails a folder under src/ that is in no
+      # Layer); otherwise the touched Layers and every Layer that may import one of them, from the boundaries rules
+      # (ADR 0006)
       LAYERS:
         sh: |
+          layers=$(ls -d src/*/* | grep -v '/README\.md$' | cut -d/ -f2 | uniq)
           if echo '{{.TOUCHED}}' | grep -qxE 'core|shared|guard'
-          then ls -d src/*/* | grep -v '/README\.md$' | cut -d/ -f2 | uniq
-          else echo '{{.TOUCHED}}' | grep -vxE 'e2e|guard' || true
+          then echo "$layers"
+          else echo "$layers" | grep -xF "$(node .dependency-cruiser.cjs {{.TOUCHED | catLines}})" || true
           fi
     cmds:
       - task: lint
@@ -81,9 +83,10 @@ tasks:
         silent: true
       - for: { var: LAYERS }
         task: check:{{.ITEM}}
-      # The end-to-end suite drives the pages through the app, so it runs when it changed or either of them is checked.
+      # The end-to-end suite drives the pages through the app, so it runs when it, the app or the pages changed, or core,
+      # shared or guard, which every Layer depends on; never because an import reached the app or the pages.
       - task: e2e
-        if: printf '%s\n' '{{.LAYERS}}' '{{.TOUCHED}}' | grep -qxE 'app|pages|e2e'
+        if: printf '%s\n' '{{.TOUCHED}}' | grep -qxE 'app|pages|e2e|core|shared|guard'
 
   check:core:
     desc: Check the core layer (every test that runs its contract tests; core has no tests of its own)

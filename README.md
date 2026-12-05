@@ -16,7 +16,8 @@ for this project.
 
 `pnpm install`, then `task --list` for the commands (`task dev`, `task test`, `task lint`). `task check` says
 whether a change is OK: lint, boundaries and the repo-root tests, then `check:<layer>` for each Layer the change
-touches versus main (uncommitted work included), then `task e2e` if app, pages or `e2e/` is touched. A change to core,
+touches versus main (uncommitted work included) and each Layer that may import one of them, then `task e2e` if app,
+pages or `e2e/` is touched. A change to core,
 shared or the Guard files (the rules, the tools' config, `package.json`, the repo-root tests) runs every
 `check:<layer>`, then `task e2e` ([ADR 0006](./.docs/adr/0006-layers.md)).
 

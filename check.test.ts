@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const repo = import.meta.dirname
 const taskfile = readFileSync(join(repo, 'Taskfile.yml'), 'utf8')
+const boundaryRules = readFileSync(join(repo, '.dependency-cruiser.cjs'), 'utf8')
 
 // A fake pnpm stands in for the real checks: it prints what it was asked to run, and fails when that names
 // the path in $FAILING.
@@ -33,11 +34,26 @@ function write(files: Record<string, string>) {
   }
 }
 
-/** A throwaway git repo with this Taskfile and a file in every layer, committed on the given branch. */
+/** A throwaway git repo with this Taskfile, these boundaries rules and a file in every layer, committed on the given
+ * branch. */
 function givenRepoOn(branch: string) {
   root = mkdtempSync(join(tmpdir(), 'check-'))
   copyFileSync(join(repo, 'Taskfile.yml'), join(root, 'Taskfile.yml'))
-  const layers = ['core', 'shared', 'features', 'clients', 'server', 'hooks', 'components', 'widgets', 'pages', 'app', 'fakes']
+  copyFileSync(join(repo, '.dependency-cruiser.cjs'), join(root, '.dependency-cruiser.cjs'))
+  const layers = [
+    'core',
+    'shared',
+    'features',
+    'clients',
+    'server',
+    'infrastructure',
+    'hooks',
+    'components',
+    'widgets',
+    'pages',
+    'app',
+    'fakes',
+  ]
   write({ 'README.md': '# repo\n', ...Object.fromEntries(layers.map((l) => [`src/${l}/index.ts`, `// ${l}\n`])) })
   git('init', '-q', '-b', branch)
   git('add', '.')
@@ -86,6 +102,10 @@ const fakesCheck = 'ran: pnpm vitest related --run src/fakes/index.ts'
 const clientsCheck = 'ran: pnpm vitest related --run --project unit src/clients/index.ts'
 // Every test that uses the server, its own and the app's run of the client against its own Assistant API included.
 const serverCheck = 'ran: pnpm vitest related --run --project unit src/server/index.ts'
+// Every test that uses infrastructure, its Adapters' Contract tests included.
+const infrastructureCheck = 'ran: pnpm vitest related --run --project unit src/infrastructure/index.ts'
+// The checks a change to hooks runs: its own and those of the Layers built on it, in the order of their folders.
+const onHooks = [testsAndStoriesCheck('app'), unitCheck('hooks'), testsAndStoriesCheck('pages'), storyCheck('widgets')]
 // Every Layer's check, in the order of their folders.
 const everyLayerCheck = [
   testsAndStoriesCheck('app'),
@@ -95,6 +115,7 @@ const everyLayerCheck = [
   fakesCheck,
   unitCheck('features'),
   unitCheck('hooks'),
+  infrastructureCheck,
   testsAndStoriesCheck('pages'),
   serverCheck,
   unitCheck('shared'),
@@ -164,7 +185,7 @@ describe('task check', () => {
     expect(ran(output)).toEqual([...alwaysOn, ...everyLayerCheck, e2e])
   })
 
-  it('runs only the hooks check, and no end-to-end suite, when only src/hooks changed', () => {
+  it('runs the checks of hooks and of the Layers built on it, widgets, pages and app, and no end-to-end suite, when only src/hooks changed', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'src/hooks/index.ts': '// v2\n' })
@@ -173,7 +194,54 @@ describe('task check', () => {
 
     expect(passed).toBe(true)
     expect(output).toContain('Touched areas: hooks')
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks')])
+    expect(ran(output)).toEqual([...alwaysOn, ...onHooks])
+  })
+
+  it('runs the checks of components and of the Layers built on it, widgets, pages and app, and nothing of the server side, nor the end-to-end suite, when only src/components changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/components/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: components')
+    expect(ran(output)).toEqual([
+      ...alwaysOn,
+      testsAndStoriesCheck('app'),
+      storyCheck('components'),
+      testsAndStoriesCheck('pages'),
+      storyCheck('widgets'),
+    ])
+  })
+
+  it('runs the checks of pages and app, then the end-to-end suite, when only src/pages changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/pages/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), testsAndStoriesCheck('pages'), e2e])
+  })
+
+  it('runs the check of a Layer the boundaries rules newly let import a changed Layer, with no other file edited', () => {
+    givenRepoOnMain()
+    // The base lets features import clients too.
+    commit({
+      '.dependency-cruiser.cjs': boundaryRules.replace(
+        "features: {\n    imports: ['core', 'shared'],",
+        "features: {\n    imports: ['core', 'shared', 'clients'],",
+      ),
+    })
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/clients/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), clientsCheck, unitCheck('features'), ...onHooks.slice(1)])
   })
 
   it('runs the end-to-end suite, and no Layer check, when only e2e changed', () => {
@@ -188,7 +256,7 @@ describe('task check', () => {
     expect(ran(output)).toEqual([...alwaysOn, e2e])
   })
 
-  it('checks features with its Vitest tests', () => {
+  it('checks features with its Vitest tests, and the Layers built on it: hooks, widgets, pages and app', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'src/features/index.ts': '// v2\n' })
@@ -196,10 +264,10 @@ describe('task check', () => {
     const { passed, output } = taskCheck()
 
     expect(passed).toBe(true)
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('features')])
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), unitCheck('features'), ...onHooks.slice(1)])
   })
 
-  it('checks the server with every test that uses it, such as the client against the app, without starting the app', () => {
+  it('checks the server with every test that uses it, and the Layers that may import it, infrastructure and app, and nothing of the UI side', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'src/server/index.ts': '// v2\n' })
@@ -208,7 +276,7 @@ describe('task check', () => {
 
     expect(passed).toBe(true)
     expect(output).toContain('Touched areas: server')
-    expect(ran(output)).toEqual([...alwaysOn, serverCheck])
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), infrastructureCheck, serverCheck])
   })
 
   it('checks the clients with every test that uses them, such as the client against the app, without starting a server', () => {
@@ -220,10 +288,10 @@ describe('task check', () => {
 
     expect(passed).toBe(true)
     expect(output).toContain('Touched areas: clients')
-    expect(ran(output)).toEqual([...alwaysOn, clientsCheck])
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), clientsCheck])
   })
 
-  it('checks the fakes with every test and story that uses them, their own contract tests included', () => {
+  it('checks the fakes with every test and story that uses them, their own contract tests included, and no other Layer', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'src/fakes/index.ts': '// v2\n' })
@@ -244,7 +312,7 @@ describe('task check', () => {
 
     expect(passed).toBe(true)
     expect(output).toContain('Touched areas: hooks widgets')
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks'), storyCheck('widgets')])
+    expect(ran(output)).toEqual([...alwaysOn, ...onHooks])
   })
 
   it('runs only the always-on checks and reports no areas touched when only files outside every owned area changed', () => {
@@ -268,7 +336,7 @@ describe('task check', () => {
 
     expect(passed).toBe(true)
     expect(output).toContain('Touched areas: hooks')
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks')])
+    expect(ran(output)).toEqual([...alwaysOn, ...onHooks])
   })
 
   it('fails and names the layer when a touched layer check fails', () => {
@@ -288,7 +356,14 @@ describe('task check', () => {
     const { output } = taskCheck()
 
     expect(output).toContain('Touched areas: components pages')
-    expect(ran(output)).toEqual([...alwaysOn, storyCheck('components'), testsAndStoriesCheck('pages'), e2e])
+    expect(ran(output)).toEqual([
+      ...alwaysOn,
+      testsAndStoriesCheck('app'),
+      storyCheck('components'),
+      testsAndStoriesCheck('pages'),
+      storyCheck('widgets'),
+      e2e,
+    ])
   })
 
   it('runs the end-to-end suite once, after the layer checks, when the app and pages layers changed', () => {
@@ -323,7 +398,7 @@ describe('task check', () => {
 
     const { output } = taskCheck()
 
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks')])
+    expect(ran(output)).toEqual([...alwaysOn, ...onHooks])
   })
 
   it('counts files with non-ASCII names, committed or untracked', () => {
