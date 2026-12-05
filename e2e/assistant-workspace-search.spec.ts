@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page, type Request } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // You drive the Workspace search too (assistant ticket 03).
-
-// Every search takes 2 seconds / fails while these files exist in the repo root (see src/features/search.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.search-slow')
-const failFlag = join(import.meta.dirname, '..', '.search-fails')
 
 const workspace = (page: Page) => page.getByRole('region', { name: 'Workspace' })
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
@@ -15,7 +10,7 @@ const searchBox = (page: Page) => workspace(page).getByRole('searchbox', { name:
 const results = (page: Page) => workspace(page).getByRole('listitem')
 const searching = (page: Page) => workspace(page).getByRole('status')
 
-// What the fixture documents hold for these Queries (src/features/documents.ts), in order.
+// What the fixture documents hold for these Queries (src/server/documents.ts), in order.
 const policyTitles = [
   'Annual Leave Policy',
   'Remote Working Policy',
@@ -59,10 +54,7 @@ async function showingPolicy(page: Page) {
 const isEdit = (request: Request) => request.method() === 'PUT' && request.url().includes('/api/assistant/workspaces/')
 const isQuestion = (request: Request) => request.url().endsWith('/api/assistant/questions')
 
-test.afterEach(() => {
-  rmSync(slowFlag, { force: true })
-  rmSync(failFlag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test.describe('Typing in the Workspace search', () => {
   test('changing the box to "report" shows "Searching…", then the results for "report", and the chat does not change', async ({
@@ -71,7 +63,7 @@ test.describe('Typing in the Workspace search', () => {
     await showingPolicy(page)
     const questions: Request[] = []
     page.on('request', (request) => isQuestion(request) && questions.push(request))
-    writeFileSync(slowFlag, '')
+    setDevSwitch('search.slow', true)
 
     await searchBox(page).fill('report')
 
@@ -155,12 +147,12 @@ test.describe("The user's search fails", () => {
     page,
   }) => {
     await showingPolicy(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('search.fails', true)
 
     await searchBox(page).fill('report')
 
     await expect(workspace(page).getByText('Search failed, try again')).toBeVisible()
-    rmSync(failFlag)
+    setDevSwitch('search.fails', false)
     await workspace(page).getByRole('button', { name: 'Retry' }).click()
     await expect(results(page)).toHaveText(reportTitles.map((title) => new RegExp(title)))
     await expect(workspace(page).getByText('Search failed, try again')).toBeHidden()

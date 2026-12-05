@@ -24,6 +24,20 @@ export type AssistantEvent =
   // kept the user's state and sends the assistant's change as a Proposal instead.
   | WorkspaceProposal
 
+// Every type of Event the Assistant API sends.
+export const assistantEventTypes: readonly AssistantEvent['type'][] = [
+  'conversation.start',
+  'message.start',
+  'text.delta',
+  'thinking.delta',
+  'step.start',
+  'step.end',
+  'message.end',
+  'error',
+  'workspace.update',
+  'workspace.proposal',
+]
+
 // The whole state of the Widget in the Workspace, as the Assistant API holds it, named by `widget`. Search: its Query
 // and the documents the Query found.
 export type Widget = { widget: 'search'; query: string; results: Document[] }

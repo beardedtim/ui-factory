@@ -1,9 +1,5 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-
-// Every search fails while this file exists in the repo root (see src/features/search.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.search-fails')
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // The fixture documents whose title or snippet contains "policy" / "report", ignoring case, in order.
 const policyTitles = [
@@ -45,7 +41,7 @@ async function expectOnly(page: Page, message: string) {
   await expect(results(page)).toHaveCount(0)
 }
 
-test.afterEach(() => rmSync(failFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test.describe('Search, as in foundations ticket 06', () => {
   test('typing "policy" shows, after a short pause, every matching document with its title, type and snippet', async ({
@@ -140,7 +136,7 @@ test.describe('Search states, as in foundations ticket 07', () => {
     page,
   }) => {
     await open(page, '/search')
-    writeFileSync(failFlag, '')
+    setDevSwitch('search.fails', true)
 
     await type(page, 'policy')
 
@@ -150,10 +146,10 @@ test.describe('Search states, as in foundations ticket 07', () => {
 
   test('once searches work again, clicking Retry shows the results for "policy"', async ({ page }) => {
     await open(page, '/search')
-    writeFileSync(failFlag, '')
+    setDevSwitch('search.fails', true)
     await type(page, 'policy')
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-    rmSync(failFlag)
+    setDevSwitch('search.fails', false)
 
     await page.getByRole('button', { name: 'Retry' }).click()
 

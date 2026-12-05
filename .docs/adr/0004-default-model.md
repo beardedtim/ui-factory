@@ -33,7 +33,7 @@ asked 3 rounds over, in new Conversations, one model loaded at a time (loading i
 
 ## Results
 
-2026-12-05, 3 rounds of 6 Questions (`.verification/assistant-engine/06-best-model-for-this-machine/comparison-output.txt`).
+2026-12-05, 3 rounds of 6 Questions (`.verification/.archive/assistant-engine/06-best-model-for-this-machine/comparison-output.txt`).
 That run scored two of `gpt-oss:20b`'s answers to "which of those is newest?" wrong, though both name the Annual
 Report 2025: it wrote a narrow no-break space in "Report 2025", which the scoring then missed and now ignores. They
 are counted right below (16/18 became 18/18; per Question, 1/3 became 3/3); everything else is as the run printed it.

@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const repo = import.meta.dirname
+const taskfile = readFileSync(join(repo, 'Taskfile.yml'), 'utf8')
 
 // A fake pnpm stands in for the real checks: it prints what it was asked to run, and fails when that names
 // the path in $FAILING.
@@ -36,7 +37,7 @@ function write(files: Record<string, string>) {
 function givenRepoOn(branch: string) {
   root = mkdtempSync(join(tmpdir(), 'check-'))
   copyFileSync(join(repo, 'Taskfile.yml'), join(root, 'Taskfile.yml'))
-  const layers = ['core', 'features', 'hooks', 'components', 'widgets', 'pages', 'app']
+  const layers = ['core', 'shared', 'features', 'clients', 'server', 'hooks', 'components', 'widgets', 'pages', 'app', 'fakes']
   write({ 'README.md': '# repo\n', ...Object.fromEntries(layers.map((l) => [`src/${l}/index.ts`, `// ${l}\n`])) })
   git('init', '-q', '-b', branch)
   git('add', '.')
@@ -73,12 +74,60 @@ const alwaysOn = [
   'ran: pnpm boundaries',
   'ran: pnpm vitest run --project unit --exclude src/**',
 ]
-const unitCheck = (layer: string) => `ran: pnpm vitest run --project unit --passWithNoTests src/${layer}`
+const unitCheck = (layer: string) => `ran: pnpm vitest run --project unit src/${layer}`
 const e2e = 'ran: pnpm e2e'
-const storyCheck = (layer: string) => `ran: pnpm vitest run --project storybook --passWithNoTests src/${layer}`
+// Every test, in any Layer, that runs one of core's Contract tests.
+const contractTests = 'ran: pnpm vitest related --run --project unit src/core/*.contract.ts'
+const storyCheck = (layer: string) => `ran: pnpm vitest run --project storybook src/${layer}`
+const testsAndStoriesCheck = (layer: string) => `ran: pnpm vitest run src/${layer}`
+// Every test and story that uses the fakes, their own included.
+const fakesCheck = 'ran: pnpm vitest related --run src/fakes/index.ts'
+// Every test that uses the clients, their own and the app's run of the client against its own Assistant API included.
+const clientsCheck = 'ran: pnpm vitest related --run --project unit src/clients/index.ts'
+// Every test that uses the server, its own and the app's run of the client against its own Assistant API included.
+const serverCheck = 'ran: pnpm vitest related --run --project unit src/server/index.ts'
+// Every Layer's check, in the order of their folders.
+const everyLayerCheck = [
+  testsAndStoriesCheck('app'),
+  clientsCheck,
+  storyCheck('components'),
+  contractTests,
+  fakesCheck,
+  unitCheck('features'),
+  unitCheck('hooks'),
+  testsAndStoriesCheck('pages'),
+  serverCheck,
+  unitCheck('shared'),
+  storyCheck('widgets'),
+]
 
 describe('task check', () => {
-  it('runs lint, boundaries and the repo-root tests, then only the core check when only src/core changed', () => {
+  it.each([
+    ['.dependency-cruiser.cjs', '// edited\n'],
+    ['Taskfile.yml', taskfile + '# edited\n'],
+    ['tsconfig.json', '{}\n'],
+    ['eslint.config.js', '// edited\n'],
+    ['vite.config.ts', '// edited\n'],
+    ['vitest.config.ts', '// edited\n'],
+    ['playwright.config.ts', '// edited\n'],
+    ['.storybook/main.ts', '// edited\n'],
+    ['package.json', '{}\n'],
+    ['pnpm-lock.yaml', '# edited\n'],
+    ['boundaries.test.ts', '// edited\n'],
+    ['.claude/settings.json', '{}\n'],
+  ])('reports the guard area as touched, and runs every check, then the end-to-end suite, when %s changed', (file, contents) => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ [file]: contents })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: guard')
+    expect(ran(output)).toEqual([...alwaysOn, ...everyLayerCheck, e2e])
+  })
+
+  it('runs every check, then the end-to-end suite, when only src/core changed', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'src/core/index.ts': '// v2\n' })
@@ -86,8 +135,104 @@ describe('task check', () => {
     const { passed, output } = taskCheck()
 
     expect(passed).toBe(true)
-    expect(output).toContain('Touched layers: core')
-    expect(ran(output)).toEqual([...alwaysOn, unitCheck('core')])
+    expect(output).toContain('Touched areas: core')
+    expect(ran(output)).toEqual([...alwaysOn, ...everyLayerCheck, e2e])
+  })
+
+  it('runs every check, then the end-to-end suite, when only src/shared changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/shared/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, ...everyLayerCheck, e2e])
+  })
+
+  it('skips a Layer whose folder holds only its README when it runs every check', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({
+      'Taskfile.yml': taskfile + '\n  check:engines:\n    cmd: pnpm vitest run src/engines\n',
+      'src/engines/README.md': '# engines\n',
+    })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, ...everyLayerCheck, e2e])
+  })
+
+  it('runs only the hooks check, and no end-to-end suite, when only src/hooks changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/hooks/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: hooks')
+    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks')])
+  })
+
+  it('runs the end-to-end suite, and no Layer check, when only e2e changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'e2e/search.spec.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: e2e')
+    expect(ran(output)).toEqual([...alwaysOn, e2e])
+  })
+
+  it('checks features with its Vitest tests', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/features/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, unitCheck('features')])
+  })
+
+  it('checks the server with every test that uses it, such as the client against the app, without starting the app', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/server/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: server')
+    expect(ran(output)).toEqual([...alwaysOn, serverCheck])
+  })
+
+  it('checks the clients with every test that uses them, such as the client against the app, without starting a server', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/clients/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: clients')
+    expect(ran(output)).toEqual([...alwaysOn, clientsCheck])
+  })
+
+  it('checks the fakes with every test and story that uses them, their own contract tests included', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/fakes/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: fakes')
+    expect(ran(output)).toEqual([...alwaysOn, fakesCheck])
   })
 
   it('checks hooks and widgets when both changed', () => {
@@ -98,11 +243,11 @@ describe('task check', () => {
     const { passed, output } = taskCheck()
 
     expect(passed).toBe(true)
-    expect(output).toContain('Touched layers: hooks widgets')
+    expect(output).toContain('Touched areas: hooks widgets')
     expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks'), storyCheck('widgets')])
   })
 
-  it('runs only the always-on checks and reports no layers touched when only files outside src changed', () => {
+  it('runs only the always-on checks and reports no areas touched when only files outside every owned area changed', () => {
     givenRepoOnMain()
     git('switch', '-q', '-c', 'work')
     commit({ 'README.md': '# repo, edited\n' })
@@ -110,8 +255,20 @@ describe('task check', () => {
     const { passed, output } = taskCheck()
 
     expect(passed).toBe(true)
-    expect(output).toContain('No layers touched')
+    expect(output).toContain('No areas touched')
     expect(ran(output)).toEqual(alwaysOn)
+  })
+
+  it("does not check a layer when only its README changed", () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/shared/README.md': '# shared\n', 'src/hooks/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(output).toContain('Touched areas: hooks')
+    expect(ran(output)).toEqual([...alwaysOn, unitCheck('hooks')])
   })
 
   it('fails and names the layer when a touched layer check fails', () => {
@@ -130,8 +287,8 @@ describe('task check', () => {
 
     const { output } = taskCheck()
 
-    expect(output).toContain('Touched layers: components pages')
-    expect(ran(output)).toEqual([...alwaysOn, storyCheck('components'), 'ran: pnpm vitest run --passWithNoTests src/pages', e2e])
+    expect(output).toContain('Touched areas: components pages')
+    expect(ran(output)).toEqual([...alwaysOn, storyCheck('components'), testsAndStoriesCheck('pages'), e2e])
   })
 
   it('runs the end-to-end suite once, after the layer checks, when the app and pages layers changed', () => {
@@ -142,7 +299,7 @@ describe('task check', () => {
     const { passed, output } = taskCheck()
 
     expect(passed).toBe(true)
-    expect(ran(output)).toEqual([...alwaysOn, 'ran: pnpm vitest run --passWithNoTests src/app', 'ran: pnpm vitest run --passWithNoTests src/pages', e2e])
+    expect(ran(output)).toEqual([...alwaysOn, testsAndStoriesCheck('app'), testsAndStoriesCheck('pages'), e2e])
   })
 
   it('fails when the end-to-end suite fails', () => {
@@ -177,7 +334,7 @@ describe('task check', () => {
 
     const { output } = taskCheck()
 
-    expect(output).toContain('Touched layers: core hooks')
+    expect(output).toContain('Touched areas: core hooks')
   })
 
   it('counts both layers when a file moves from one layer to another', () => {
@@ -188,7 +345,7 @@ describe('task check', () => {
 
     const { output } = taskCheck()
 
-    expect(output).toContain('Touched layers: features hooks')
+    expect(output).toContain('Touched areas: features hooks')
   })
 
   it('fails without running any check when there is no main branch to compare against', () => {
@@ -201,4 +358,18 @@ describe('task check', () => {
     expect(output).toContain('Command "git merge-base main HEAD" failed')
     expect(ran(output)).toEqual([])
   })
+})
+
+describe('a Layer check', () => {
+  it('fails when the Layer has no tests, saying it found none', () => {
+    givenRepoOnMain()
+    for (const file of ['vitest.config.ts', 'package.json']) copyFileSync(join(repo, file), join(root, file))
+    cpSync(join(repo, '.storybook'), join(root, '.storybook'), { recursive: true })
+    symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'))
+
+    const run = spawnSync('task', ['check:pages'], { cwd: root, encoding: 'utf8', env })
+
+    expect(run.status).not.toBe(0)
+    expect(run.stdout + run.stderr).toContain('No test files found')
+  }, 60_000)
 })

@@ -1,0 +1,18 @@
+## 1: ls src/features
+conversation.test.ts
+conversation.ts
+README.md
+searchState.test.ts
+searchState.ts
+workspace.test.ts
+workspace.ts
+## 2
+✔ no dependency violations found (159 modules, 471 dependencies cruised)
+
+34:  server: {
+35-    imports: ['core', 'shared'],
+36-    packages: ['node:*', 'yaml'], // yaml: the Dev switches file
+37-    tests: ['vitest'],
+## 3: task check:server
+ Test Files  9 passed (9)
+      Tests  171 passed (171)

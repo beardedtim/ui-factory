@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Markdown replies (assistant ticket 08).
-
-// While this file exists in the repo root, each Event of the stream comes 300 milliseconds after the one before (see
-// src/features/assistant.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const send = (page: Page) => page.getByRole('button', { name: 'Send' })
@@ -63,7 +58,7 @@ async function expectFormatted(page: Page) {
   await expect(answer).not.toContainText(/\*|`|\||#|\]\(/)
 }
 
-test.afterEach(() => rmSync(slowFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test.describe('Formatted reply', () => {
   test('asking "show me formatting" shows a heading, bold and italic text, both lists, inline code, a code block, a table and a link, all formatted', async ({
@@ -119,7 +114,7 @@ test.describe('Formatting while streaming', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     const seen = await recordReply(page)
 
     await ask(page, 'show me formatting')

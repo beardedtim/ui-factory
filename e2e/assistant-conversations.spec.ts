@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Conversations you can come back to (assistant ticket 05).
-
-// Every request to the Assistant API fails while this file exists in the repo root (see
-// src/features/assistant.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.assistant-fails')
 
 const history = (page: Page) => page.getByRole('complementary', { name: 'History' })
 const historyToggle = (page: Page) => history(page).getByRole('button', { name: 'History' })
@@ -23,7 +18,7 @@ const results = (page: Page) => workspace(page).getByRole('listitem')
 // The address of a Conversation the API made.
 const conversationUrl = /\/assistant\/[0-9a-f-]{36}$/
 
-// What the fixture documents hold for these Queries (src/features/documents.ts), in order.
+// What the fixture documents hold for these Queries (src/server/documents.ts), in order.
 const policyTitles = [
   'Annual Leave Policy',
   'Remote Working Policy',
@@ -80,7 +75,7 @@ async function expectSearch(page: Page, query: string, titles: string[]) {
 
 const bounds = async (locator: Locator) => (await locator.boundingBox())!
 
-test.afterEach(() => rmSync(failFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test.describe('A new conversation gets its own address', () => {
   test('asking "search for policy" on /assistant moves to /assistant/<id>, and History lists it, titled "search for policy", marked current', async ({
@@ -260,13 +255,13 @@ test.describe('History fails to load', () => {
   test('while the API fails, History says "Couldn\'t load conversations" with Retry; once it is back, Retry and the chat work', async ({
     page,
   }) => {
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
     await open(page)
 
     await expect(history(page)).toContainText("Couldn't load conversations")
     await expect(box(page)).toBeVisible()
 
-    rmSync(failFlag)
+    setDevSwitch('assistant.fails', false)
     await history(page).getByRole('button', { name: 'Retry' }).click()
 
     await expect(history(page)).not.toContainText("Couldn't load conversations")

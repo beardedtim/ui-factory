@@ -12,7 +12,7 @@ const messages = (page: Page) => page.getByRole('list', { name: 'Messages' }).ge
 const searchBox = (page: Page) => workspace(page).getByRole('searchbox', { name: 'Search' })
 const results = (page: Page) => workspace(page).getByRole('listitem')
 
-// What the fixture documents hold for these Queries (src/features/documents.ts), in order.
+// What the fixture documents hold for these Queries (src/server/documents.ts), in order.
 const policyTitles = [
   'Annual Leave Policy',
   'Remote Working Policy',

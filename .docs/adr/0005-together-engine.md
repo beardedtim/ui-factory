@@ -2,7 +2,7 @@
 
 With `ASSISTANT_ENGINE=together`, a model on Together AI writes the Replies, as one more Engine behind the app's own
 Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the Engine selection point
-(`src/features/assistantEngine.server.ts`) and the Together Engine (`src/features/together.server.ts`) know about
+(`src/server/assistantEngine.server.ts`) and the Together Engine (`src/server/together.server.ts`) know about
 Together; the Assistant API, the Event stream, the UI, Conversations and the e2e suite do not. Together's key costs the
 developer money, so it lives in a file that only `task dev:together` loads, and agents must ask before they run it.
 
@@ -13,7 +13,7 @@ It asks Together's OpenAI-compatible streaming chat completions (`TOGETHER_URL`,
 Together serverless, at $0.15 / $0.50 per 1M input / output tokens, which calls tools and always reasons. Its reasoning
 streams as Thinking, read from `reasoning_content` or `reasoning`, since Together's docs do not say which Flash sends.
 
-It shares with the Ollama Engine everything but the wire format (`src/features/modelReply.server.ts`): the model input,
+It shares with the Ollama Engine everything but the wire format (`src/server/modelReply.server.ts`): the model input,
 system prompt and tools, the tool loop with its 8-Step limit, and Stop. The model messages a Turn keeps stay in the
 shape ADR 0003 gives them; the Together Engine turns them into OpenAI messages as it sends them (tool calls with JSON
 arguments and an id, each tool result naming the call it answers) and leaves the thinking out.
@@ -27,7 +27,7 @@ arguments and an id, each tool result naming the call it answers) and leaves the
 - **The token cap**: each call to the model may write `TOGETHER_MAX_TOKENS` tokens, by default 16384, since thinking
   counts toward it. A call that reaches it ends the Reply with what it has, any tool calls dropped, and the server log
   says so (`Together hit the token cap (16384 tokens) for model "x": the Reply ends here`).
-- `.assistant-fails` fails every Question without calling Together.
+- `.assistant-fails` fails every Question without calling Together. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
 - When the server first loads the Engine, at the first Question, the log names it and warns:
   `Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.`
 
@@ -42,7 +42,7 @@ Vite's `envDir` says, so every `task dev` and every e2e dev server would have th
 `.env` file at all: `vite.config.ts` sets `envDir: false` and leaves that plugin out, and a key left in `.env.local` is
 inert. The app needs none: its settings come from the shell. Vitest, which does not use `vite.config.ts`, still loads
 `.env` (not `.env.local` or `.env.together`). Nothing loads `.env.together` by itself. (Checked with dummy variables in
-each file, `env-probe.mjs` in `.verification/assistant-engine/07-chat-with-together/`, and by `togetherKey.test.ts`.)
+each file, `env-probe.mjs` in `.verification/.archive/assistant-engine/07-chat-with-together/`, and by `togetherKey.test.ts`.)
 
 The project's Claude settings (`.claude/settings.json`) make every agent ask the developer before it runs
 `task dev:together` (`Bash(*dev:together*)` too, so flags before the name or a prefix still ask), in any permission

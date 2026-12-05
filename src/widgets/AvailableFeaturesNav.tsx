@@ -1,7 +1,7 @@
 import { NavLinks } from '../components/NavLinks'
 import { useManifest } from '../hooks/useManifest'
-import { linksTo } from './featureLinks'
+import { useFeatureLinks } from './featureLinks'
 
 export function AvailableFeaturesNav() {
-  return <NavLinks links={linksTo(useManifest())} />
+  return <NavLinks links={useFeatureLinks(useManifest())} />
 }

@@ -9,7 +9,7 @@
     "e2e": "playwright test",
     "lint": "tsc --noEmit && eslint .",
     "storybook": "storybook dev -p 6006",
-    "boundaries": "depcruise src --output-type err-long"
+    "boundaries": "depcruise src e2e --output-type err-long"
   },
   "packageManager": "pnpm@10.28.0",
   "pnpm": {
@@ -28,7 +28,8 @@
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "remend": "^1.5.1"
+    "remend": "^1.5.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

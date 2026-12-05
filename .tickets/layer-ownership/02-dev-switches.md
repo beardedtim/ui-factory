@@ -45,8 +45,13 @@ Given the app is running
 When the developer saves a change to `config/dev.yaml`
 Then the next request uses it
 
+Scenario: Each run reads its own switches file
+Given the app is started with `DEV_SWITCHES_FILE=config/other.yaml`, a file with `search.fails: true`
+When the user searches
+Then the search fails, while `config/dev.yaml` still says off
+
 Scenario: A missing file means all off
-Given `config/dev.yaml` is deleted
+Given the app is started with `DEV_SWITCHES_FILE` naming a file that does not exist
 When the user searches or asks a Question
 Then everything works normally
 
@@ -55,10 +60,11 @@ Given a `.search-fails` file in the repo root
 When the user searches
 Then the search works
 
-Scenario: The end-to-end suite uses the switches
+Scenario: The end-to-end suite uses its own switches file
 When the developer runs `task e2e`
-Then every spec that needed a failure or a slow state passes by setting a Dev switch
-And `config/dev.yaml` is back to all off when the suite ends
+Then every spec that needed a failure or a slow state passes by setting a Dev switch in the suite's own,
+uncommitted switches file, which starts all off and is all off again after each spec
+And `config/dev.yaml` is never written
 
 ## Manual Test Steps
 
@@ -71,8 +77,12 @@ And `config/dev.yaml` is back to all off when the suite ends
 5. Set `assistant.slow: true`, ask "research policy" → text arrives slowly and each Step runs about 1.5 seconds.
 6. Set `assistant.drops: true`, ask "hello" → the Reply stops halfway, "Response interrupted", with Retry.
 7. Set everything back; `touch .search-fails`, search → results show (the old flag does nothing); delete it.
-8. Delete `config/dev.yaml`, search and ask → everything works; `git checkout config/dev.yaml`.
-9. `task e2e` → passes; `git status` → `config/dev.yaml` unchanged.
+8. Stop the app. Copy `config/dev.yaml` to `config/other.yaml` with `search.fails: true`, run
+   `DEV_SWITCHES_FILE=config/other.yaml task dev`, search → the failed state, though `config/dev.yaml` says off. Delete
+   `config/other.yaml`.
+9. `DEV_SWITCHES_FILE=config/none.yaml task dev` (no such file), search and ask → everything works.
+10. Set `search.fails: true` in `config/dev.yaml`, run `task e2e` → passes; `git diff config/dev.yaml` still shows only
+    your edit, never written by the suite. Set it back.
 
 ## Decisions
 
@@ -82,6 +92,9 @@ And `config/dev.yaml` is back to all off when the suite ends
 - Only these five switches move; `FEATURES`, `ASSISTANT_API_URL`, `ASSISTANT_ENGINE`, `OLLAMA_*` and the Together key
   stay environment variables.
 - `slow` and `drops` affect only the scripted assistant, as the flags do today.
-- e2e writes the same file all servers read, as it shared the flag files, and restores it after each spec.
+- Each run reads its own switches file: `DEV_SWITCHES_FILE` names it, and `config/dev.yaml` is the default. Nothing
+  deletes, restores or rewrites a committed file.
+- e2e gives its servers its own gitignored switches file, writes it all off when the suite starts, and resets it to all
+  off after each spec.
 - New glossary term **Dev switch**: one of the switches in `config/dev.yaml` that makes the app fail or slow down on
   purpose, for testing by hand. _Avoid_: flag, feature flag (that is the Manifest).

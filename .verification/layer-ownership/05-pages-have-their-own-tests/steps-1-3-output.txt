@@ -1,0 +1,23 @@
+## 1: task check:pages
+ ✓ |storybook (chromium)| src/pages/HomePage.stories.tsx > A Card For Each Available Feature 258ms
+ ✓ |storybook (chromium)| src/pages/NotFoundPage.stories.tsx > Says The Page Was Not Found 312ms
+ ✓ |storybook (chromium)| src/pages/AssistantPage.stories.tsx > History Collapses To Its Toggle And Opens Again 344ms
+ ✓ |storybook (chromium)| src/pages/AssistantPage.stories.tsx > The Workspace Starts Collapsed 25ms
+ ✓ |storybook (chromium)| src/pages/AssistantPage.stories.tsx > The Workspace Opens When The Assistant Opens A Widget 151ms
+ ✓ |storybook (chromium)| src/pages/AssistantPage.stories.tsx > The Workspace Toggle Collapses And Expands It 51ms
+ ✓ |storybook (chromium)| src/pages/SearchPage.stories.tsx > Searches The Documents 584ms
+ Test Files  4 passed (4)
+      Tests  7 passed (7)
+## 2: the Workspace starts open
+39:  const [size, setSize] = useState([100, 0])
+ src/pages/AssistantPage.tsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ ❯ |storybook (chromium)| src/pages/AssistantPage.stories.tsx (4 tests | 2 failed) 549ms
+   × The Workspace Starts Collapsed 70ms
+   × The Workspace Toggle Collapses And Expands It 45ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 5 passed (7)
+## 3: no tests in pages
+No test files found, exiting with code 1
+task: Failed to run task "check:pages": exit status 1

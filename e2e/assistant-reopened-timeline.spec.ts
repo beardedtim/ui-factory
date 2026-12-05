@@ -1,13 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // A reopened Conversation shows its timeline (assistant-engine ticket 03).
-
-// While these files exist in the repo root, each Event of the stream comes 300 milliseconds after the one before, and a
-// lookup fails (see src/features/assistant.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
-const searchFailsFlag = join(import.meta.dirname, '..', '.search-fails')
 
 const history = (page: Page) => page.getByRole('complementary', { name: 'History' })
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
@@ -83,10 +77,7 @@ const thinkFirstTimeline = [
   'text: The closest is Annual Leave Policy.',
 ]
 
-test.afterEach(() => {
-  rmSync(slowFlag, { force: true })
-  rmSync(searchFailsFlag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test.describe('Reopening from History', () => {
   test('after asking "think first", opening another Conversation and then this one from History shows its thinking, steps and text in the same order, thinking reading "Thought" and steps collapsed', async ({
@@ -161,10 +152,10 @@ test.describe('A failed step stays failed', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(searchFailsFlag, '')
+    setDevSwitch('search.fails', true)
     await asked(page, 'research policy')
     await expect(page).toHaveURL(conversationUrl)
-    rmSync(searchFailsFlag)
+    setDevSwitch('search.fails', false)
 
     await reload(page)
 
@@ -195,12 +186,12 @@ test.describe('Stopped and interrupted Replies are still not kept', () => {
     await open(page)
     await asked(page, 'hello')
     await expect(page).toHaveURL(conversationUrl)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     await ask(page, 'think first')
     await expect(part(page, 'Thinking…', 1)).toContainText('The user wants', { timeout: 5000 })
     await stop(page).click()
     await expect(reply(page, 1).getByText('Stopped')).toBeVisible()
-    rmSync(slowFlag)
+    setDevSwitch('assistant.slow', false)
 
     await reload(page)
 

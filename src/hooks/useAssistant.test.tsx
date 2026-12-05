@@ -2,8 +2,9 @@
 import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ask, AssistantEvent, EditWorkspace, ReplyPart } from '../core/assistant'
+import type { Ask, AssistantEvent, ConversationRecord, EditWorkspace, ReplyPart } from '../core/assistant'
 import type { Document } from '../core/search'
+import { fakeAssistantApi } from '../fakes/assistantApi'
 import { AssistantSession, useAssistant, WorkspaceSearchSession } from './useAssistant'
 import { useSearch } from './useSearch'
 
@@ -14,22 +15,11 @@ const reply = 'I can search the documents for you. Try "search for policy".'
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 
-// An assistant that answers every Question with the default Reply.
-const answering = () =>
-  vi.fn<Ask>(async function* () {
-    yield { type: 'message.start', id: 'm1' }
-    yield { type: 'text.delta', text: reply }
-    yield { type: 'message.end' }
-  })
-
-// An assistant whose Reply arrives only when `answer()` is called.
-function waiting() {
-  let answer = () => {}
-  const ask = vi.fn<Ask>(async function* () {
-    await new Promise<void>((resolve) => (answer = resolve))
-    yield* replyEvents()
-  })
-  return { ask, answer: () => answer() }
+// The one fake Assistant API, with these switches, answering every Question with the default Reply: its `ask`,
+// recording the Questions, and its switches.
+function fake(switches: Parameters<typeof fakeAssistantApi>[0] = {}) {
+  const { api, ...pull } = fakeAssistantApi({ reply, ...switches })
+  return { ask: vi.fn(api.ask), ...pull }
 }
 
 async function* replyEvents(): AsyncIterable<AssistantEvent> {
@@ -54,11 +44,11 @@ function renderSession(ask: Ask) {
 
 describe('useAssistant', () => {
   it('starts with no Turns', () => {
-    expect(renderSession(answering()).current.conversation).toEqual([])
+    expect(renderSession(fake().ask).current.conversation).toEqual([])
   })
 
   it('asking a question shows it, thinking, then the Reply', async () => {
-    const { ask, answer } = waiting()
+    const { ask, answer } = fake({ slow: true })
     const session = renderSession(ask)
 
     act(() => session.current.ask('hello'))
@@ -70,7 +60,7 @@ describe('useAssistant', () => {
   })
 
   it('sends nothing for an empty question, or one of only spaces', async () => {
-    const ask = answering()
+    const ask = fake().ask
     const session = renderSession(ask)
 
     await act(async () => session.current.ask('   '))
@@ -80,7 +70,7 @@ describe('useAssistant', () => {
   })
 
   it('sends nothing while the assistant is thinking', async () => {
-    const { ask } = waiting()
+    const { ask } = fake({ slow: true })
     const session = renderSession(ask)
     act(() => session.current.ask('hello'))
 
@@ -91,7 +81,7 @@ describe('useAssistant', () => {
   })
 
   it('several questions keep both Questions and Replies in order', async () => {
-    const session = renderSession(answering())
+    const session = renderSession(fake().ask)
 
     await act(async () => session.current.ask('hello'))
     await act(async () => session.current.ask('hi again'))
@@ -103,15 +93,13 @@ describe('useAssistant', () => {
   })
 
   it('the assistant fails, keeping the Question, and Retry asks it again without a second copy', async () => {
-    const ask = answering()
-    ask.mockImplementationOnce(() => ({
-      [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('The Assistant API failed: 500')) }),
-    }))
+    const { ask, recover } = fake({ fails: true })
     const session = renderSession(ask)
 
     await act(async () => session.current.ask('hello'))
     expect(session.current.conversation).toEqual([{ question: 'hello', parts: [], status: 'failed' }])
 
+    recover()
     await act(async () => session.current.retry())
     expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
     expect(ask.mock.calls).toEqual([
@@ -122,7 +110,7 @@ describe('useAssistant', () => {
 
   it('a Reply whose stream stays open after it is complete does not fail the next Question', async () => {
     let closeFirst = () => {}
-    const next = waiting()
+    const next = fake({ slow: true })
     const ask = vi.fn<Ask>(async function* (question, workspace) {
       if (question === 'hi again') return yield* next.ask(question, workspace)
       yield* replyEvents()
@@ -140,7 +128,7 @@ describe('useAssistant', () => {
   })
 
   it('starts with nothing in the Workspace', () => {
-    expect(renderSession(answering()).current.workspace).toBeUndefined()
+    expect(renderSession(fake().ask).current.workspace).toBeUndefined()
   })
 
   it('the assistant opens Search in the Workspace, with its Query and results, and replies', async () => {
@@ -211,19 +199,16 @@ describe('useAssistant', () => {
   })
 
   it('reloading a conversation: starts from the Turns and the Workspace the API kept, and asks in that Conversation', async () => {
-    const ask = answering()
     const policy = { id: 'w1', version: 1, widget: 'search' as const, query: 'policy', results: [leavePolicy] }
+    const kept: ConversationRecord = {
+      id: 'c1',
+      title: 'search for policy',
+      turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 1 document for "policy".' }] }],
+      workspace: policy,
+    }
+    const { ask } = fake({ conversations: [kept] })
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <AssistantSession
-        ask={ask}
-        editWorkspace={noEdits}
-        from={{
-          id: 'c1',
-          title: 'search for policy',
-          turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 1 document for "policy".' }] }],
-          workspace: policy,
-        }}
-      >
+      <AssistantSession ask={ask} editWorkspace={noEdits} from={kept}>
         {children}
       </AssistantSession>
     )
@@ -237,47 +222,34 @@ describe('useAssistant', () => {
     await act(async () => session.current.ask('what am I looking at?'))
 
     expect(ask.mock.calls).toEqual([['what am I looking at?', policy, 'c1', expect.any(AbortSignal)]])
+    expect(session.current.conversation.at(-1)).toEqual({ question: 'what am I looking at?', parts: [said(reply)], status: 'answered' })
   })
 
-  // An assistant that sends the first words of the Reply, and then the rest, or a broken stream, when told.
-  function streaming() {
-    let more: (rest: 'rest' | 'drop') => void = () => {}
-    const ask = vi.fn<Ask>(async function* () {
-      yield { type: 'message.start', id: 'm1' }
-      yield { type: 'text.delta', text: 'I can search ' }
-      const rest = await new Promise<'rest' | 'drop'>((resolve) => (more = resolve))
-      if (rest === 'drop') throw new TypeError('network error')
-      yield { type: 'text.delta', text: 'the documents for you. Try "search for policy".' }
-      yield { type: 'message.end' }
-    })
-    return { ask, rest: () => more('rest'), drop: () => more('drop') }
-  }
-
   it('text streams in: shows the Reply as each piece arrives, until it is complete', async () => {
-    const { ask, rest } = streaming()
+    const { ask, answer } = fake({ streams: true })
     const session = renderSession(ask)
 
     await act(async () => session.current.ask('hello'))
-    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'replying' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I ')], status: 'replying' }])
 
-    await act(async () => rest())
+    await act(async () => answer())
     expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
   })
 
   it('stopping a reply: keeps the Reply where it was, marked stopped, and cancels the request', async () => {
-    const { ask, rest } = streaming()
+    const { ask, answer } = fake({ streams: true })
     const session = renderSession(ask)
     await act(async () => session.current.ask('hello'))
 
     act(() => session.current.stop())
-    await act(async () => rest())
+    await act(async () => answer())
 
-    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'stopped' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I ')], status: 'stopped' }])
     expect(ask.mock.calls[0][3]?.aborted).toBe(true)
   })
 
   it('stopping before the Reply begins: the Turn is stopped, and the request cancelled', async () => {
-    const { ask } = waiting()
+    const { ask } = fake({ slow: true })
     const session = renderSession(ask)
     act(() => session.current.ask('hello'))
 
@@ -288,34 +260,33 @@ describe('useAssistant', () => {
   })
 
   it('after stopping, a new question can be asked', async () => {
-    const { ask, rest } = streaming()
+    const { ask, answer } = fake({ streams: true })
     const session = renderSession(ask)
     await act(async () => session.current.ask('hello'))
     act(() => session.current.stop())
 
     await act(async () => session.current.ask('hi again'))
-    await act(async () => rest())
+    await act(async () => answer())
 
     expect(session.current.conversation).toEqual([
-      { question: 'hello', parts: [said('I can search ')], status: 'stopped' },
+      { question: 'hello', parts: [said('I ')], status: 'stopped' },
       { question: 'hi again', parts: [said(reply)], status: 'answered' },
     ])
   })
 
   it('the stream drops: keeps the partial Reply, marked interrupted, and Retry asks the same Question again and shows the full Reply', async () => {
-    const dropping = streaming()
-    const session = renderSession(dropping.ask)
-    await act(async () => session.current.ask('hello'))
+    const { ask, recover } = fake({ drops: true })
+    const session = renderSession(ask)
 
-    await act(async () => dropping.drop())
+    await act(async () => session.current.ask('hello'))
     expect(session.current.conversation).toEqual([
-      { question: 'hello', parts: [said('I can search ')], status: 'interrupted' },
+      { question: 'hello', parts: [said('I ')], status: 'interrupted' },
     ])
 
-    dropping.ask.mockImplementation(answering())
+    recover()
     await act(async () => session.current.retry())
     expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
-    expect(dropping.ask.mock.calls.map(([question]) => question)).toEqual(['hello', 'hello'])
+    expect(ask.mock.calls.map(([question]) => question)).toEqual(['hello', 'hello'])
   })
 })
 
@@ -648,7 +619,7 @@ describe('the Search widget in the Workspace', () => {
     })
 
     it('a new question clears the Proposal as soon as it is sent', async () => {
-      const { ask, answer } = waiting()
+      const { ask, answer } = fake({ slow: true })
       const proposes = proposesSearch()
       const seen = await proposingReport(
         vi.fn<Ask>((question, workspace) => (question === 'hello' ? ask : proposes)(question, workspace)),

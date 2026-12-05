@@ -9,6 +9,9 @@ Every change is built test-first with the testing skill, and designed with the p
 
 Record the verification of `.tickets/<epic>/<issue>` in `.verification/<epic>/<issue>/`.
 
+Done epics live in `.tickets/.archive/` and `.verification/.archive/`. They are history: never implement,
+re-verify or edit them. A new epic numbers its tickets from `01` in its own folder.
+
 ## The live Together engine
 
 `task dev:together` spends the developer's money. Never run it, or anything else that uses the Together key, without

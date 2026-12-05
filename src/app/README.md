@@ -1,5 +1,20 @@
 # app
 
-The shell: TanStack Start entry, router, routes and providers.
+The shell: TanStack Start entry, router, routes, server functions (`serverFunctions.ts`) and providers. The only
+Layer that uses the framework, TanStack Start and Router.
 
-May import: anything.
+It puts the server Layer together, once, in one module, `serverLayer.server.ts`: the app's own Assistant API
+(`assistant`), given its Engine (from the `ASSISTANT_ENGINE` setting), the documents, the Dev switches and an
+in-memory Conversation store; the search answer (`search`), given the documents and the Dev switches; and the Manifest
+answer (`manifest`). Each API route passes its request on to `assistant`, and the server functions use only `search`
+and `manifest`.
+`assistantApiUrl.ts` says where the Assistant API is (the `ASSISTANT_API_URL` setting, or the app's own).
+
+The only Layer that knows Addresses: `addresses.ts` says where each page is (`addresses.test.ts` checks a route answers
+at each), and the root route hands them to the widgets through `AddressesProvider` and to pages as props.
+
+- May import: every Layer.
+- Packages: React, Chakra, TanStack Query, Router, Router SSR Query and Start (its tests: Vitest as well).
+- Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
+  and its Vitest tests, `task check:app`, which run the Assistant API's Contract test against the client talking to the
+  app's own Assistant API, and the end-to-end suite.

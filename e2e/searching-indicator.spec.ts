@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // The searching indicator (search-session ticket 03).
-
-// Every search takes 2 seconds / fails while these files exist in the repo root (see src/features/search.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.search-slow')
-const failFlag = join(import.meta.dirname, '..', '.search-fails')
 
 const box = (page: Page) => page.getByRole('searchbox', { name: 'Search' })
 const main = (page: Page) => page.getByRole('main')
@@ -28,17 +23,14 @@ async function expectOnlySearching(page: Page) {
   await expect(results(page)).toHaveCount(0)
 }
 
-test.afterEach(() => {
-  rmSync(slowFlag, { force: true })
-  rmSync(failFlag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test('changing the query with results on screen shows "Searching…" in place of them, until the new results show', async ({
   page,
 }) => {
   await open(page, '/search?q=policy')
   await expect(results(page).first()).toContainText('Annual Leave Policy')
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
 
   await box(page).fill('report')
 
@@ -53,7 +45,7 @@ test('returning to an earlier query shows its results straight away, with no "Se
   await expect(results(page).first()).toContainText('Annual Leave Policy')
   await box(page).fill('report')
   await expect(results(page).first()).toContainText('Annual Report 2025')
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
 
   await box(page).fill('policy')
   await page.waitForTimeout(500)
@@ -64,7 +56,7 @@ test('returning to an earlier query shows its results straight away, with no "Se
 
 test('typing from the prompt shows "Searching…" in place of the prompt, until the results show', async ({ page }) => {
   await open(page, '/search')
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
 
   await box(page).fill('policy')
 
@@ -79,7 +71,7 @@ test('searching after no matches shows "Searching…" in place of the no-results
 }) => {
   await open(page, '/search?q=zzzz')
   await expect(message(page, 'No results for "zzzz"')).toBeVisible()
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
 
   await box(page).fill('policy')
 
@@ -90,11 +82,11 @@ test('searching after no matches shows "Searching…" in place of the no-results
 })
 
 test('clicking Retry shows "Searching…" in place of the failure, until the outcome shows', async ({ page }) => {
-  writeFileSync(failFlag, '')
+  setDevSwitch('search.fails', true)
   await open(page, '/search?q=policy')
   await expect(message(page, 'Search failed, try again')).toBeVisible()
-  writeFileSync(slowFlag, '')
-  rmSync(failFlag)
+  setDevSwitch('search.slow', true)
+  setDevSwitch('search.fails', false)
 
   await page.getByRole('button', { name: 'Retry' }).click()
 
@@ -108,7 +100,7 @@ test('a running search is announced to screen readers as "Searching…", in a st
   page,
 }) => {
   await open(page, '/search')
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
   await expect(searching(page)).toHaveText('')
   const status = await searching(page).elementHandle()
 
@@ -120,7 +112,7 @@ test('a running search is announced to screen readers as "Searching…", in a st
 
 test('clearing the box while a search runs shows the prompt, with no "Searching…"', async ({ page }) => {
   await open(page, '/search')
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
   await box(page).fill('report')
   await expect(searching(page)).toHaveText('Searching…')
 
@@ -133,7 +125,7 @@ test('clearing the box while a search runs shows the prompt, with no "Searching�
 test('opening /search?q=policy shows the server-rendered results, with no "Searching…" once the page loads', async ({
   page,
 }) => {
-  writeFileSync(slowFlag, '')
+  setDevSwitch('search.slow', true)
 
   await open(page, '/search?q=policy')
   await page.waitForTimeout(500)
@@ -142,7 +134,7 @@ test('opening /search?q=policy shows the server-rendered results, with no "Searc
   await expect(results(page).first()).toContainText('Annual Leave Policy')
 })
 
-test('without the slow flag, the results show as soon as they arrive', async ({ page }) => {
+test('with search.slow off, the results show as soon as they arrive', async ({ page }) => {
   await open(page, '/search')
 
   await box(page).fill('policy')

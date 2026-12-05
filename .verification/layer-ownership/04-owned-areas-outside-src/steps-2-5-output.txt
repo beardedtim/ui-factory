@@ -1,0 +1,16 @@
+## step 2: comment in src/core/search.ts (task check --dry)
+src/core/search.ts
+lint boundaries check check:app check:components check:core check:features check:hooks check:pages check:widgets e2e 
+## step 3: comment in src/hooks/useSearch.tsx (task check --dry)
+src/hooks/useSearch.tsx
+lint boundaries check check:hooks 
+## step 4: comment in e2e/search.spec.ts (task check --dry)
+e2e/search.spec.ts
+lint boundaries check e2e 
+## step 5
+  error the end-to-end suite may not import the app: e2e/search.spec.ts → src/core/manifest.ts
+    the end-to-end suite may import nothing from the app (src/): it tests the
+    app as a user meets it.
+--
+x 1 dependency violations (1 errors, 0 warnings). 148 modules, 421 dependencies cruised.
+

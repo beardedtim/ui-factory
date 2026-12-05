@@ -167,16 +167,11 @@ __screenshots__/
 # Agent worktrees
 .claude/worktrees/
 
-# Makes every search fail in dev (see src/features/search.server.ts)
-.search-fails
-# Makes every search take 2 seconds in dev (see src/features/search.server.ts)
-.search-slow
-
 # Playwright end-to-end output (task e2e)
 test-results/
 playwright-report/
-# Makes every Question to the mock assistant fail / stream its Reply slowly / break its stream halfway in dev (see
-# src/features/assistant.server.ts)
-.assistant-fails
-.assistant-slow
-.assistant-drops
+# The end-to-end suite's own Dev switches file (e2e/devSwitches.ts)
+e2e/.dev-switches.yaml
+
+# Which ports this worktree's end-to-end run uses: one base port, written by whoever runs it (e2e/servers.ts)
+e2e/.ports

@@ -1,14 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Streaming replies (assistant ticket 07).
-
-// While these files exist in the repo root, every Question fails, each Event of the stream comes 300 milliseconds
-// after the one before, or the stream breaks halfway through the Reply (see src/features/assistant.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.assistant-fails')
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
-const dropsFlag = join(import.meta.dirname, '..', '.assistant-drops')
 
 const reply = 'I can search the documents for you. Try "search for policy".'
 
@@ -48,16 +41,14 @@ async function recordChanges(page: Page) {
   return () => page.evaluate(() => (window as unknown as { seen: { reply: string; results: number }[] }).seen)
 }
 
-test.afterEach(() => {
-  for (const flag of [failFlag, slowFlag, dropsFlag]) rmSync(flag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test.describe('Text streams in', () => {
   test('with replies streaming slowly, asking "hello" shows the reply a few words at a time until it is complete', async ({
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     const seen = await recordChanges(page)
 
     await ask(page, 'hello')
@@ -79,7 +70,7 @@ test.describe('The Workspace changes mid-reply', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     const seen = await recordChanges(page)
 
     await ask(page, 'search for policy')
@@ -101,7 +92,7 @@ test.describe('Stopping a reply', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     await ask(page, 'hello')
     // Checks on every frame, so Stop is clicked as soon as the first words show, well before the reply is complete.
     await page.waitForFunction(() =>
@@ -129,7 +120,7 @@ test.describe('The stream drops', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(dropsFlag, '')
+    setDevSwitch('assistant.drops', true)
 
     await ask(page, 'hello')
 
@@ -141,10 +132,10 @@ test.describe('The stream drops', () => {
 
   test('once the stream works again, Retry asks "hello" again and shows the full reply', async ({ page }) => {
     await open(page)
-    writeFileSync(dropsFlag, '')
+    setDevSwitch('assistant.drops', true)
     await ask(page, 'hello')
     await expect(retry(page)).toBeVisible()
-    rmSync(dropsFlag)
+    setDevSwitch('assistant.drops', false)
 
     await retry(page).click()
 
@@ -159,7 +150,7 @@ test.describe('Nothing arrived', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
 
     await ask(page, 'hello')
 

@@ -109,7 +109,58 @@ What writes the assistant's **Replies** behind the app's own **Assistant API**, 
 before it and the **Context snapshot**: its script, or a real model, which may make **Lookups** and show a search.
 _Avoid_: backend, provider, LLM
 
+**Conversation store**:
+Where the app's own **Assistant API** keeps the **Conversations** it made and their **Workspaces**. The app hands it
+one in memory, so a restart forgets them.
+_Avoid_: database, repository, session store
+
 **Event**:
 One message in the stream the **Assistant API** sends back for a **Question**, such as more text or **Thinking** for the
 **Reply**, a **Step** starting or ending, or the new state of the **Widget** in the **Workspace**.
 _Avoid_: chunk, token, message
+
+## Development
+
+**Dev switch**:
+One of the switches in `config/dev.yaml` that makes the app fail or slow down on purpose, such as `search.fails`, so
+its error and waiting states can be tried by hand. All off when committed; the app reads them on every request, from
+the file `DEV_SWITCHES_FILE` names if set, as the end-to-end suite does with its own.
+_Avoid_: flag, feature flag (that is the **Manifest**)
+
+## Code
+
+**Layer**:
+A folder of the code that one person or team owns, across every feature, with the **Layers** and packages it may import
+and its own check. Every file under `src/` is in exactly one **Layer**.
+_Avoid_: module, tier, package
+
+**Framework**:
+TanStack Start and Router: the routes, the server functions and the server's HTTP handlers. Only the app **Layer**
+uses it; every other **Layer** is plain code.
+_Avoid_: platform, runtime
+
+**Address**:
+Where a page is in the app, such as `/search` or a **Conversation**'s `/assistant/<id>`. Only the app **Layer** knows
+them; it hands them to widgets and pages.
+_Avoid_: URL, path, route (for the address itself)
+
+**Owned area**:
+Part of the repo one person or team owns, with its own checks: a **Layer**, the end-to-end suite (`e2e/`, which may
+import nothing from the app), or the **Guard files**. `task check` runs the checks of each one a change touches.
+_Avoid_: zone, scope
+
+**Guard files**:
+The files that define the rules and the tools: the boundaries rules, the Taskfile, the TypeScript, ESLint, Vite,
+Vitest, Playwright and Storybook config, `package.json` and the lockfile, the repo-root tests, and
+`.claude/settings.json`. A change to them runs every check.
+_Avoid_: config, infra
+
+**Contract test**:
+The one suite of tests that says what an interface between **Layers** promises, beside the interface in core. Every
+implementation of the interface, and its **Fake**, runs it, so they cannot drift apart unnoticed.
+_Avoid_: integration test, shared spec
+
+**Fake**:
+A stand-in for an interface between **Layers**, such as the **Assistant API**, that keeps its **Contract test**, with
+switches that make it fail, wait or stream on demand. One per interface, for tests and stories only.
+_Avoid_: mock, stub (a test's own one-off stand-in), story assistant

@@ -3,7 +3,8 @@ import { expect, fn, waitFor } from 'storybook/test'
 import type { AssistantEvent } from '../core/assistant'
 import { AssistantChat } from './AssistantChat'
 import { AssistantWorkspaceToggle } from './AssistantWorkspaceToggle'
-import { storyAssistant, withAssistant } from './withAssistant'
+import { fakeAssistantApi } from '../fakes/assistantApi'
+import { withAssistant } from './withAssistant'
 
 // The toggle beside the chat, so a story can ask the assistant.
 const meta = {
@@ -21,7 +22,7 @@ export default meta
 // An assistant that proposes Search for "report" to every Question, as if the user had changed the Workspace while it
 // replied.
 const proposing = () =>
-  storyAssistant({
+  fakeAssistantApi({
     reply: 'Done.',
     workspace: (): AssistantEvent[] => [
       { type: 'workspace.proposal', id: 'w1', widget: 'search', query: 'report', results: [] },
@@ -37,7 +38,7 @@ const askForReport: Play = async ({ canvas, userEvent }) => {
 const proposalDescription = 'The assistant proposes a change'
 
 export const NoProposal: StoryObj<typeof meta> = {
-  decorators: [withAssistant(storyAssistant({ reply: 'Done.' }))],
+  decorators: [withAssistant(fakeAssistantApi({ reply: 'Done.' }))],
   play: async (context) => {
     await askForReport(context)
 
@@ -70,7 +71,7 @@ export const TheWorkspaceIsExpanded: StoryObj<typeof meta> = {
 }
 
 export const Toggles: StoryObj<typeof meta> = {
-  decorators: [withAssistant(storyAssistant({ reply: 'Done.' }))],
+  decorators: [withAssistant(fakeAssistantApi({ reply: 'Done.' }))],
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Workspace' }))
 

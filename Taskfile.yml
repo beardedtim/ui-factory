@@ -30,57 +30,89 @@ tasks:
     cmd: pnpm lint
 
   boundaries:
-    desc: Check that each layer imports only what it is allowed to (rules in .dependency-cruiser.cjs)
+    desc: Check that every file is in a Layer, and each Layer imports only the Layers and packages it may (rules in .dependency-cruiser.cjs)
     cmd: pnpm boundaries
 
   check:
-    desc: Say whether a change is OK (lint, boundaries, each touched layer, then e2e if app or pages is touched)
+    desc: Say whether a change is OK (lint, boundaries, the checks of each touched area, then e2e if it could break)
     vars:
       # Where this branch left main; fails the task if there is no main
       BASE:
         sh: git merge-base main HEAD
-      # Layers with a file changed since BASE, committed or not (src/<layer>/... → <layer>)
+      # Owned areas with a file changed since BASE, committed or not: a Layer (src/<layer>/...), the end-to-end
+      # suite (e2e/...), or guard (the Guard files; ADR 0006). A Layer's README is not its code, so changing only that
+      # touches nothing.
       TOUCHED:
         sh: |
           { git -c core.quotePath=false diff --name-only --no-renames {{.BASE}}
             git -c core.quotePath=false ls-files --others --exclude-standard; } \
-            | sed -n 's|^src/\([^/]*\)/.*|\1|p' | sort -u
+            | sed -nE \
+              -e '\#^src/[^/]*/README\.md$#d' \
+              -e 's|^src/([^/]*)/.*|\1|p' \
+              -e 's|^e2e/.*|e2e|p' \
+              -e 's#^(\.dependency-cruiser\.cjs|Taskfile\.yml|tsconfig[^/]*\.json|eslint\.config\.[^/]*|vite\.config\.[^/]*|vitest\.config\.[^/]*|playwright\.config\.[^/]*|\.storybook/.*|package\.json|pnpm-lock\.yaml|[^/]*\.test\.ts|\.claude/settings\.json)$#guard#p' \
+            | sort -u
+      # The Layers to check: every Layer with more than its README when core, shared or guard changed, since every
+      # Layer depends on them (`task boundaries` fails a folder under src/ that is in no Layer); otherwise only the
+      # touched ones
+      LAYERS:
+        sh: |
+          if echo '{{.TOUCHED}}' | grep -qxE 'core|shared|guard'
+          then ls -d src/*/* | grep -v '/README\.md$' | cut -d/ -f2 | uniq
+          else echo '{{.TOUCHED}}' | grep -vxE 'e2e|guard' || true
+          fi
     cmds:
       - task: lint
       - task: boundaries
       - pnpm vitest run --project unit --exclude 'src/**'
-      - cmd: "echo '{{if .TOUCHED}}Touched layers: {{.TOUCHED | catLines | trim}}{{else}}No layers touched{{end}}'"
+      - cmd: "echo '{{if .TOUCHED}}Touched areas: {{.TOUCHED | catLines | trim}}{{else}}No areas touched{{end}}'"
         silent: true
-      - for: { var: TOUCHED }
+      - for: { var: LAYERS }
         task: check:{{.ITEM}}
-      # The end-to-end suite drives the pages through the app, so it runs only when either changed.
+      # The end-to-end suite drives the pages through the app, so it runs when it changed or either of them is checked.
       - task: e2e
-        if: echo '{{.TOUCHED}}' | grep -qxE 'app|pages'
+        if: printf '%s\n' '{{.LAYERS}}' '{{.TOUCHED}}' | grep -qxE 'app|pages|e2e'
 
   check:core:
-    desc: Check the core layer (its Vitest tests)
-    cmd: pnpm vitest run --project unit --passWithNoTests src/core
+    desc: Check the core layer (every test that runs its contract tests; core has no tests of its own)
+    cmd: pnpm vitest related --run --project unit src/core/*.contract.ts
+
+  check:shared:
+    desc: Check the shared Layer (its Vitest tests)
+    cmd: pnpm vitest run --project unit src/shared
 
   check:features:
     desc: Check the features layer (its Vitest tests)
-    cmd: pnpm vitest run --project unit --passWithNoTests src/features
+    cmd: pnpm vitest run --project unit src/features
+
+  check:server:
+    desc: Check the server Layer (every Vitest test that uses it, its own and the app's, which runs the Assistant API's contract against the app's own; no running app)
+    cmd: pnpm vitest related --run --project unit src/server/*.ts
+
+  check:clients:
+    desc: Check the clients Layer (every Vitest test that uses it, its own and the client against the app's own Assistant API included)
+    cmd: pnpm vitest related --run --project unit src/clients/*.ts
 
   check:hooks:
     desc: Check the hooks layer (its Vitest tests)
-    cmd: pnpm vitest run --project unit --passWithNoTests src/hooks
+    cmd: pnpm vitest run --project unit src/hooks
 
   check:components:
     desc: Check the components layer (its Storybook stories)
-    cmd: pnpm vitest run --project storybook --passWithNoTests src/components
+    cmd: pnpm vitest run --project storybook src/components
 
   check:widgets:
     desc: Check the widgets layer (its Storybook stories)
-    cmd: pnpm vitest run --project storybook --passWithNoTests src/widgets
+    cmd: pnpm vitest run --project storybook src/widgets
 
   check:pages:
     desc: Check the pages layer (its Vitest tests and stories)
-    cmd: pnpm vitest run --passWithNoTests src/pages
+    cmd: pnpm vitest run src/pages
 
   check:app:
     desc: Check the app layer (its Vitest tests and stories)
-    cmd: pnpm vitest run --passWithNoTests src/app
+    cmd: pnpm vitest run src/app
+
+  check:fakes:
+    desc: Check the fakes Layer (its Vitest tests, which run the contract tests of core, and every test and story using it)
+    cmd: pnpm vitest related --run src/fakes/*.ts

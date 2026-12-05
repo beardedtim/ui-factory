@@ -18,7 +18,7 @@ tickets is to _define how you will validate the work_.
 ## Implement Slices
 
 Given the _User Value_ that you want to create and the _definition of how you manually check_,
-use the `/make-it-so` skill to implement the `epic`. Look at `[.tickets/](./.tickets/) for examples.
+use the `/make-it-so` skill to implement the `epic`. Look at [.tickets/.archive/](./.tickets/.archive/) for examples.
 
 ## Verify Manually
 

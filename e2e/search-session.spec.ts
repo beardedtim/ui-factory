@@ -1,11 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Search session scenarios (search-session ticket 02) that ticket 01's suite does not pin.
-
-// Every search fails while this file exists in the repo root (see src/features/search.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.search-fails')
 
 const box = (page: Page) => page.getByRole('searchbox', { name: 'Search' })
 const main = (page: Page) => page.getByRole('main')
@@ -19,7 +15,7 @@ async function open(page: Page, path: string) {
   )
 }
 
-test.afterEach(() => rmSync(failFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test('pressing Back after searching leaves the Search page rather than stepping through earlier searches', async ({
   page,
@@ -39,7 +35,7 @@ test('pressing Back after searching leaves the Search page rather than stepping 
 test('opening /search?q=policy while the search service fails shows the failure and Retry, with "policy" in the box', async ({
   page,
 }) => {
-  writeFileSync(failFlag, '')
+  setDevSwitch('search.fails', true)
 
   await open(page, '/search?q=policy')
 
@@ -52,10 +48,10 @@ test('opening /search?q=policy while the search service fails shows the failure 
 test('a shared link to a failing search keeps showing the failure once the page loads, until Retry', async ({
   page,
 }) => {
-  writeFileSync(failFlag, '')
+  setDevSwitch('search.fails', true)
   // The service recovers once the server has rendered the failure, before the browser runs the page's scripts.
   await page.route(/\.(js|ts|tsx)(\?|$)/, (route) => {
-    rmSync(failFlag, { force: true })
+    setDevSwitch('search.fails', false)
     return route.continue()
   })
 
@@ -72,7 +68,7 @@ test.describe('with JavaScript disabled', () => {
   test.use({ javaScriptEnabled: false })
 
   test('opening /search?q=policy while the search service fails shows the failure and Retry', async ({ page }) => {
-    writeFileSync(failFlag, '')
+    setDevSwitch('search.fails', true)
 
     await page.goto('/search?q=policy')
 

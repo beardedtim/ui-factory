@@ -1,0 +1,14 @@
+## step 1 (no e2e/.ports)
+ports listening ~25s in: 3200 3201 3202 3203
+
+  121 passed (2.8m)
+## step 2 (here: no file; second worktree: 3300, at the same time)
+listening at 40s: :3200  :3201  :3202  :3203  :3300  :3301  :3302  :3303  
+here:
+
+  121 passed (2.9m)
+A exit 0
+second worktree:
+
+  121 passed (2.9m)
+B exit 0

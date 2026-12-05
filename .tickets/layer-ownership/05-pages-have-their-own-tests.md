@@ -45,3 +45,7 @@ Then it passes
 - Every Layer's check needs real tests; `--passWithNoTests` goes from every Layer check.
 - Pages may use the fakes from the tests (07-assistant-api-fakes-and-contract), or the Storybook decorators in widgets,
   to give a page its data.
+- A Layer with no code (only its README) has nothing to test: `task check` skips its check rather than fail it. A
+  change only to a Layer's README runs none of its checks.
+- core holds interfaces and contract suites, not tests of its own: `check:core` runs every test that uses core's
+  contracts (07-assistant-api-fakes-and-contract), so it too fails when it finds none.

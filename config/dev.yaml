@@ -1,0 +1,22 @@
+# Dev switches: each makes the app fail or slow down on purpose, so you can try its error and waiting states by hand.
+# Set one to true and save: the next request uses it, no restart needed. Keep them all false when you commit.
+# `DEV_SWITCHES_FILE=<file>` makes the app read another switches file instead; the end-to-end suite uses its own.
+
+# Every search fails, on /search and in the Workspace's Search, and every lookup the assistant makes fails its Step.
+# Turn it on to see the failed state and its Retry.
+search.fails: false
+
+# Every search takes 2 seconds, on /search and when the user types a Query in the Workspace's Search.
+# Turn it on to see the searching indicator.
+search.slow: false
+
+# Every request to the Assistant API fails: asking a Question, loading History, renaming, deleting, editing the
+# Workspace. Turn it on to see "Something went wrong, try again", History failing to load, and their Retry.
+assistant.fails: false
+
+# The scripted assistant sends its Reply a few words at a time, 300 milliseconds apart, and each Step runs for
+# 1.5 seconds. Turn it on to watch a Reply stream in, see a Step's spinner, or stop a Reply partway.
+assistant.slow: false
+
+# The scripted assistant's Reply stops halfway, without finishing. Turn it on to see "Response interrupted" and Retry.
+assistant.drops: false

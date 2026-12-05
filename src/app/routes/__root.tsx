@@ -4,10 +4,12 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } f
 import type { ReactNode } from 'react'
 import { AppHeader } from '../../components/AppHeader'
 import { LoadFailed } from '../../components/LoadFailed'
-import { getManifest } from '../../features/manifest'
+import { getManifest } from '../serverFunctions'
+import { AddressesProvider } from '../../hooks/useAddresses'
 import { ManifestProvider } from '../../hooks/useManifest'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AvailableFeaturesNav } from '../../widgets/AvailableFeaturesNav'
+import { addresses } from '../addresses'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -30,7 +32,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   shellComponent: Document,
   component: AppShell,
   errorComponent: AppLoadFailed,
-  notFoundComponent: NotFoundPage,
+  notFoundComponent: () => <NotFoundPage homeHref={addresses.home} />,
 })
 
 function Document({ children }: { children: ReactNode }) {
@@ -51,13 +53,15 @@ function AppShell() {
   const { manifest } = Route.useRouteContext()
   return (
     <ManifestProvider manifest={manifest}>
-      {/* At least the window's height, so a page can fill what the header leaves. */}
-      <Flex direction="column" minHeight="100dvh">
-        <AppHeader title="UI Factory">
-          <AvailableFeaturesNav />
-        </AppHeader>
-        <Outlet />
-      </Flex>
+      <AddressesProvider addresses={addresses}>
+        {/* At least the window's height, so a page can fill what the header leaves. */}
+        <Flex direction="column" minHeight="100dvh">
+          <AppHeader title="UI Factory">
+            <AvailableFeaturesNav />
+          </AppHeader>
+          <Outlet />
+        </Flex>
+      </AddressesProvider>
     </ManifestProvider>
   )
 }

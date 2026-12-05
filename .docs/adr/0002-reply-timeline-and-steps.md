@@ -106,7 +106,7 @@ same documents `/search` finds for X, then, if it found any, a second Step that 
 from what it found. It never touches the Workspace; "search for X" stays the way to show a search there, and takes no
 Step. While `.search-fails` exists its search Step fails, and the Reply says it could not look that up. While
 `.assistant-slow` exists a Step ends 1.5 seconds after it starts, instead of 300 milliseconds, so it can be seen
-running; while `.assistant-drops` exists the stream ends while the first Step is running.
+running; while `.assistant-drops` exists the stream ends while the first Step is running. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
 
 It answers "think first", in any case, with Thinking, a Step that searches for "policy", text saying what it found, more
 Thinking, and more text, each a few words per Event, so every place Thinking can take in a Reply can be seen without a

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { searchDocuments } from '../../features/search'
+import { searchDocuments } from '../serverFunctions'
 import { SearchSession, searchQueryOptions } from '../../hooks/useSearch'
 import { SearchPage } from '../../pages/SearchPage'
 import { requireFeature } from '../requireFeature'

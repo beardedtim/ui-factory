@@ -1,0 +1,49 @@
+## 1: task check:app
+task: [check:app] pnpm vitest run --passWithNoTests src/app
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+## 1 (detail): the contract suite against the real client and the app API
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > announces a new Conversation first, titled by its Question, then sends a Reply from start to end 14ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > starts no new Conversation for a Question in one it made 1ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > lists the new Conversation first, and keeps its Questions, with nothing in its Workspace 2ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > gives back nothing for a Conversation it does not know 0ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > fails a Question in a Conversation it does not know 1ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > keeps no Turn for a Reply that was stopped before it was complete 1ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > renames a Conversation, and lists it with its new title 1ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > deletes a Conversation, and then neither lists nor knows it 1ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > applies the user's edit of the Workspace the assistant opened, answering with its whole state, newer 4ms
+ ✓ |unit| src/app/assistantApi.test.ts > the client, talking to the app's own Assistant API, keeps the Assistant API contract > fails an edit of a Workspace it does not know 0ms
+## 2: task check:fakes
+task: [check:fakes] pnpm vitest related --run --passWithNoTests src/fakes/*.ts
+ Test Files  8 passed (8)
+      Tests  109 passed (109)
+## 2 (detail)
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > announces a new Conversation first, titled by its Question, then sends a Reply from start to end 3ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > starts no new Conversation for a Question in one it made 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > lists the new Conversation first, and keeps its Questions, with nothing in its Workspace 1ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > gives back nothing for a Conversation it does not know 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > fails a Question in a Conversation it does not know 1ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > keeps no Turn for a Reply that was stopped before it was complete 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > renames a Conversation, and lists it with its new title 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > deletes a Conversation, and then neither lists nor knows it 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > applies the user's edit of the Workspace the assistant opened, answering with its whole state, newer 0ms
+ ✓ |unit| src/fakes/assistantApi.test.ts > the fake Assistant API keeps the Assistant API contract > fails an edit of a Workspace it does not know 0ms
+## 3: fake skips conversation.start
+66:        yield { type: 'conversation.start', id: conversation.id, title: question }
+ src/fakes/assistantApi.ts | 1 -
+ 1 file changed, 1 deletion(-)
+task: [check:fakes] pnpm vitest related --run --passWithNoTests src/fakes/*.ts
+     × announces a new Conversation first, titled by its Question, then sends a Reply from start to end 7ms
+     × starts no new Conversation for a Question in one it made 1ms
+     × lists the new Conversation first, and keeps its Questions, with nothing in its Workspace 0ms
+     × keeps no Turn for a Reply that was stopped before it was complete 0ms
+     × renames a Conversation, and lists it with its new title 0ms
+     × deletes a Conversation, and then neither lists nor knows it 0ms
+     × applies the user's edit of the Workspace the assistant opened, answering with its whole state, newer 1ms
+## 4: a non-story widget imports the fake
+  error for tests and stories only: src/widgets/AssistantChat.tsx → src/fakes/assistantApi.ts
+    Only tests and stories may import the fakes, the Storybook decorators, and
+    the other files for tests and stories.
+--
+x 1 dependency violations (1 errors, 0 warnings). 152 modules, 436 dependencies cruised.
+

@@ -18,12 +18,16 @@ let what it teaches you aim the next one.
    Done when: it fails _because the behaviour is missing_, and the failure message says so. A failure from a
    typo, import, or setup error is not red yet.
 2. **Green.** Write the least code that makes it pass.
-   Done when: this test and every existing test pass.
+   Done when: this test, and the tests of what you changed, pass. That means the spec or test file you're working in, plus the Vitest tests that import the changed files.
 3. **Repeat** until every scenario on the ticket has a green test.
 
 Refactoring sits outside the loop. It belongs to review, with the tests as its safety net.
 
-Run tests through the scripts in `package.json`.
+Run tests through the taskfile:
+
+- pnpm e2e e2e/<spec>.spec.ts for one e2e spec
+- pnpm vitest run <file> for one Vitest file
+- pnpm vitest related <changed files> for the tests that import what you changed
 
 ## Good Tests
 
@@ -57,7 +61,9 @@ it('shows the user name', async () => {
 
 ## Verification
 
-Tests prove each slice; verification proves the ticket. Store it in `.verification/<epic>/<issue>/`:
+Tests prove each slice; verification proves the ticket. Store it in `.verification/<epic>/<issue>/`; a new epic
+numbers its tickets from `01` in its own folder. Verification under `.verification/.archive/` is history: never
+re-verify or edit it.
 
 - `MANUAL_TEST_STEPS.md`: numbered steps a human or agent follows to see the user value, each with its
   expected result.

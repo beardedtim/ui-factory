@@ -1,0 +1,73 @@
+## 1
+✔ no dependency violations found (123 modules, 364 dependencies cruised)
+
+## 2
+  error belongs to no Layer: src/utils/x.ts
+    Every file under src/ is in one Layer: core, shared, features, hooks,
+    components, widgets, pages, app. Add a Layer here, or move the file into
+    one.
+--
+x 1 dependency violations (1 errors, 0 warnings). 124 modules, 364 dependencies cruised.
+
+## 3
+  error components may not use this package: src/components/SearchBox.tsx → node_modules/@tanstack/react-query/build/legacy/index.cjs
+    components may import only shared and types from core, and use only the
+    packages react, @chakra-ui/react, react-markdown, remark-gfm, remend (in
+    tests and stories also @storybook/react-vite, storybook).
+--
+x 1 dependency violations (1 errors, 0 warnings). 123 modules, 365 dependencies cruised.
+
+## 4
+
+
+## 5a
+✔ no dependency violations found (124 modules, 366 dependencies cruised)
+
+## 5b
+  error shared may not use this package: src/shared/twice.ts → node_modules/react/index.js
+    shared may import nothing of ours, and use no packages (in tests and
+    stories also vitest). Pure helpers every Layer may use: no React or I/O.
+
+--
+x 1 dependency violations (1 errors, 0 warnings). 124 modules, 367 dependencies cruised.
+
+## 6
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+## 7
+0001-assistant-api.md
+0002-reply-timeline-and-steps.md
+0003-ollama-engine.md
+0004-default-model.md
+0005-together-engine.md
+0006-layers.md
+makes them.
+
+| Layer | What belongs there | May import |
+| --- | --- | --- |
+| core | Pure domain types and logic, and the interfaces between Layers | shared |
+| shared | Small pure helpers every Layer uses | nothing of ours; no React, no I/O, no package unless listed |
+| features | Feature logic (today also its server code, until _server_ exists) | core, shared; TanStack Start, `node:*`, `yaml` |
+| clients (_later_) | The browser's adapters to the outside | core, shared |
+| server (_later_) | The app's own Assistant API and other answers | core, shared |
+| infrastructure (_later_) | Server-side adapters to outside systems | core, shared; `node:*`, the network |
+| engines (_later_) | The Engines that write Replies | core, shared |
+| hooks | React hooks connecting features to React | features, shared, types from core; React, TanStack Query |
+| components | Presentation, props in and markup out | shared, types from core; React, Chakra, react-markdown, remark-gfm, remend |
+| widgets | Components wired to hooks | hooks, components, shared, types from core; React, Chakra |
+| pages | One page per route, arranging widgets | widgets, shared, types from core; React, Chakra |
+| app | The shell: entry, router, routes, providers | every Layer; React, Chakra, TanStack Query, Router and Start |
+| fakes (_later_) | One fake per core interface | only tests and stories may import it |
+
+## 8
+127:**Layer**:
+128-A folder of the code that one person or team owns, across every feature, with the **Layers** and packages it may import
+129-and its own check. Every file is in exactly one **Layer**.
+130-_Avoid_: module, tier, package
+  error hooks may not use this package: src/hooks/useAssistant.tsx → fs
+    hooks may import only features, shared, and types from core, and use only
+    the packages react, @tanstack/react-query (in tests and stories also
+    vitest, @testing-library/react).
+--
+x 1 dependency violations (1 errors, 0 warnings). 123 modules, 365 dependencies cruised.
+

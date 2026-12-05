@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // The assistant shows its thinking (assistant-engine ticket 02).
-
-// While this file exists in the repo root, each Event of the stream comes 300 milliseconds after the one before (see
-// src/features/assistant.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const send = (page: Page) => page.getByRole('button', { name: 'Send' })
@@ -58,14 +53,14 @@ async function recordParts(page: Page) {
   return () => page.evaluate(() => (window as unknown as { seen: string[][] }).seen)
 }
 
-test.afterEach(() => rmSync(slowFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test.describe('Thinking streams', () => {
   test('with replies streaming slowly, asking "think first" shows "Thinking…" with a spinner, open, its text growing as it is written', async ({
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
 
     await ask(page, 'think first')
 
@@ -82,7 +77,7 @@ test.describe('Thinking collapses once the Reply moves on', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
 
     await ask(page, 'think first')
     await expect(part(page, 'Searching for "policy"')).toBeVisible({ timeout: 10000 })
@@ -115,7 +110,7 @@ test.describe('Thinking anywhere in the timeline', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     const seen = await recordParts(page)
 
     await asked(page, 'think first')
@@ -147,7 +142,7 @@ test.describe('Stopped while thinking', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     await ask(page, 'think first')
     await expect(part(page, 'Thinking…')).toContainText('The user wants', { timeout: 5000 })
 

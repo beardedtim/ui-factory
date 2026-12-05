@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const repo = import.meta.dirname
+// The arguments `pnpm boundaries` (so `task boundaries`) passes to dependency-cruiser
+const boundariesArgs = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).scripts.boundaries.split(' ').slice(1)
 
 /** Runs the boundaries check (as `task boundaries` does) on a tree made of the given files. */
 function checkBoundaries(files: Record<string, string>) {
@@ -15,32 +17,57 @@ function checkBoundaries(files: Record<string, string>) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), source)
   }
-  const run = spawnSync(join(repo, 'node_modules/.bin/depcruise'), ['src', '--output-type', 'err-long'], {
+  const run = spawnSync(join(repo, 'node_modules/.bin/depcruise'), boundariesArgs, {
     cwd: root,
     encoding: 'utf8',
   })
   rmSync(root, { recursive: true, force: true })
-  return { passed: run.status === 0, output: run.stdout + run.stderr }
+  // The report wraps long lines: read it as one line of text.
+  return { passed: run.status === 0, output: (run.stdout + run.stderr).replace(/\s+/g, ' ') }
 }
 
 const allowedTree = {
-  'src/core/search.ts': 'export type Query = string\nexport const normalise = (q: Query) => q.trim()\n',
-  'src/features/search.ts': "import { normalise } from '../core/search'\nexport const search = (q: string) => [normalise(q)]\n",
+  'src/shared/plural.ts': "export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`\n",
+  'src/shared/plural.test.ts':
+    "import { expect, it } from 'vitest'\nimport { plural } from './plural'\nit('adds an s', () => expect(plural(2, 'a')).toBe('2 as'))\n",
+  'src/core/search.ts':
+    "import { plural } from '../shared/plural'\nexport type Query = string\nexport const normalise = (q: Query) => q.trim()\nexport const count = (n: number) => plural(n, 'result')\n",
+  'src/features/search.ts':
+    "import { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const search = (q: string) => [normalise(q), plural(1, 'x')]\n",
+  'src/server/search.ts':
+    "import { readFileSync } from 'node:fs'\nimport { parse } from 'yaml'\nimport { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const searchOnServer = (q: string) => [normalise(q), plural(1, 'x'), readFileSync, parse]\n",
+  'src/server/search.test.ts':
+    "import { readFileSync } from 'node:fs'\nimport { expect, it } from 'vitest'\nimport { searchOnServer } from './search'\nit('finds', () => expect(searchOnServer('a')).toContain(readFileSync))\n",
+  'src/clients/searchApi.ts':
+    "import { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const searchApi = (q: string) => fetch(`/search?q=${normalise(q)}&n=${plural(1, 'x')}`)\n",
+  'src/clients/searchApi.test.ts':
+    "import { expect, it } from 'vitest'\nimport { searchApi } from './searchApi'\nit('asks', () => expect(searchApi).toBeDefined())\n",
+  'src/features/search.test.ts':
+    "import { expect, it } from 'vitest'\nimport { search } from './search'\nit('finds', () => expect(search('a')).toHaveLength(3))\n",
   'src/hooks/useSearch.ts':
-    "import type { Query } from '../core/search'\nimport { search } from '../features/search'\nexport const useSearch = (q: Query) => search(q)\n",
+    "import { useQuery } from '@tanstack/react-query'\nimport type { Query } from '../core/search'\nimport { search } from '../features/search'\nimport { plural } from '../shared/plural'\nexport const useSearch = (q: Query) => [useQuery, plural(1, 'x'), search(q)]\n",
+  'src/hooks/useSearch.test.tsx':
+    "import { renderHook } from '@testing-library/react'\nimport { it } from 'vitest'\nimport { useSearch } from './useSearch'\nit('searches', () => renderHook(() => useSearch('a')))\n",
   'src/components/Results.tsx':
-    "import { Text } from '@chakra-ui/react'\nimport { label } from './label'\nexport const Results = ({ items }: { items: string[] }) => <Text>{label(items)}</Text>\n",
+    "import { Text } from '@chakra-ui/react'\nimport { plural } from '../shared/plural'\nimport { label } from './label'\nexport const Results = ({ items }: { items: string[] }) => <Text title={plural(items.length, 'x')}>{label(items)}</Text>\n",
+  'src/components/Results.stories.tsx':
+    "import type { Meta } from '@storybook/react-vite'\nimport { expect } from 'storybook/test'\nimport { Results } from './Results'\nexport default { component: Results, play: () => expect(1).toBe(1) } satisfies Meta<typeof Results>\n",
   'src/components/label.ts': "export const label = (items: string[]) => items.join(', ')\n",
   'src/widgets/SearchResults.tsx':
-    "import { Results } from '../components/Results'\nimport { useSearch } from '../hooks/useSearch'\nexport const SearchResults = () => <Results items={useSearch('a')} />\n",
+    "import { Results } from '../components/Results'\nimport { useSearch } from '../hooks/useSearch'\nimport { plural } from '../shared/plural'\nexport const SearchResults = () => <Results items={[plural(1, 'x'), ...useSearch('a').map(String)]} />\n",
+  'src/widgets/withSearch.tsx':
+    "import type { Decorator } from '@storybook/react-vite'\nimport { QueryClient, QueryClientProvider } from '@tanstack/react-query'\nexport const withSearch: Decorator = (Story) => <QueryClientProvider client={new QueryClient()}><Story /></QueryClientProvider>\n",
   'src/pages/SearchPage.tsx':
-    "import { SearchResults } from '../widgets/SearchResults'\nexport const SearchPage = () => <SearchResults />\n",
+    "import { Box } from '@chakra-ui/react'\nimport { plural } from '../shared/plural'\nimport { SearchResults } from '../widgets/SearchResults'\nexport const SearchPage = () => <Box title={plural(1, 'x')}><SearchResults /></Box>\n",
   'src/app/routes/search.tsx':
-    "import { SearchPage } from '../../pages/SearchPage'\nimport { normalise } from '../../core/search'\nexport const route = { component: SearchPage, normalise }\n",
+    "import { createFileRoute } from '@tanstack/react-router'\nimport { createServerFn } from '@tanstack/react-start'\nimport { searchApi } from '../../clients/searchApi'\nimport { searchOnServer } from '../../server/search'\nimport { SearchPage } from '../../pages/SearchPage'\nimport { normalise } from '../../core/search'\nimport { plural } from '../../shared/plural'\nexport const Route = createFileRoute('/search')({ component: SearchPage, normalise, plural, searchApi, searchOnServer, createServerFn })\n",
+  'e2e/search.spec.ts':
+    "import { expect, test } from '@playwright/test'\nimport { home } from './urls'\ntest('searches', async ({ page }) => { await page.goto(home); await expect(page).toHaveTitle('x') })\n",
+  'e2e/urls.ts': "export const home = '/'\n",
 }
 
 describe('task boundaries', () => {
-  it('passes when every layer imports only from its allowed list', () => {
+  it('passes when every Layer imports only the Layers and packages it may, and every Layer uses shared', () => {
     const { passed, output } = checkBoundaries(allowedTree)
 
     expect(output).toContain('no dependency violations found')
@@ -67,7 +94,8 @@ describe('task boundaries', () => {
     })
 
     expect(passed).toBe(false)
-    expect(output).toContain('error core may not import react: src/core/search.ts →')
+    expect(output).toContain('error core may not use this package: src/core/search.ts →')
+    expect(output).toContain('node_modules/react/')
   })
 
   it('fails when a core module imports from another layer', () => {
@@ -92,7 +120,7 @@ describe('task boundaries', () => {
     expect(output).toContain('error hooks may import only types from core: src/hooks/useSearch.ts → src/core/search.ts')
   })
 
-  it('fails when a hook imports a component, saying hooks may import only features and types from core', () => {
+  it('fails when a hook imports a component, saying hooks may import only features, shared and types from core', () => {
     const { passed, output } = checkBoundaries({
       ...allowedTree,
       'src/hooks/useSearch.ts':
@@ -101,7 +129,7 @@ describe('task boundaries', () => {
 
     expect(passed).toBe(false)
     expect(output).toContain('error hooks may not import components: src/hooks/useSearch.ts → src/components/label.ts')
-    expect(output).toContain('hooks may import only features, and types from core')
+    expect(output).toContain('hooks may import only features, shared, and types from core')
   })
 
   it('passes when any layer imports types from core', () => {
@@ -150,5 +178,267 @@ describe('task boundaries', () => {
     expect(passed).toBe(false)
     expect(output).toContain('error pages may not import hooks: src/pages/SearchPage.tsx → src/hooks/useSearch.ts')
     expect(output).toContain('pages may import only widgets')
+  })
+
+  it('fails when a file is in a folder under src/ that no Layer names, saying it belongs to no Layer', () => {
+    const { passed, output } = checkBoundaries({ ...allowedTree, 'src/utils/x.ts': 'export const x = 1\n' })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error belongs to no Layer: src/utils/x.ts')
+  })
+
+  it('fails when a file in no Layer is only imported, never importing anything', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/utils/x.ts': 'export const x = 1\n',
+      'src/app/routes/search.tsx': "import { x } from '../../utils/x'\nexport const Route = { x }\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error belongs to no Layer: src/utils/x.ts')
+  })
+
+  it('fails when a component uses a package not on its list, naming the file, the package and the packages it may use', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/components/Results.tsx':
+        "import { useQuery } from '@tanstack/react-query'\nexport const Results = () => <p>{String(useQuery)}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error components may not use this package: src/components/Results.tsx →')
+    expect(output).toContain('src/components/Results.tsx → node_modules/@tanstack/react-query/')
+    expect(output).toContain('and use only the packages react, @chakra-ui/react, react-markdown, remark-gfm, remend')
+  })
+
+  it('fails when a hook uses a Node built-in, saying hooks may not use it', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/hooks/useSearch.ts': "import { readFileSync } from 'node:fs'\nexport const useSearch = () => readFileSync\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error hooks may not use this package: src/hooks/useSearch.ts → fs')
+  })
+
+  it('fails when a hook uses a test package outside its tests', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/hooks/useSearch.ts': "import { renderHook } from '@testing-library/react'\nexport const useSearch = () => renderHook\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error hooks may not use this package: src/hooks/useSearch.ts →')
+    expect(output).toContain('in tests and stories also vitest, @testing-library/react')
+  })
+
+  it('fails when a page test uses Vitest, since pages may use no test packages yet', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/pages/SearchPage.test.tsx': "import { it } from 'vitest'\nit('renders', () => {})\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error pages may not use this package: src/pages/SearchPage.test.tsx → node_modules/vitest/')
+  })
+
+  it('fails when shared imports another Layer, saying shared may import nothing of ours and no React or I/O', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/shared/plural.ts':
+        "import type { Query } from '../core/search'\nexport const plural = (n: number, word: Query) => `${n} ${word}`\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error shared may not import core: src/shared/plural.ts → src/core/search.ts')
+    expect(output).toContain('shared may import nothing of ours')
+    expect(output).toContain('no React or I/O')
+  })
+
+  it('fails when shared imports React', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/shared/plural.ts': "import { version } from 'react'\nexport const plural = (n: number, word: string) => `${n} ${word}${version}`\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error shared may not use this package: src/shared/plural.ts →')
+    expect(output).toContain('no React or I/O')
+  })
+
+  it('fails when shared uses a Node built-in', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/shared/plural.ts': "import { EOL } from 'node:os'\nexport const plural = (n: number, word: string) => `${n} ${word}${EOL}`\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error shared may not use this package: src/shared/plural.ts → os')
+  })
+
+  it('fails when a feature uses a package, saying features may import only core and shared, and no package', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/features/search.ts': "import { parse } from 'yaml'\nexport const search = (q: string) => [parse(q)]\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error features may not use this package: src/features/search.ts →')
+    expect(output).toContain('node_modules/yaml/')
+    expect(output).toContain('features may import only core and shared, and use no packages')
+  })
+
+  it('fails when a feature uses a Node built-in', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/features/search.ts': "import { readFileSync } from 'node:fs'\nexport const search = () => readFileSync\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error features may not use this package: src/features/search.ts → fs')
+  })
+
+  it('fails when a feature\'s server code uses a Node built-in: server code belongs to the server Layer', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/features/search.server.ts': "import { readFileSync } from 'node:fs'\nexport const searchOnServer = () => readFileSync\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error features may not use this package: src/features/search.server.ts → fs')
+  })
+
+  it('fails when the server imports a feature, saying the server may import only core and shared, and its packages', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/server/search.ts': "import { search } from '../features/search'\nexport const searchOnServer = (q: string) => search(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error server may not import features: src/server/search.ts → src/features/search.ts')
+    expect(output).toContain('server may import only core and shared, and use only the packages node:*, yaml')
+  })
+
+  it('fails when the server uses a package not on its list', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/server/search.ts': "import { useState } from 'react'\nexport const searchOnServer = () => useState\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error server may not use this package: src/server/search.ts →')
+  })
+
+  it('fails when the server uses TanStack Start, saying only the app may use the framework', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/server/search.ts':
+        "import { createServerFn } from '@tanstack/react-start'\nexport const searchOnServer = createServerFn().handler(() => [])\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error only the app may use the framework: src/server/search.ts →')
+  })
+
+  it('fails when a client imports a hook, saying clients may import only core and shared', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/clients/searchApi.ts':
+        "import { useSearch } from '../hooks/useSearch'\nexport const searchApi = (q: string) => useSearch(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error clients may not import hooks: src/clients/searchApi.ts → src/hooks/useSearch.ts')
+    expect(output).toContain('clients may import only core and shared, and use no packages')
+  })
+
+  it('fails when a feature uses TanStack Start, saying only the app may use the framework', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/features/search.ts':
+        "import { createServerFn } from '@tanstack/react-start'\nexport const search = createServerFn().handler(() => [])\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error only the app may use the framework: src/features/search.ts →')
+    expect(output).toContain('@tanstack/react-start')
+  })
+
+  it('fails when a client uses TanStack Router, saying only the app may use the framework', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/clients/searchApi.ts':
+        "import { redirect } from '@tanstack/react-router'\nexport const searchApi = () => redirect({ to: '/' })\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error only the app may use the framework: src/clients/searchApi.ts →')
+    expect(output).toContain('node_modules/@tanstack/react-router/')
+  })
+
+  it('fails when an end-to-end spec imports from the app, saying the end-to-end suite may import nothing from the app', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'e2e/search.spec.ts':
+        "import { test } from '@playwright/test'\nimport type { Query } from '../src/core/search'\nconst query: Query = 'a'\ntest('searches', async ({ page }) => { await page.goto('/search?q=' + query) })\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error the end-to-end suite may not import the app: e2e/search.spec.ts → src/core/search.ts')
+    expect(output).toContain('the end-to-end suite may import nothing from the app')
+  })
+})
+
+describe('task boundaries: fakes, and other files for tests and stories only', () => {
+  const withFakes = {
+    ...allowedTree,
+    'src/fakes/search.ts': "import type { Query } from '../core/search'\nexport const fakeSearch = (q: Query) => [q]\n",
+    'src/fakes/search.test.ts':
+      "import { expect, it } from 'vitest'\nimport { fakeSearch } from './search'\nit('finds', () => expect(fakeSearch('a')).toEqual(['a']))\n",
+    'src/hooks/useSearch.test.tsx':
+      "import { renderHook } from '@testing-library/react'\nimport { it } from 'vitest'\nimport { fakeSearch } from '../fakes/search'\nimport { useSearch } from './useSearch'\nit('searches', () => renderHook(() => useSearch(fakeSearch('a')[0])))\n",
+    'src/widgets/SearchResults.stories.tsx':
+      "import { fakeSearch } from '../fakes/search'\nimport { SearchResults } from './SearchResults'\nimport { withSearch } from './withSearch'\nexport default { component: SearchResults, decorators: [withSearch], args: { found: fakeSearch('a') } }\n",
+  }
+
+  it('passes when tests and stories import a fake, and a widget story a Storybook decorator', () => {
+    const { passed, output } = checkBoundaries(withFakes)
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
+  it('fails when a file that is not a test or story imports a fake, saying fakes are for tests and stories only', () => {
+    const { passed, output } = checkBoundaries({
+      ...withFakes,
+      'src/widgets/SearchResults.tsx':
+        "import { fakeSearch } from '../fakes/search'\nexport const SearchResults = () => <p>{fakeSearch('a')}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error for tests and stories only: src/widgets/SearchResults.tsx → src/fakes/search.ts')
+    expect(output).toContain('Only tests and stories may import the fakes')
+  })
+
+  it('fails when a widget that is not a story imports a Storybook decorator', () => {
+    const { passed, output } = checkBoundaries({
+      ...withFakes,
+      'src/widgets/SearchResults.tsx':
+        "import { withSearch } from './withSearch'\nexport const SearchResults = () => <p>{String(withSearch)}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error for tests and stories only: src/widgets/SearchResults.tsx → src/widgets/withSearch.tsx')
+  })
+
+  it('fails when a widget that is not a story imports Storybook', () => {
+    const { passed, output } = checkBoundaries({
+      ...withFakes,
+      'src/widgets/SearchResults.tsx':
+        "import type { Decorator } from '@storybook/react-vite'\nexport const SearchResults = (_: { d?: Decorator }) => <p />\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error widgets may not use this package: src/widgets/SearchResults.tsx →')
   })
 })

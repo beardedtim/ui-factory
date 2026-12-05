@@ -13,6 +13,15 @@ test.describe('Home and nav follow the Manifest, as in foundations ticket 04', (
     await expect(cards(page)).toHaveText(['Search', 'Assistant'])
   })
 
+  test('the nav and the home cards link to /search and /assistant (layer-ownership ticket 06)', async ({ page }) => {
+    await page.goto(servers.all.url)
+
+    await expect(navLinks(page).and(page.getByRole('link', { name: 'Search' }))).toHaveAttribute('href', '/search')
+    await expect(navLinks(page).and(page.getByRole('link', { name: 'Assistant' }))).toHaveAttribute('href', '/assistant')
+    await expect(cards(page).and(page.getByRole('link', { name: 'Search' }))).toHaveAttribute('href', '/search')
+    await expect(cards(page).and(page.getByRole('link', { name: 'Assistant' }))).toHaveAttribute('href', '/assistant')
+  })
+
   test('each home card opens its page', async ({ page }) => {
     await page.goto(servers.all.url)
 

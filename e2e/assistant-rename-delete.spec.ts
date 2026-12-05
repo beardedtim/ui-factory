@@ -1,12 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Rename and delete conversations (assistant ticket 06).
-
-// Every request to the Assistant API fails while this file exists in the repo root (see
-// src/features/assistant.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.assistant-fails')
 
 const history = (page: Page) => page.getByRole('complementary', { name: 'History' })
 const newConversation = (page: Page) => history(page).getByRole('link', { name: 'New conversation' })
@@ -54,7 +49,7 @@ const entry = (page: Page, address: string) =>
 const renameButton = (page: Page, address: string) => entry(page, address).getByRole('button', { name: /^Rename / })
 const deleteButton = (page: Page, address: string) => entry(page, address).getByRole('button', { name: /^Delete / })
 
-test.afterEach(() => rmSync(failFlag, { force: true }))
+test.afterEach(resetDevSwitches)
 
 test.describe('Renaming', () => {
   test('renaming "search for policy" to "Policy review" with Enter shows the new title in History, also after a reload', async ({
@@ -166,7 +161,7 @@ test.describe('Rename or delete fails', () => {
     page,
   }) => {
     const { policy } = await twoConversations(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
 
     await renameButton(page, policy).click()
     await titleBox(page).fill('Policy review')
@@ -180,7 +175,7 @@ test.describe('Rename or delete fails', () => {
     page,
   }) => {
     const { policy, report } = await twoConversations(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
 
     await deleteButton(page, report).click()
     await confirmation(page).getByRole('button', { name: 'Delete' }).click()

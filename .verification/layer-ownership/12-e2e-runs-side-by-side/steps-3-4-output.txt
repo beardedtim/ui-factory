@@ -1,0 +1,10 @@
+## 3
+e2e/README.md:6:Its servers use five ports from the base port in `e2e/.ports` (3200 if there is none). Whoever runs the suite in a
+e2e/servers.ts:8:// The first of this worktree's five ports: the number in e2e/.ports, or 3200. Whoever runs the suite writes the file
+e2e/servers.ts:11:  if (!existsSync(file)) return 3200
+e2e/servers.ts:13:  if (!Number.isInteger(port) || port <= 0) throw new Error(`${file} should hold one port number, such as 3300`)
+## 4
+`task e2e` runs the end-to-end suite (`e2e/`) in a real browser against its own `vite dev` servers, on five ports
+from the base port in `e2e/.ports` (3200 if there is none; the file is gitignored). Worktrees with different bases,
+e.g. `echo 3300 > e2e/.ports`, can run it side by side. `task test` does not run it.
+

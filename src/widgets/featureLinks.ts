@@ -1,12 +1,10 @@
 import type { FeatureId, Manifest } from '../core/manifest'
+import { useAddresses } from '../hooks/useAddresses'
 
-const featureLinks: Record<FeatureId, { title: string; href: string }> = {
-  search: { title: 'Search', href: '/search' },
-  assistant: { title: 'Assistant', href: '/assistant' },
+const titles: Record<FeatureId, string> = { search: 'Search', assistant: 'Assistant' }
+
+// A link to each feature in the Manifest, at the address the app gives it.
+export function useFeatureLinks(manifest: Manifest) {
+  const { features } = useAddresses()
+  return manifest.map((id) => ({ title: titles[id], href: features[id] }))
 }
-
-export const linksTo = (manifest: Manifest) => manifest.map((id) => featureLinks[id])
-
-// The address of the Conversation with this id in the Assistant, or of a new Conversation.
-export const conversationHref = (conversationId?: string) =>
-  conversationId ? `${featureLinks.assistant.href}/${encodeURIComponent(conversationId)}` : featureLinks.assistant.href

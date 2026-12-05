@@ -1,0 +1,23 @@
+## 1
+✔ no dependency violations found (156 modules, 460 dependencies cruised)
+
+29:  features: {
+30-    imports: ['core', 'shared'],
+31-    packages: [],
+36:  clients: {
+37-    imports: ['core', 'shared'],
+38-    packages: [],
+## 2
+  error only the app may use the framework: src/features/searchState.ts → @tanstack/react-start
+    Only the app may use TanStack Start and Router (@tanstack/react-start,
+    @tanstack/react-router, @tanstack/react-router-ssr-query): every other
+--
+x 1 dependency violations (1 errors, 0 warnings). 156 modules, 461 dependencies cruised.
+
+## 3
+ Test Files  9 passed (9)
+      Tests  192 passed (192)
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+ Test Files  5 passed (5)
+      Tests  45 passed (45)

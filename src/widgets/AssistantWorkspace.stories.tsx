@@ -4,7 +4,8 @@ import type { AssistantEvent } from '../core/assistant'
 import type { Document } from '../core/search'
 import { AssistantChat } from './AssistantChat'
 import { AssistantWorkspace } from './AssistantWorkspace'
-import { storyAssistant, withAssistant } from './withAssistant'
+import { fakeAssistantApi } from '../fakes/assistantApi'
+import { withAssistant } from './withAssistant'
 
 // The Workspace beside the chat, so a story can ask the assistant.
 const meta = {
@@ -38,7 +39,7 @@ const results: Record<string, Document[]> = {
 // An assistant that opens Search for "search for X", and sends an Event for a Widget the UI does not have for
 // anything else. The user's own searches in the Widget find the same documents.
 const searchingAssistant = ({ editsFail = false } = {}) =>
-  storyAssistant({
+  fakeAssistantApi({
     reply: 'Done.',
     workspace: (question): AssistantEvent[] => {
       const query = question.replace('search for ', '')
@@ -211,7 +212,7 @@ export const TheWorkspaceSurvivesTheUsersEdit: StoryObj<typeof meta> = {
 // An assistant that opens Search for "search for policy", and, as if the user had changed the Workspace while it
 // replied, proposes Search for any other "search for X". The user's own searches find the same documents.
 const proposingAssistant = () =>
-  storyAssistant({
+  fakeAssistantApi({
     reply: 'Done.',
     workspace: (question): AssistantEvent[] => {
       const query = question.replace('search for ', '')

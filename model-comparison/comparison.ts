@@ -1,8 +1,16 @@
 import type { AssistantEvent, OpenWorkspace } from '../src/core/assistant'
-import { assistantApiQuestion, type Engine, type EngineEvent } from '../src/features/assistant.server'
-import { readEvents } from '../src/features/assistantEvents'
-import type { ChatMessage } from '../src/features/modelInput'
-import { ollamaEngine } from '../src/features/ollama.server'
+import {
+  inMemoryStore,
+  ownAssistantApi,
+  type ConversationStore,
+  type Engine,
+  type EngineEvent,
+} from '../src/server/assistantApi.server'
+import { readAssistantEvents } from '../src/clients/assistantEvents'
+import { allOff } from '../src/server/devSwitches.server'
+import { documents } from '../src/server/documents'
+import type { ChatMessage } from '../src/server/modelInput'
+import { ollamaEngine } from '../src/server/ollama.server'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,
 // and what a right answer names (`mentions`, in the Reply's text, ignoring case) or shows (`shows`, documents the
@@ -31,9 +39,6 @@ export type Answer = {
 // How one model answered the kept Questions, round after round.
 export type Comparison = { model: string; answers: Answer[] }
 
-// No flag file changes what the comparison sees, even one left in the repo root.
-const noFlags = { fails: 'no-such-flag', slow: 'no-such-flag', drops: 'no-such-flag', searchFails: 'no-such-flag' }
-
 // Asks the model in Ollama, at this address, each Conversation's Questions through the app's own Assistant API with
 // the Ollama Engine, as the app does, and scores each answer; then again, in new Conversations, for each round. A Reply
 // still going after `longest` milliseconds (2 minutes, unless it says otherwise) is stopped, as the user would.
@@ -53,12 +58,13 @@ export async function comparedModel({
   onAnswer?: (answer: Answer, round: number) => void
 }): Promise<Comparison> {
   const engine = ollamaEngine({ url, model })
+  const store = inMemoryStore()
   const answers: Answer[] = []
   for (let round = 1; round <= rounds; round++)
     for (const conversation of conversations) {
       let asked: Asked = {}
       for (const question of conversation) {
-        const reply = await replyTo(question.question, asked, longest, question.scripted ? undefined : engine)
+        const reply = await replyTo(question.question, asked, longest, question.scripted ? undefined : engine, store)
         asked = { conversation: reply.conversation ?? asked.conversation, workspace: reply.workspace ?? asked.workspace }
         if (question.scripted) continue
         const answer = scored(question, reply)
@@ -89,7 +95,8 @@ async function replyTo(
   question: string,
   { conversation, workspace }: Asked,
   longest: number,
-  engine?: Engine,
+  engine: Engine | undefined,
+  store: ConversationStore,
 ): Promise<Reply> {
   let messages: ChatMessage[] = []
   const watched: Engine | undefined = engine && (async (reply) => kept(await engine(reply), (said) => (messages = said)))
@@ -105,9 +112,11 @@ async function replyTo(
       body: JSON.stringify({ question, conversation, workspace }),
       signal: stop.signal,
     })
-    const response = await assistantApiQuestion(request, noFlags, watched)
+    // No Dev switch changes what the comparison sees, even one left on in the switches file.
+    const api = ownAssistantApi({ engine: watched, documents, switches: () => allOff, store })
+    const response = await api.ask(request)
     if (!response.ok) failed = await response.text()
-    else for await (const event of readEvents(response.body!)) events.push({ event, at: since() })
+    else for await (const event of readAssistantEvents(response.body!)) events.push({ event, at: since() })
     if (!failed && !events.some(({ event }) => event.type === 'message.end')) failed = 'The Reply did not end'
   } catch (error) {
     failed = error instanceof Error ? error.message : String(error)

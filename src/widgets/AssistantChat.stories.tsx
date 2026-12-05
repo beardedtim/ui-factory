@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, waitFor } from 'storybook/test'
 import { AssistantChat } from './AssistantChat'
-import { storyAssistant, withAssistant } from './withAssistant'
+import { fakeAssistantApi } from '../fakes/assistantApi'
+import { withAssistant } from './withAssistant'
 
 const meta = { component: AssistantChat } satisfies Meta<typeof AssistantChat>
 export default meta
@@ -11,7 +12,7 @@ const reply = 'I can search the documents for you. Try "search for policy".'
 const messages = (canvas: { getAllByRole: (role: 'listitem') => HTMLElement[] }) =>
   canvas.getAllByRole('listitem').map((message) => message.textContent)
 
-const answering = storyAssistant({ reply })
+const answering = fakeAssistantApi({ reply })
 export const AskingAQuestion: StoryObj<typeof meta> = {
   decorators: [withAssistant(answering)],
   play: async ({ canvas, userEvent }) => {
@@ -23,7 +24,7 @@ export const AskingAQuestion: StoryObj<typeof meta> = {
   },
 }
 
-const slow = storyAssistant({ reply, slow: true })
+const slow = fakeAssistantApi({ reply, slow: true })
 export const ThinkingUntilTheReplyArrives: StoryObj<typeof meta> = {
   decorators: [withAssistant(slow)],
   play: async ({ canvas, userEvent }) => {
@@ -45,7 +46,7 @@ export const ThinkingUntilTheReplyArrives: StoryObj<typeof meta> = {
 }
 
 export const SendWithAnEmptyBox: StoryObj<typeof meta> = {
-  decorators: [withAssistant(storyAssistant({ reply }))],
+  decorators: [withAssistant(fakeAssistantApi({ reply }))],
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByRole('button', { name: 'Send' })).toBeDisabled()
 
@@ -57,7 +58,7 @@ export const SendWithAnEmptyBox: StoryObj<typeof meta> = {
 }
 
 export const SeveralQuestions: StoryObj<typeof meta> = {
-  decorators: [withAssistant(storyAssistant({ reply }))],
+  decorators: [withAssistant(fakeAssistantApi({ reply }))],
   play: async ({ canvas, userEvent }) => {
     const box = canvas.getByRole('textbox', { name: 'Message' })
     await userEvent.type(box, 'hello{Enter}')
@@ -69,7 +70,7 @@ export const SeveralQuestions: StoryObj<typeof meta> = {
   },
 }
 
-const streaming = storyAssistant({ reply, streams: true })
+const streaming = fakeAssistantApi({ reply, streams: true })
 export const TextStreamsIn: StoryObj<typeof meta> = {
   decorators: [withAssistant(streaming)],
   play: async ({ canvas, userEvent }) => {
@@ -85,7 +86,7 @@ export const TextStreamsIn: StoryObj<typeof meta> = {
   },
 }
 
-const stopping = storyAssistant({ reply, streams: true })
+const stopping = fakeAssistantApi({ reply, streams: true })
 export const StoppingAReply: StoryObj<typeof meta> = {
   decorators: [withAssistant(stopping)],
   play: async ({ canvas, userEvent }) => {
@@ -101,7 +102,7 @@ export const StoppingAReply: StoryObj<typeof meta> = {
   },
 }
 
-const dropping = storyAssistant({ reply, drops: true })
+const dropping = fakeAssistantApi({ reply, drops: true })
 export const TheStreamDrops: StoryObj<typeof meta> = {
   decorators: [withAssistant(dropping)],
   play: async ({ canvas, userEvent }) => {
@@ -118,7 +119,7 @@ export const TheStreamDrops: StoryObj<typeof meta> = {
   },
 }
 
-const failing = storyAssistant({ reply, fails: true })
+const failing = fakeAssistantApi({ reply, fails: true })
 // Nothing arrived: the request fails before any Event.
 export const TheAssistantFails: StoryObj<typeof meta> = {
   decorators: [withAssistant(failing)],

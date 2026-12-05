@@ -58,7 +58,9 @@ Done when: the user approves the breakdown.
 
 Write one file per slice at `.tickets/<epic>/<NN>-<slug>.md`, where `<epic>` is a kebab-case name for the whole
 request and `NN` counts from `01` in dependency order, blockers first. If the epic folder exists, continue its
-numbering. `<NN>-<slug>` is the ticket's `<issue>` name everywhere else, such as `.verification/<epic>/<issue>/`.
+numbering; a new epic numbers from `01` in its own folder. `<NN>-<slug>` is the ticket's `<issue>` name everywhere
+else, such as `.verification/<epic>/<issue>/`. Tickets and verification under `.archive/` are history: never
+implement, re-verify or edit them.
 
 ```md
 # <NN>: <Title>

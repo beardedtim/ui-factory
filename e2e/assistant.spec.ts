@@ -1,15 +1,9 @@
 import { createServer, type Server } from 'node:http'
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { otherAssistantPort, servers } from './servers'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // Asking the assistant (assistant ticket 01).
-
-// Every Question fails / streams its Reply slowly while these files exist in the repo root (see
-// src/features/assistant.server.ts).
-const failFlag = join(import.meta.dirname, '..', '.assistant-fails')
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
 
 const reply = 'I can search the documents for you. Try "search for policy".'
 
@@ -39,10 +33,7 @@ async function ask(page: Page, question: string) {
 
 const bounds = async (locator: Locator) => (await locator.boundingBox())!
 
-test.afterEach(() => {
-  rmSync(failFlag, { force: true })
-  rmSync(slowFlag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test.describe('The Assistant layout', () => {
   test('shows History saying "No conversations yet", the chat with a message box and Send, and a collapsed Workspace', async ({
@@ -115,7 +106,7 @@ test.describe('Asking a question', () => {
 
   test('"Assistant is thinking…" shows, and Send shows as Stop, until the reply arrives', async ({ page }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
 
     await ask(page, 'hello')
 
@@ -166,7 +157,7 @@ test.describe('The assistant fails', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
 
     await ask(page, 'hello')
 
@@ -179,10 +170,10 @@ test.describe('The assistant fails', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(failFlag, '')
+    setDevSwitch('assistant.fails', true)
     await ask(page, 'hello')
     await expect(chat(page).getByRole('button', { name: 'Retry' })).toBeVisible()
-    rmSync(failFlag)
+    setDevSwitch('assistant.fails', false)
 
     await chat(page).getByRole('button', { name: 'Retry' }).click()
 

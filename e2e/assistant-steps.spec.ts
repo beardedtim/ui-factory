@@ -1,13 +1,7 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { resetDevSwitches, setDevSwitch } from './devSwitches'
 
 // The assistant shows its steps (assistant-engine ticket 01).
-
-// While these files exist in the repo root, each Event of the stream comes 300 milliseconds after the one before, or
-// every search fails (see src/features/assistant.server.ts and src/features/search.server.ts).
-const slowFlag = join(import.meta.dirname, '..', '.assistant-slow')
-const searchFailFlag = join(import.meta.dirname, '..', '.search-fails')
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const send = (page: Page) => page.getByRole('button', { name: 'Send' })
@@ -57,16 +51,14 @@ async function recordParts(page: Page) {
   return () => page.evaluate(() => (window as unknown as { seen: string[][] }).seen)
 }
 
-test.afterEach(() => {
-  for (const flag of [slowFlag, searchFailFlag]) rmSync(flag, { force: true })
-})
+test.afterEach(resetDevSwitches)
 
 test.describe('A step appears while it runs', () => {
   test('with replies streaming slowly, asking "research policy" shows "Searching for "policy"" with a spinner, which turns into what it found', async ({
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
 
     await ask(page, 'research policy')
 
@@ -81,7 +73,7 @@ test.describe('Steps and text come in the order they happen', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     const seen = await recordParts(page)
 
     await asked(page, 'research policy')
@@ -153,7 +145,7 @@ test.describe('A step fails', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(searchFailFlag, '')
+    setDevSwitch('search.fails', true)
 
     await asked(page, 'research policy')
 
@@ -200,7 +192,7 @@ test.describe('Stopped mid-step', () => {
     page,
   }) => {
     await open(page)
-    writeFileSync(slowFlag, '')
+    setDevSwitch('assistant.slow', true)
     await ask(page, 'research policy')
     await expect(step(page, 'Searching for "policy"').getByRole('status', { name: 'Running' })).toBeVisible()
 

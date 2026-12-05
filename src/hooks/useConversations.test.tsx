@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { AssistantApi, AssistantEvent, ConversationEntry, ConversationRecord, ReplyPart } from '../core/assistant'
+import type { AssistantApi, ConversationEntry, ConversationRecord, ReplyPart } from '../core/assistant'
 import type { Document } from '../core/search'
+import { fakeAssistantApi } from '../fakes/assistantApi'
 import { useAssistant } from './useAssistant'
 import { AssistantConversations, CurrentConversation, useCurrentConversation, useHistory } from './useConversations'
 
@@ -27,39 +28,8 @@ const report: ConversationRecord = {
 
 const entry = ({ id, title }: ConversationRecord): ConversationEntry => ({ id, title })
 
-// An Assistant API that keeps these Conversations, newest first, and makes a new one, "c3", on the first Question of
-// a Conversation, replying "Done." to every Question.
-function fakeApi(...kept: ConversationRecord[]) {
-  const conversations = [...kept]
-  const api: AssistantApi = {
-    ask: vi.fn(async function* (question: string, _workspace: unknown, conversationId?: string) {
-      if (!conversationId) {
-        conversations.unshift({ id: 'c3', title: question, turns: [], workspace: undefined })
-        yield { type: 'conversation.start', id: 'c3', title: question } satisfies AssistantEvent
-      }
-      yield { type: 'message.start', id: 'm1' } satisfies AssistantEvent
-      yield { type: 'text.delta', text: 'Done.' } satisfies AssistantEvent
-      yield { type: 'message.end' } satisfies AssistantEvent
-    }),
-    editWorkspace: vi.fn(async () => {
-      throw new Error('No edits')
-    }),
-    listConversations: vi.fn(async () => conversations.map(entry)),
-    getConversation: vi.fn(async (id: string) => conversations.find((conversation) => conversation.id === id)),
-    renameConversation: vi.fn(async (id: string, title: string) => {
-      const index = conversations.findIndex((conversation) => conversation.id === id)
-      conversations[index] = { ...conversations[index], title }
-      return entry(conversations[index])
-    }),
-    deleteConversation: vi.fn(async (id: string) => {
-      conversations.splice(
-        conversations.findIndex((conversation) => conversation.id === id),
-        1,
-      )
-    }),
-  }
-  return api
-}
+// The one fake Assistant API, keeping these Conversations, newest first, replying "Done." to every Question.
+const fakeApi = (...conversations: ConversationRecord[]) => fakeAssistantApi({ conversations }).api
 
 // The Assistant at the address of the Conversation with this id (none: a new Conversation), and what its widgets see.
 function renderAssistant(api: AssistantApi, conversationId?: string) {
@@ -104,11 +74,11 @@ describe('History', () => {
   })
 
   it('History fails to load: says so, and Retry lists the Conversations once the API is back', async () => {
-    const api = fakeApi(policy)
-    vi.mocked(api.listConversations).mockRejectedValueOnce(new Error('The Assistant API failed: 500'))
+    const { api, recover } = fakeAssistantApi({ conversations: [policy], fails: true })
     const { seen } = renderAssistant(api)
     await vi.waitFor(() => expect(seen.history.state).toEqual({ kind: 'failed' }))
 
+    recover()
     act(() => seen.history.retry())
 
     await vi.waitFor(() => expect(seen.history.state).toEqual({ kind: 'loaded', conversations: [entry(policy)] }))
@@ -158,13 +128,14 @@ describe('renaming and deleting', () => {
 
   it('an empty name: keeps the title, and asks the API nothing', async () => {
     const api = fakeApi(policy)
+    const rename = vi.spyOn(api, 'renameConversation')
     const { seen } = renderAssistant(api, 'c1')
     await vi.waitFor(() => expect(seen.history.state.kind).toBe('loaded'))
 
     await act(async () => seen.history.rename('c1', '   '))
 
     expect(seen.history.state).toEqual({ kind: 'loaded', conversations: [entry(policy)] })
-    expect(api.renameConversation).not.toHaveBeenCalled()
+    expect(rename).not.toHaveBeenCalled()
   })
 
   it('deleting a conversation: History no longer lists it, and the user stays in the one on screen', async () => {
@@ -241,9 +212,7 @@ describe('renaming and deleting', () => {
   })
 
   it('rename or delete fails: History keeps the old state and says the change failed, until the next change is saved', async () => {
-    const api = fakeApi(report, policy)
-    vi.mocked(api.renameConversation).mockRejectedValueOnce(new Error('The Assistant API failed: 500'))
-    vi.mocked(api.deleteConversation).mockRejectedValueOnce(new Error('The Assistant API failed: 500'))
+    const { api, recover } = fakeAssistantApi({ conversations: [report, policy], changesFail: true })
     const { seen, onOpen } = renderAssistant(api, 'c1')
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
 
@@ -256,6 +225,7 @@ describe('renaming and deleting', () => {
     expect(seen.history.current).toBe('c1')
     expect(onOpen).not.toHaveBeenCalled()
 
+    recover()
     await act(async () => seen.history.rename('c1', 'Policy review'))
 
     expect(seen.history.changeFailed).toBe(false)
@@ -274,22 +244,23 @@ describe('the current Conversation', () => {
 
   it('a new conversation gets its own address: replaces the address with the one the API made, lists it, marked current, and the chat carries on', async () => {
     const api = fakeApi(policy)
+    const getConversation = vi.spyOn(api, 'getConversation')
     const { seen, onOpen, goTo } = renderAssistant(api)
     await vi.waitFor(() => expect(seen.history.state.kind).toBe('loaded'))
 
     await act(async () => seen.assistant?.ask('search for audit'))
-    expect(onOpen.mock.calls).toEqual([['c3', { replace: true }]])
-    goTo('c3')
+    expect(onOpen.mock.calls).toEqual([['new-1', { replace: true }]])
+    goTo('new-1')
 
     await vi.waitFor(() =>
       expect(seen.history.state).toEqual({
         kind: 'loaded',
-        conversations: [{ id: 'c3', title: 'search for audit' }, entry(policy)],
+        conversations: [{ id: 'new-1', title: 'search for audit' }, entry(policy)],
       }),
     )
-    expect(seen.history.current).toBe('c3')
+    expect(seen.history.current).toBe('new-1')
     expect(seen.assistant?.conversation).toEqual([{ question: 'search for audit', parts: [said('Done.')], status: 'answered' }])
-    expect(api.getConversation).not.toHaveBeenCalled()
+    expect(getConversation).not.toHaveBeenCalled()
   })
 
   it('reloading a conversation: shows the Turns and the Workspace the API kept, marked current in History', async () => {
@@ -323,7 +294,7 @@ describe('the current Conversation', () => {
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
     goTo('c2')
     await vi.waitFor(() => expect(seen.assistant?.workspace).toEqual(report.workspace))
-    vi.mocked(api.getConversation).mockResolvedValueOnce({ ...policy, turns: [...policy.turns, policy.turns[0]] })
+    vi.spyOn(api, 'getConversation').mockResolvedValueOnce({ ...policy, turns: [...policy.turns, policy.turns[0]] })
 
     goTo('c1')
 
@@ -343,13 +314,7 @@ describe('the current Conversation', () => {
   })
 
   it('new conversation while the first question is still unanswered: an empty chat, and the reply does not move the address', async () => {
-    const api = fakeApi(policy)
-    const ask = api.ask
-    let answer = () => {}
-    api.ask = async function* (...args) {
-      await new Promise<void>((resolve) => (answer = resolve))
-      yield* ask(...args)
-    }
+    const { api, answer } = fakeAssistantApi({ conversations: [policy], slow: true })
     const { seen, onOpen } = renderAssistant(api)
     await vi.waitFor(() => expect(seen.history.state.kind).toBe('loaded'))
     act(() => seen.assistant?.ask('search for audit'))
@@ -362,13 +327,7 @@ describe('the current Conversation', () => {
   })
 
   it('switching conversations while a reply is still arriving: the reply stays out of the other one, and History lists the Conversation it made', async () => {
-    const api = fakeApi(policy)
-    const ask = api.ask
-    let answer = () => {}
-    api.ask = async function* (...args) {
-      await new Promise<void>((resolve) => (answer = resolve))
-      yield* ask(...args)
-    }
+    const { api, answer } = fakeAssistantApi({ conversations: [policy], slow: true })
     const { seen, onOpen, goTo } = renderAssistant(api)
     await vi.waitFor(() => expect(seen.history.state.kind).toBe('loaded'))
     act(() => seen.assistant?.ask('search for audit'))
@@ -380,7 +339,7 @@ describe('the current Conversation', () => {
     await vi.waitFor(() =>
       expect(seen.history.state).toEqual({
         kind: 'loaded',
-        conversations: [{ id: 'c3', title: 'search for audit' }, entry(policy)],
+        conversations: [{ id: 'new-1', title: 'search for audit' }, entry(policy)],
       }),
     )
     expect(seen.assistant?.conversation).toEqual([
@@ -391,25 +350,15 @@ describe('the current Conversation', () => {
   })
 
   it('switching conversations while a reply is streaming: the reply is not stopped, so coming back shows it', async () => {
-    const kept = { ...policy }
-    const api = fakeApi(kept, report)
-    let more = () => {}
-    // Like the Assistant API, it keeps the Turn only if the stream is read until its Reply is complete.
-    api.ask = async function* (question) {
-      yield { type: 'message.start', id: 'm1' } satisfies AssistantEvent
-      yield { type: 'text.delta', text: 'I found ' } satisfies AssistantEvent
-      await new Promise<void>((resolve) => (more = resolve))
-      yield { type: 'text.delta', text: '1 document.' } satisfies AssistantEvent
-      kept.turns = [...kept.turns, { question, parts: [{ type: 'text', text: 'I found 1 document.' }] }]
-      yield { type: 'message.end' } satisfies AssistantEvent
-    }
+    // Like the Assistant API, it keeps the Turn only once its Reply is complete.
+    const { api, answer } = fakeAssistantApi({ conversations: [policy, report], reply: 'I found 1 document.', streams: true })
     const { seen, goTo } = renderAssistant(api, 'c1')
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
     await act(async () => seen.assistant?.ask('search for leave'))
 
     goTo('c2')
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
-    await act(async () => more())
+    await act(async () => answer())
     goTo('c1')
 
     await vi.waitFor(() =>
@@ -428,11 +377,11 @@ describe('the current Conversation', () => {
   })
 
   it('a Conversation that fails to load: says so, and Retry opens it once the API is back', async () => {
-    const api = fakeApi(policy)
-    vi.mocked(api.getConversation).mockRejectedValueOnce(new Error('The Assistant API failed: 500'))
+    const { api, recover } = fakeAssistantApi({ conversations: [policy], fails: true })
     const { seen } = renderAssistant(api, 'c1')
     await vi.waitFor(() => expect(seen.current.status).toBe('failed'))
 
+    recover()
     act(() => seen.current.retry())
 
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
