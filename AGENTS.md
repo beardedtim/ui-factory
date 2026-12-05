@@ -9,6 +9,11 @@ Every change is built test-first with the testing skill, and designed with the p
 
 Record the verification of `.tickets/<epic>/<issue>` in `.verification/<epic>/<issue>/`.
 
+## Docs
+
+Name things with the terms in `.docs/GLOSSARY.md`. Record new terms there, and decisions as ADRs in `.docs/adr/`,
+with the domain-modeling skill.
+
 ## Skills
 
 Project skills live in `.agents/skills/`; `.claude/skills` is a symlink to that folder.
