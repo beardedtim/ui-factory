@@ -7,5 +7,5 @@ switches stories and tests pull (`fails`, `slow`, `streams`, `drops`, `editsFail
 - May import: core and shared. Only tests and stories may import the fakes.
 - Packages: none (its tests: Vitest).
 - Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
-  and `task check:fakes`: its Vitest tests, where each Fake runs its interface's Contract test from core, and every
+  and its Vitest tests, where each Fake runs its interface's Contract test from core, and every
   test and story that uses a Fake.

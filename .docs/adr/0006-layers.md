@@ -5,7 +5,7 @@ Owned means:
 
 - every file is in exactly one Layer;
 - each Layer lists the Layers and the packages it may import, Node built-ins (`node:*`) included;
-- each Layer has its own check (`task check:<layer>`);
+- each Layer has its own tests or stories;
 - each interface between Layers has a Contract test beside it (`<interface>.contract.ts`) that every implementation and
   its one Fake run. Core holds only the interfaces the UI builds against, such as the Assistant API; what the server
   asks of infrastructure, such as asking a model, the server writes in its own words beside its own code
@@ -15,7 +15,7 @@ Owned means:
 no rule allows fails, and so does a file in a folder no Layer names. Each Layer's entry there is its whole rule: the
 Layers it may import (or only the types of), the packages its code may use, and the packages its tests and stories may
 use as well; its folder is `src/<layer>/` unless the entry names another. Adding a Layer is adding one entry, its
-folder, its README and its `check:<layer>` task.
+folder and its README.
 
 ## Why the Layer, and why an allow-list
 
@@ -70,18 +70,8 @@ Two more owned areas sit outside `src/`, with owners and checks like any Layer:
   Vite, Vitest, Playwright and Storybook config, `package.json` and `pnpm-lock.yaml`, the repo-root tests, and
   `.claude/settings.json` (it guards the Together key, ADR 0005).
 
-`task check` runs the checks of each area a change touches versus main, and of every Layer that may import a touched
-Layer, directly or through another Layer (types-only imports count), read from the one list in
-`.dependency-cruiser.cjs` (`node .dependency-cruiser.cjs hooks` prints them): a change to the components runs the
-checks of components, widgets, pages and app, and none of the server side; a change to the hooks reaches the widgets'
-and pages' stories, so it cannot break them unnoticed; a change to the server runs server, infrastructure and app. App
-may import every Layer, so its small check runs with every Layer change and proves the wiring. The fakes, which only
-tests and stories import, run only their own check, which already runs every test and story that uses them. Letting a
-Layer import one more Layer in the rules is all it takes for its check to follow. A change to core, shared or the
-Guard files could break every Layer, so it runs the `check:<layer>` of every Layer whose folder holds more than its
-README. The end-to-end suite runs after the Layer checks when app, pages or `e2e/` themselves changed, or core, shared
-or the Guard files did: never because an import reached app or pages. A change to the rules themselves never passes as
-"no areas touched".
+`task check` runs every check every time, whatever changed: lint, boundaries, every unit test, every story and the
+end-to-end suite. Choosing among them by what a change touched saved seconds and cost more code than it was worth.
 
 ## Considered options
 

@@ -23,7 +23,7 @@ settings, such as the slow switches' short paces, from the build.
 
 - May import: nothing from the app (`src/`). It keeps its own copy of what it needs, such as the Dev switches' names.
 - Checked by: `task boundaries` (its rule in `.dependency-cruiser.cjs`, [ADR 0006](../.docs/adr/0006-layers.md)), and
-  `task e2e`, which `task check` runs when `e2e/`, app, pages, core, shared or the Guard files change.
+  `task e2e`, which `task check` runs every time.
 
 ## Every Action Has a Journey
 

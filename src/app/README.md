@@ -23,5 +23,5 @@ at each), and the root route hands them to the widgets through `AddressesProvide
 - May import: every Layer.
 - Packages: React, Chakra, TanStack Query, Router, Router SSR Query and Start (its tests: Vitest as well).
 - Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
-  and its Vitest tests, `task check:app`, which run the Assistant API's Contract test against the client talking to the
+  and its Vitest tests, which run the Assistant API's Contract test against the client talking to the
   app's own Assistant API, and the end-to-end suite.

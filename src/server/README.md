@@ -27,7 +27,7 @@ the Manifest (`readManifest.ts`). Failing and slowing a search on a Dev switch s
   settings, its tests included (`task lint`). The app's wiring hands it everything, the Dev switches included.
   Only the app may use the framework.
 - Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
-  and `task check:server`: every Vitest test that uses it, its own and the app's, which runs the Assistant API's
+  and every Vitest test that uses it, its own and the app's, which runs the Assistant API's
   Contract test against the client talking to the app's own Assistant API, without a running app, and the Adapters'
   tests, which run the Contract tests of asking a model, finding documents and reading the Manifest. Tests use the
   fakes, or a stand-in for the outside system.

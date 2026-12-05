@@ -16,6 +16,6 @@ A new outside system is a new Adapter here, and choosing it in the app's wiring:
 - Packages: Node built-ins (`node:*`), and the network through `fetch` (its tests: Vitest). No `process.env`
   (`task lint`): only the app's wiring reads settings.
 - Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
-  and `task check:infrastructure`: every Vitest test that uses it, which runs the server's Contract tests (of asking a
+  and every Vitest test that uses it, which runs the server's Contract tests (of asking a
   model, finding documents and reading the Manifest) against each Adapter and a stand-in for its outside system, never
   the live Together key.

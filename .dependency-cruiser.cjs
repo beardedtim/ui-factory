@@ -214,17 +214,3 @@ module.exports = {
     tsPreCompilationDeps: true,
   },
 }
-
-// Who imports whom, for `task check` (ADR 0006): these Layers and every Layer that may import one of them, directly or
-// through another Layer, types only included, in the order of their folders. A Layer for tests only, such as the fakes,
-// is no Layer's import here: its own check runs every test and story that uses it. Run as a script,
-// `node .dependency-cruiser.cjs hooks` prints one Layer a line: app, hooks, pages, widgets.
-const importersOf = (name) =>
-  names.filter((other) => [...layers[other].imports, ...(layers[other].typesFrom ?? [])].includes(name))
-function withImporters(touched) {
-  const found = new Set(touched.filter((name) => names.includes(name)))
-  for (const name of found) for (const importer of importersOf(name)) found.add(importer)
-  return [...found].sort()
-}
-
-if (require.main === module) console.log(withImporters(process.argv.slice(2)).join('\n'))

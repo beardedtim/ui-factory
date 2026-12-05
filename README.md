@@ -15,11 +15,8 @@ for this project.
 ## Develop
 
 `pnpm install`, then `task --list` for the commands (`task dev`, `task test`, `task lint`). `task check` says
-whether a change is OK: lint, boundaries and the repo-root tests, then `check:<layer>` for each Layer the change
-touches versus main (uncommitted work included) and each Layer that may import one of them, then `task e2e` if app,
-pages or `e2e/` is touched. A change to core,
-shared or the Guard files (the rules, the tools' config, `package.json`, the repo-root tests) runs every
-`check:<layer>`, then `task e2e` ([ADR 0006](./.docs/adr/0006-layers.md)).
+whether a change is OK by running everything, every time: lint, boundaries, every unit test, every story, then the
+end-to-end suite.
 
 `task e2e` runs the end-to-end suite (`e2e/`) in a real browser against servers started from a fresh e2e build, on
 free ports it picks itself, so worktrees can run it side by side

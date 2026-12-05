@@ -8,5 +8,5 @@ Pages know no Addresses: a page that links somewhere takes the Address as a prop
 - May import: widgets, shared, and types from core.
 - Packages: React, Chakra (its stories: Storybook as well).
 - Checked by: `task boundaries` (its entry in `.dependency-cruiser.cjs`, [ADR 0006](../../.docs/adr/0006-layers.md)),
-  and its Storybook stories, `task check:pages`. A story gives its page data through the widgets' Storybook
+  and its Storybook stories. A story gives its page data through the widgets' Storybook
   decorators (`src/widgets/with*.tsx`) and the fakes.

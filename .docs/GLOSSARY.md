@@ -196,8 +196,7 @@ _Avoid_: URL, path, route (for the address itself)
 
 **Owned area**:
 Part of the repo one person or team owns, with its own checks: a **Layer**, the end-to-end suite (`e2e/`, which may
-import nothing from the app), or the **Guard files**. `task check` runs the checks of each one a change touches, and of
-each **Layer** built on a touched one.
+import nothing from the app), or the **Guard files**. `task check` runs every area's checks, whatever changed.
 _Avoid_: zone, scope
 
 **Guard files**:
