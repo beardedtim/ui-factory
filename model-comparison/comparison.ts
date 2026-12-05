@@ -1,11 +1,10 @@
 import type { ModelMessage } from '../src/server/askModel'
 import { allOff } from '../src/server/devSwitches.server'
-import { documents } from '../src/server/documents'
 import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from '../src/server/engine'
 import type { ModelTurn } from '../src/server/modelInput'
 import { modelEngine } from '../src/server/modelEngine.server'
 import { scriptEngine } from '../src/server/scriptEngine.server'
-import { findDocuments } from '../src/server/search.server'
+import { fixtureDocuments } from '../src/infrastructure/fixtureDocuments'
 import { openAiChat } from '../src/infrastructure/openAiChat'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,
@@ -100,10 +99,9 @@ async function replyTo(question: string, { turns, workspace }: Asked, longest: n
   const sent = performance.now()
   const since = () => performance.now() - sent
   const events: { event: EngineEvent; at: number }[] = []
-  const find = (query: string) => findDocuments(query, { documents, switches: allOff }).documents
   let version = workspace.version ?? 0
   const tools = replyTools({
-    find,
+    find: fixtureDocuments(),
     show: (found) => ({ type: 'workspace.update', id: 'compared', version: (version += 1), ...found }),
   })
   let failed: string | undefined

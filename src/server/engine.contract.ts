@@ -18,13 +18,13 @@ export function engineContract(implementation: string, engineThat: (task: Engine
   function notedTools() {
     const used: string[] = []
     const tools: ReplyTools = {
-      *lookUp(query) {
+      async *lookUp(query) {
         used.push(`lookUp(${query})`)
         yield { type: 'step.start', id: 'looked', title: `Looking for ${query}` }
         yield { type: 'step.end', id: 'looked', title: `Looked for ${query}` }
         return [policy]
       },
-      *showSearch(query) {
+      async *showSearch(query) {
         used.push(`showSearch(${query})`)
         const search = { query, results: [policy] }
         yield { type: 'workspace.update', id: 'shown', version: 1, widget: 'search', ...search }

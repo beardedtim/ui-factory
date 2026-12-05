@@ -4,8 +4,10 @@ import type { SearchResult } from '../core/search'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import { assistantEngine } from './assistantEngine.server'
 import { allOff, devPaces, devSwitches } from '../server/devSwitches.server'
-import { documents } from '../server/documents'
-import { readManifest } from '../server/manifest.server'
+import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
+import { fixtureManifest } from '../infrastructure/fixtureManifest'
+import { manifestAnswer } from '../server/manifest.server'
+import type { ReadManifest } from '../server/readManifest'
 import { scriptEngine } from '../server/scriptEngine.server'
 import { searchAnswer } from '../server/search.server'
 
@@ -35,13 +37,20 @@ const paces = devPaces(process.env)
 // assistant's script, which heeds the slow and dropped Reply switches.
 const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces }))
 
-// The app's own Assistant API: its Replies come from the Engine; it searches the fixture documents with the Dev
-// switches, and keeps Conversations in memory, so a restart forgets them.
-export const assistant = ownAssistantApi({ engine, documents, switches, paces, store: inMemoryStore() })
+// Where documents are found: the fixture. A real documents API is an Adapter of its own in infrastructure, picked here.
+const find = fixtureDocuments()
 
-// The search answer over the fixture documents, with the Dev switches of the request.
-export const search = (query: string): Promise<SearchResult> =>
-  searchAnswer(query, { documents, switches: switches(), paces })
+// The app's own Assistant API: its Replies come from the Engine; it finds documents with the Dev switches, and keeps
+// Conversations in memory, so a restart forgets them.
+export const assistant = ownAssistantApi({ engine, find, switches, paces, store: inMemoryStore() })
 
-// The features available to this user. Replace readManifest to talk to a real API.
-export const manifest = (): Promise<Manifest> => readManifest()
+// The search answer, with the Dev switches of the request.
+export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { find, switches: switches(), paces })
+
+// Where the Manifest is read: the features the FEATURES setting names (comma-separated, empty means none), if it is
+// set, or else the fixture. A real Manifest API is an Adapter of its own in infrastructure, picked here.
+const features = process.env.FEATURES
+const readManifest: ReadManifest = features === undefined ? fixtureManifest() : async () => features.split(',')
+
+// The features available to this user.
+export const manifest = (): Promise<Manifest> => manifestAnswer(readManifest)

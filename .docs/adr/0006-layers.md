@@ -35,8 +35,8 @@ The Layers, and what each may import.
 | shared | Small pure helpers every Layer uses | nothing of ours; no React, no I/O, no package unless listed |
 | features | Pure feature logic: the Conversation, the Workspace and the Search state | core, shared; no package |
 | clients | The browser's adapters to the outside: the Assistant API client and its Event reader | core, shared |
-| server | The app's own Assistant API, its Engines, and the search and Manifest answers, given what they need by the app: an Adapter to ask a model, the documents, the Dev switches and the Conversation store (today also the documents, the Manifest source and the Dev switches file) | core, shared; `node:*`, `yaml` (the Dev switches file) |
-| infrastructure | One Adapter per outside system, doing what a type the server wrote says; it reads no settings | core, shared, types from server; `node:*`, the network |
+| server | The app's own Assistant API, its Engines, and the search and Manifest answers, given what they need by the app: Adapters to ask a model, find documents and read the Manifest, the Dev switches and the Conversation store; it reaches nothing outside | core, shared; no package, no Node built-in, no `fetch` and no `process.env`, its tests included |
+| infrastructure | One Adapter per outside system, doing what a type the server wrote says; it reads no settings | core, shared, types from server; `node:*`, the network; no `process.env` |
 | hooks | React hooks connecting features to React | features, shared, types from core; React, TanStack Query |
 | components | Presentation, props in and markup out | shared, types from core; React, Chakra, react-markdown, remark-gfm, remend |
 | widgets | Components wired to hooks | hooks, components, shared, types from core; React, Chakra |
@@ -46,6 +46,12 @@ The Layers, and what each may import.
 
 Only the app may use the framework, TanStack Start and Router: its own rule in `task boundaries` says so whichever
 Layer reaches for it, so feature logic and clients stay plain code that plain tests can prove.
+
+Every decision is plain code in the server, and every touch of the outside is in an Adapter: the server may use no
+package and no Node built-in (`task boundaries`), nor `fetch` or `process.env` (`task lint`), its tests included, so all
+of it is proven by plain tests with what the wiring would hand it; the Dev switches it is handed are no Adapter. An
+Adapter may import only types from the server, so it stays thin enough to replace, and may not read `process.env`
+(`task lint`): only the app's wiring reads the environment.
 
 Tests and stories obey the same rules, and may also use their Layer's test packages (Vitest, Testing Library,
 Storybook). Widgets' Storybook decorators (`src/widgets/with*.tsx`) and core's Contract tests (`*.contract.ts`) count as

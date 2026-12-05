@@ -33,10 +33,10 @@ const layers = {
   },
   server: {
     imports: ['core', 'shared'],
-    packages: ['node:*', 'yaml'],
+    packages: [],
     tests: ['vitest'],
     testFiles: ['\\.contract\\.ts', '\\bfake[A-Z]\\w*\\.ts'], // the Contract tests of what it asks of infrastructure, and its fakes
-    note: "The app's own Assistant API, and the search and Manifest answers, given what they need by the app.",
+    note: "The app's own Assistant API, and the search and Manifest answers: plain code, given everything it needs by the app's wiring, and reaching the outside only through the Adapters in infrastructure.",
   },
   infrastructure: {
     imports: ['core', 'shared'],
@@ -106,7 +106,7 @@ const describeLayer = (name, { imports, typesFrom = [], packages, tests, note })
   const ours = [...imports, ...typesFrom.map((other) => `types from ${other}`)]
   return [
     `${name} may import ${ours.length ? `only ${list(ours)}` : 'nothing of ours'},`,
-    packages.length ? `and use only the packages ${packages.join(', ')}` : 'and use no packages',
+    packages.length ? `and use only the packages ${packages.join(', ')}` : 'and use no packages and no Node built-ins',
     tests.length ? `(in tests and stories also ${tests.join(', ')}).` : '(nor any in its tests and stories).',
     note,
   ]

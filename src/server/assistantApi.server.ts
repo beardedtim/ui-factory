@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   AssistantEvent,
   ConversationEntry,
@@ -15,7 +14,8 @@ import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
 import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine'
 import type { ModelMessage } from './askModel'
 import type { ModelTurn } from './modelInput'
-import { findDocuments, searchAnswer } from './search.server'
+import type { FindDocuments } from './findDocuments'
+import { documentsFor, searchAnswer } from './search.server'
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
 // an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.
@@ -32,12 +32,12 @@ export type ConversationStore = {
 // A Conversation store in memory only, so a restart forgets it.
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
-// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the documents it searches,
-// the Dev switches of the request being answered, how slow the slow search switch makes it (by default 2 seconds per
+// What the app's own Assistant API is given by the app: the Engine that writes its Replies, how to find documents, the
+// Dev switches of the request being answered, how slow the slow search switch makes it (by default 2 seconds per
 // search), and where it keeps Conversations.
 export type AssistantApiNeeds = {
   engine: Engine
-  documents: Document[]
+  find: FindDocuments
   switches: () => DevSwitches
   paces?: Paces
   store: ConversationStore
@@ -57,17 +57,17 @@ export const ownAssistantApi = (needs: AssistantApiNeeds) => ({
   editWorkspace: (request: Request, workspaceId: string) => workspaceEdit(request, workspaceId, needs),
 })
 
-// A search of the documents the Assistant API was given, with the Dev switches of this request: the documents that
-// match the Query. It throws if the search failed.
-type Find = (query: string) => Document[]
+// A search for documents, with the Dev switches of this request: the documents found for the Query. It throws if the
+// search failed.
+type Find = (query: string) => Promise<Document[]>
 
 // What one request uses of what the Assistant API was given: the Dev switches as they are for it, their paces, a search
 // with them, and the store.
 type RequestNeeds = { switches: DevSwitches; paces: Paces; find: Find; store: ConversationStore }
 
-const forRequest = ({ documents, switches, paces = devPaces({}), store }: AssistantApiNeeds): RequestNeeds => {
+const forRequest = ({ find, switches, paces = devPaces({}), store }: AssistantApiNeeds): RequestNeeds => {
   const now = switches()
-  return { switches: now, paces, find: (query) => findDocuments(query, { documents, switches: now }).documents, store }
+  return { switches: now, paces, find: (query) => documentsFor(query, { find, switches: now }), store }
 }
 
 // How long a Conversation's title may be: its first Question, cut to about this many characters.
@@ -197,7 +197,7 @@ function deletion(conversationId: string, needs: AssistantApiNeeds): Response {
 // A new Conversation, titled by its first Question. It is kept only once it is announced.
 function newConversation(question: string): KeptConversation {
   const title = question.length > titleLength ? `${question.slice(0, titleLength).trimEnd()}…` : question
-  return { id: randomUUID(), title, turns: [] }
+  return { id: crypto.randomUUID(), title, turns: [] }
 }
 
 // The Event that announces a new Conversation, which is kept as it is sent: a Question stopped before it makes none.
@@ -219,7 +219,7 @@ async function workspaceEdit(request: Request, workspaceId: string, needs: Assis
   const { widget, query } = await request.json().catch(() => ({}))
   if (widget !== 'search' || typeof query !== 'string') return new Response('Change the Search widget', { status: 400 })
   try {
-    const results = query ? (await searchAnswer(query, { documents: needs.documents, switches, paces })).documents : []
+    const results = query ? (await searchAnswer(query, { find: needs.find, switches, paces })).documents : []
     return Response.json(keep(workspaceId, { widget: 'search', query, results }, store))
   } catch {
     return new Response('Search failed: the Dev switch search.fails is on', { status: 500 })
@@ -235,7 +235,7 @@ function searchShown(
   conversation: KeptConversation,
   store: ConversationStore,
 ): WorkspaceUpdate | WorkspaceProposal {
-  const id = workspace.id ?? conversation.workspaceId ?? randomUUID()
+  const id = workspace.id ?? conversation.workspaceId ?? crypto.randomUUID()
   if (changedSince(id, workspace.version, store)) return { type: 'workspace.proposal', id, ...found }
   conversation.workspaceId = id
   return { type: 'workspace.update', ...keep(id, found, store) }

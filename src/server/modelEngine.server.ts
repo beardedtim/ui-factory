@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AssistantEvent } from '../core/assistant'
 import type { Engine, EngineEvent, ReplyTools } from './engine'
 import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel'
@@ -38,7 +37,7 @@ async function* replyFrom(
     tools: ReplyTools
   },
 ): AsyncGenerator<EngineEvent> {
-  yield { type: 'message.start', id: randomUUID() }
+  yield { type: 'message.start', id: crypto.randomUUID() }
   const said: ModelMessage[] = []
   let steps = 0
   // Whether the Reply's Timeline so far ends in text: the last of its parts to arrive, Thinking, a Step or text, is text.

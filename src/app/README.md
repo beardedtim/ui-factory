@@ -6,9 +6,10 @@ Layer that uses the framework, TanStack Start and Router.
 It puts the server Layer together, once, in one module, `serverLayer.server.ts`: the app's own Assistant API
 (`assistant`), given its Engine (the one `assistantEngine.server.ts` makes, the only reader of `ASSISTANT_ENGINE` and
 the Ollama and Together settings and key, which it hands to the OpenAI chat Adapter in infrastructure; or else the
-scripted Engine), the documents, the Dev switches and an
-in-memory Conversation store; the search answer (`search`), given the documents and the Dev switches; and the Manifest
-answer (`manifest`). The Dev switches are those of the request being answered: the env vars' and the request's own
+scripted Engine), the fixture documents Adapter, the Dev switches and an
+in-memory Conversation store; the search answer (`search`), given the same Adapter and the Dev switches; and the Manifest
+answer (`manifest`), given the features `FEATURES` names, if set, or else the fixture Manifest Adapter. A real
+documents or Manifest API is an Adapter in infrastructure, picked there. The Dev switches are those of the request being answered: the env vars' and the request's own
 cookies' ([ADR 0009](../../.docs/adr/0009-dev-switches-by-env-and-request.md)). Each API route passes its request on to `assistant`, and the server functions use only `search`
 and `manifest`.
 Its settings are the shell's, over those a build took from its mode's env file (`.env.e2e`, `.env.production`); a

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { devPaces } from './src/server/devSwitches.server'
 
 const repo = import.meta.dirname
 
@@ -137,6 +138,14 @@ describe('the e2e build', () => {
 
     expect((await ask(server, 'hello', { cookie: 'dev-switch.assistant.fails=on' })).status).toBe(500)
     expect((await ask(server, 'hello')).status).toBe(200)
+  })
+
+  it("sets the slow Dev switches' paces to a small part of today's", () => {
+    const e2ePaces = devPaces(parseEnv(readFileSync(join(repo, '.env.e2e'), 'utf8')))
+
+    expect(e2ePaces.event).toBeLessThanOrEqual(300 / 5)
+    expect(e2ePaces.step).toBeLessThanOrEqual(1500 / 2)
+    expect(e2ePaces.search).toBeLessThanOrEqual(2000 / 2)
   })
 })
 

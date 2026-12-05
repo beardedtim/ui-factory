@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
+import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from '../infrastructure/fakeOpenAiChat'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import type { Engine } from '../server/engine'
 import { allOff } from '../server/devSwitches.server'
 import systemPrompt from '../server/assistantSystemPrompt.md?raw'
-import { documents } from '../server/documents'
 import { scriptEngine } from '../server/scriptEngine.server'
 import { readEvents } from '../shared/serverSentEvents'
 import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.server'
@@ -20,7 +20,7 @@ const key = 'test-key-not-real'
 // The app's own Assistant API, with this Engine, every Dev switch off and a store of its own.
 // Without an Engine named, the scripted Engine, as the app's wiring picks it.
 const app = (engine?: Engine) =>
-  ownAssistantApi({ engine: engine ?? scriptEngine({ switches: () => allOff }), documents, switches: () => allOff, store: inMemoryStore() })
+  ownAssistantApi({ engine: engine ?? scriptEngine({ switches: () => allOff }), find: fixtureDocuments(), switches: () => allOff, store: inMemoryStore() })
 
 const question = (text: string) =>
   new Request('http://localhost/api/assistant/questions', { method: 'POST', body: JSON.stringify({ question: text }) })

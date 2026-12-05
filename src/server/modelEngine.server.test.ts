@@ -6,14 +6,17 @@ import type { Asked, ModelSaid } from './askModel'
 import type { ModelScript } from './askModel.contract'
 import { inMemoryStore, ownAssistantApi } from './assistantApi.server'
 import { allOff, type DevSwitches } from './devSwitches.server'
-import { documents } from './documents'
+import { fakeDocuments } from './fakeDocuments'
 import { fakeModel, type FakeAnswer } from './fakeModel'
 import type { Engine } from './engine'
 import { engineContract } from './engine.contract'
 import { modelEngine } from './modelEngine.server'
 import { scriptEngine } from './scriptEngine.server'
 
-// The app's own Assistant API, as the app puts it together, over the fixture documents, with these Dev switches and
+// The documents the tests search: the sample, a copy of the fixture's.
+const find = fakeDocuments()
+
+// The app's own Assistant API, as the app puts it together, over the fake documents, with these Dev switches and
 // this Engine, with a fresh store for each test.
 let store = inMemoryStore()
 beforeEach(() => {
@@ -23,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 const api = (switches: DevSwitches, engine: Engine = scriptEngine({ switches: () => switches })) =>
-  ownAssistantApi({ engine, documents, switches: () => switches, store })
+  ownAssistantApi({ engine, find, switches: () => switches, store })
 const assistantApiQuestion = (request: Request, switches: DevSwitches, engine?: Engine) =>
   api(switches, engine).ask(request)
 const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parseEnv } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { devPaces, devSwitches } from './devSwitches.server'
 
@@ -63,13 +60,5 @@ describe('the slow switches pace', () => {
       step: 50,
       search: 100,
     })
-  })
-
-  it('in the end-to-end suite (.env.e2e), is a small part of today\'s', () => {
-    const e2e = devPaces(parseEnv(readFileSync(join(import.meta.dirname, '../../.env.e2e'), 'utf8')))
-
-    expect(e2e.event).toBeLessThanOrEqual(300 / 5)
-    expect(e2e.step).toBeLessThanOrEqual(1500 / 2)
-    expect(e2e.search).toBeLessThanOrEqual(2000 / 2)
   })
 })

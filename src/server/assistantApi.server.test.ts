@@ -4,17 +4,20 @@ import type { Document } from '../core/search'
 import { inMemoryStore, ownAssistantApi } from './assistantApi.server'
 import { readEvents } from '../shared/serverSentEvents'
 import { allOff, type DevSwitches } from './devSwitches.server'
-import { documents } from './documents'
+import { fakeDocuments } from './fakeDocuments'
 import { scriptEngine } from './scriptEngine.server'
 
-// The app's own Assistant API, as the app puts it together, with the scripted Engine, over the fixture documents, with
+// The documents the tests search: the sample, a copy of the fixture's.
+const find = fakeDocuments()
+
+// The app's own Assistant API, as the app puts it together, with the scripted Engine, over the fake documents, with
 // these Dev switches, with a fresh store for each test.
 let store = inMemoryStore()
 beforeEach(() => {
   store = inMemoryStore()
 })
 const api = (switches: DevSwitches) =>
-  ownAssistantApi({ engine: scriptEngine({ switches: () => switches }), documents, switches: () => switches, store })
+  ownAssistantApi({ engine: scriptEngine({ switches: () => switches }), find, switches: () => switches, store })
 const assistantApiQuestion = (request: Request, switches: DevSwitches) => api(switches).ask(request)
 const assistantApiConversations = (switches: DevSwitches) => api(switches).listConversations()
 const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
@@ -244,7 +247,7 @@ describe('assistantApiQuestion', () => {
     const paces = { event: 10, step: 100, search: 1 }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
-    const api = ownAssistantApi({ engine: scriptEngine({ switches: () => slow, paces }), documents, switches: () => slow, store, paces })
+    const api = ownAssistantApi({ engine: scriptEngine({ switches: () => slow, paces }), find, switches: () => slow, store, paces })
     const reading = (async () => {
       for await (const { type } of assistantEvents((await api.ask(question('research policy'))).body!)) received.push(type)
     })()
@@ -992,20 +995,20 @@ describe('the app\'s own Assistant API, given what it needs', () => {
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
-    const given = ownAssistantApi({ engine: script, documents, switches: () => allOff, store: kept })
+    const given = ownAssistantApi({ engine: script, find, switches: () => allOff, store: kept })
     const [start] = await eventsOf(await given.ask(question('hello')))
     const id = start?.type === 'conversation.start' ? start.id : ''
 
     expect(given.getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, documents, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, documents, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
+    expect(ownAssistantApi({ engine: script, find, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
+    expect(ownAssistantApi({ engine: script, find, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
       404,
     )
   })
 
-  it('searches the documents it is given', async () => {
+  it('finds documents as it is given', async () => {
     const onlyOne: Document = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
-    const given = ownAssistantApi({ engine: script, documents: [onlyOne], switches: () => allOff, store: inMemoryStore() })
+    const given = ownAssistantApi({ engine: script, find: fakeDocuments([onlyOne]), switches: () => allOff, store: inMemoryStore() })
 
     const events = await eventsOf(await given.ask(question('search for policy')))
 
@@ -1014,7 +1017,7 @@ describe('the app\'s own Assistant API, given what it needs', () => {
 
   it('reads the Dev switches on each request', async () => {
     let switches = allOff
-    const given = ownAssistantApi({ engine: script, documents, switches: () => switches, store: inMemoryStore() })
+    const given = ownAssistantApi({ engine: script, find, switches: () => switches, store: inMemoryStore() })
 
     switches = { ...allOff, 'assistant.fails': true }
 

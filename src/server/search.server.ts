@@ -1,32 +1,26 @@
 import type { Document, SearchResult } from '../core/search'
 import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
+import type { FindDocuments } from './findDocuments'
 
-// What a search is given by the app: the documents it searches, the Dev switches as they are for this request, and how
+// What a search is given by the app: how to find documents, the Dev switches as they are for this request, and how
 // slow `search.slow` makes it (by default 2 seconds).
-export type SearchNeeds = { documents: Document[]; switches: DevSwitches; paces?: Paces }
+export type SearchNeeds = { find: FindDocuments; switches: DevSwitches; paces?: Paces }
 
-// The search answer, as /search gets it: the documents that match the query. It takes its pace while the Dev switch
+// The search answer, as /search gets it: the documents found for the Query. It takes its pace while the Dev switch
 // `search.slow` is on, so a running search can be seen by hand, and fails while `search.fails` is on.
 export async function searchAnswer(query: string, needs: SearchNeeds): Promise<SearchResult> {
   await slowDown(needs.switches, needs.paces ?? devPaces({}))
-  return findDocuments(query, needs)
+  return { query, documents: await documentsFor(query, needs) }
 }
 
-// The documents that match the query, at once. Every search fails while the Dev switch `search.fails` is on, so the
-// error state can be tried by hand.
-export function findDocuments(query: string, { documents, switches }: SearchNeeds): SearchResult {
+// The documents found for the Query, without the search's pace. Every search fails while the Dev switch
+// `search.fails` is on, so the error state can be tried by hand. An empty Query finds nothing.
+export async function documentsFor(query: string, { find, switches }: Omit<SearchNeeds, 'paces'>): Promise<Document[]> {
   if (switches['search.fails']) throw new Error('Search failed: the Dev switch search.fails is on')
-  return { query, documents: matchDocuments(documents, query) }
+  return query ? find(query) : []
 }
 
 // Takes the search's pace while the Dev switch `search.slow` is on.
 async function slowDown(switches: DevSwitches, paces: Paces): Promise<void> {
   if (switches['search.slow']) await new Promise((resolve) => setTimeout(resolve, paces.search))
-}
-
-// The documents whose title or snippet contains the query, ignoring case. An empty query matches nothing.
-export function matchDocuments(documents: Document[], query: string): Document[] {
-  const wanted = query.toLowerCase()
-  if (!wanted) return []
-  return documents.filter(({ title, snippet }) => `${title}\n${snippet}`.toLowerCase().includes(wanted))
 }

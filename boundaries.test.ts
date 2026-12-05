@@ -35,9 +35,9 @@ const allowedTree = {
   'src/features/search.ts':
     "import { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const search = (q: string) => [normalise(q), plural(1, 'x')]\n",
   'src/server/search.ts':
-    "import { readFileSync } from 'node:fs'\nimport { parse } from 'yaml'\nimport { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const searchOnServer = (q: string) => [normalise(q), plural(1, 'x'), readFileSync, parse]\n",
+    "import { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport type Find = (q: string) => Promise<string[]>\nexport const searchOnServer = (q: string) => [normalise(q), plural(1, 'x')]\n",
   'src/server/search.test.ts':
-    "import { readFileSync } from 'node:fs'\nimport { expect, it } from 'vitest'\nimport { searchOnServer } from './search'\nit('finds', () => expect(searchOnServer('a')).toContain(readFileSync))\n",
+    "import { expect, it } from 'vitest'\nimport { searchOnServer } from './search'\nit('finds', () => expect(searchOnServer('a')).toContain('a'))\n",
   'src/clients/searchApi.ts':
     "import { normalise } from '../core/search'\nimport { plural } from '../shared/plural'\nexport const searchApi = (q: string) => fetch(`/search?q=${normalise(q)}&n=${plural(1, 'x')}`)\n",
   'src/clients/searchApi.test.ts':
@@ -65,6 +65,8 @@ const allowedTree = {
     "import { expect, test } from '@playwright/test'\nimport { home } from './urls'\ntest('searches', async ({ page }) => { await page.goto(home); await expect(page).toHaveTitle('x') })\n",
   'e2e/urls.ts': "export const home = '/'\n",
   'src/infrastructure/fakeChat.ts': "export const fakeChat = () => 'Hello.'\n",
+  'src/infrastructure/fileSearch.ts':
+    "import { readFile } from 'node:fs/promises'\nimport type { Find } from '../server/search'\nexport const fileSearch: Find = async (q) => [q, await readFile('documents.txt', 'utf8')]\n",
   'model-comparison/comparison.ts':
     "import { searchOnServer } from '../src/server/search'\nexport const compared = (q: string) => searchOnServer(q)\n",
   'model-comparison/comparison.test.ts':
@@ -321,7 +323,42 @@ describe('task boundaries', () => {
 
     expect(passed).toBe(false)
     expect(output).toContain('error server may not import features: src/server/search.ts → src/features/search.ts')
-    expect(output).toContain('server may import only core and shared, and use only the packages node:*, yaml')
+    expect(output).toContain('server may import only core and shared, and use no packages and no Node built-ins')
+  })
+
+  it('fails when the server uses a Node built-in, saying it may use no packages and no Node built-ins', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/server/search.ts': "import { readFileSync } from 'node:fs'\nexport const searchOnServer = () => readFileSync\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error server may not use this package: src/server/search.ts → fs')
+    expect(output).toContain('server may import only core and shared, and use no packages and no Node built-ins')
+  })
+
+  it('fails when a server test uses a Node built-in', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/server/search.test.ts':
+        "import { readFileSync } from 'node:fs'\nimport { expect, it } from 'vitest'\nimport { searchOnServer } from './search'\nit('finds', () => expect(searchOnServer('a')).toContain(readFileSync))\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error server may not use this package: src/server/search.test.ts → fs')
+  })
+
+  it('fails when an Adapter in infrastructure imports a function from the server, saying it may import only types', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/infrastructure/fileSearch.ts':
+        "import { searchOnServer } from '../server/search'\nexport const fileSearch = async (q: string) => searchOnServer(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain(
+      'error infrastructure may import only types from server: src/infrastructure/fileSearch.ts → src/server/search.ts',
+    )
   })
 
   it('fails when the server uses a package not on its list', () => {

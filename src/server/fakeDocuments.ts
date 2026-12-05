@@ -1,7 +1,19 @@
 import type { Document } from '../core/search'
+import type { FindDocuments } from './findDocuments'
 
-// The fixture the search runs over until a real API replaces it.
-export const documents: Document[] = [
+// A fake of finding documents (findDocuments.ts), for tests: it finds, in these documents or the sample, those whose
+// title or snippet contains the Query, ignoring case, in order. An empty Query finds nothing.
+export const fakeDocuments =
+  (documents: Document[] = sampleDocuments): FindDocuments =>
+  async (query) => {
+    const wanted = query.toLowerCase()
+    if (!wanted) return []
+    return documents.filter(({ title, snippet }) => `${title}\n${snippet}`.toLowerCase().includes(wanted))
+  }
+
+// The documents the server's tests search: a copy of the fixture's, so the tests do not depend on the Adapter the app
+// picks.
+export const sampleDocuments: Document[] = [
   { id: '1', title: 'Annual Leave Policy', type: 'Policy', snippet: 'How many days off you get each year and how to book them.' },
   { id: '2', title: 'Remote Working Policy', type: 'Policy', snippet: 'Who can work from home, and the equipment we provide.' },
   { id: '3', title: 'Expenses Policy', type: 'Policy', snippet: 'What you can claim back and how quickly it is paid.' },

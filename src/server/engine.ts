@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AssistantEvent, OpenWorkspace, Widget, WorkspaceProposal, WorkspaceUpdate } from '../core/assistant'
 import type { Document } from '../core/search'
 import type { ModelMessage } from './askModel'
@@ -29,8 +28,8 @@ export type EngineEvent = AssistantEvent | { type: 'model.messages'; messages: M
 // What an Engine can do in a Reply: look a Query up, as a Step, without changing the Workspace, giving back what it
 // found, or nothing if the search failed; or show Search for a Query in the Workspace, giving back what happened.
 export type ReplyTools = {
-  lookUp: (query: string) => Generator<AssistantEvent, Document[] | undefined>
-  showSearch: (query: string) => Generator<AssistantEvent, ShownSearch>
+  lookUp: (query: string) => AsyncGenerator<AssistantEvent, Document[] | undefined>
+  showSearch: (query: string) => AsyncGenerator<AssistantEvent, ShownSearch>
 }
 
 // What happened when the assistant showed a search: it was shown in the Workspace, offered as a Proposal, refused
@@ -47,17 +46,17 @@ export function replyTools({
   find,
   show,
 }: {
-  find: (query: string) => Document[]
+  find: (query: string) => Promise<Document[]>
   show: (search: Widget) => WorkspaceUpdate | WorkspaceProposal
 }): ReplyTools {
   let shown: Widget | undefined
   return {
     lookUp: (query) => searchStep(query, find),
-    *showSearch(query) {
+    async *showSearch(query) {
       if (shown) return { outcome: 'already shown', search: shown }
       let found: Widget
       try {
-        found = { widget: 'search', query, results: query ? find(query) : [] }
+        found = { widget: 'search', query, results: query ? await find(query) : [] }
       } catch {
         return { outcome: 'failed' }
       }
@@ -71,12 +70,15 @@ export function replyTools({
 
 // A Step that searches the documents for the Query: it ends with how many it found and their titles, or failed. Gives
 // back the documents it found, or nothing if the search failed.
-function* searchStep(query: string, find: (query: string) => Document[]): Generator<AssistantEvent, Document[] | undefined> {
-  const id = randomUUID()
+async function* searchStep(
+  query: string,
+  find: (query: string) => Promise<Document[]>,
+): AsyncGenerator<AssistantEvent, Document[] | undefined> {
+  const id = crypto.randomUUID()
   yield { type: 'step.start', id, title: `Searching for "${query}"` }
   let found: Document[]
   try {
-    found = find(query)
+    found = await find(query)
   } catch {
     yield { type: 'step.end', id, title: `Search for "${query}" failed`, failed: true }
     return undefined

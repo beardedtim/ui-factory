@@ -1,8 +1,8 @@
 import { assistantApiContract } from '../core/assistantApi.contract'
 import { assistantApi } from '../clients/assistantApi'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
+import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
 import { allOff } from '../server/devSwitches.server'
-import { documents } from '../server/documents'
 import { scriptEngine } from '../server/scriptEngine.server'
 
 // A network where the app's own Assistant API answers every request, as its routes pass them on: put together as the
@@ -10,7 +10,7 @@ import { scriptEngine } from '../server/scriptEngine.server'
 const toApp = (): typeof fetch => {
   const app = ownAssistantApi({
     engine: scriptEngine({ switches: () => allOff }),
-    documents,
+    find: fixtureDocuments(),
     switches: () => allOff,
     store: inMemoryStore(),
   })

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AssistantEvent } from '../core/assistant'
 import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
 import { counted, type Engine, type ReplyTools, type ShownSearch, type WorkspaceSnapshot } from './engine'
@@ -72,9 +71,9 @@ function scripted(question: string, workspace: WorkspaceSnapshot, tools: ReplyTo
 // The Reply to "search for X": it shows Search for the Query, deciding whether the Workspace changes or the search is
 // proposed once the Reply has begun, and says how many documents it found, with the Workspace Event after the first
 // words; or says the search failed.
-function* searchFor(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): Generator<AssistantEvent> {
-  yield { type: 'message.start', id: randomUUID() }
-  const [shown, shows] = ran(tools.showSearch(query))
+async function* searchFor(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): AsyncGenerator<AssistantEvent> {
+  yield { type: 'message.start', id: crypto.randomUUID() }
+  const [shown, shows] = await ran(tools.showSearch(query))
   yield* replyEvents({ text: foundFor(query, shown), shown: shows, drops, started: true })
 }
 
@@ -111,7 +110,7 @@ function* replyEvents({
 }): Generator<AssistantEvent> {
   const pieces = inPieces(text)
   const sent = drops ? pieces.slice(0, Math.ceil(pieces.length / 2)) : pieces
-  if (!started) yield { type: 'message.start', id: randomUUID() }
+  if (!started) yield { type: 'message.start', id: crypto.randomUUID() }
   for (const [index, piece] of sent.entries()) {
     yield { type: 'text.delta', text: piece }
     if (index === 0) yield* shown
@@ -134,11 +133,11 @@ function inPieces(text: string): string[] {
 // any, reads the first in a second, then answers from what it found, each Step worded for the UI to show as it is. A
 // failed lookup fails its Step, and the Reply carries on to say so. A Reply that drops ends the stream while its first
 // Step runs.
-function* research(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): Generator<AssistantEvent> {
-  yield { type: 'message.start', id: randomUUID() }
+async function* research(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): AsyncGenerator<AssistantEvent> {
+  yield { type: 'message.start', id: crypto.randomUUID() }
   yield* say('Let me look that up.')
   if (drops) {
-    yield { type: 'step.start', id: randomUUID(), title: `Searching for "${query}"` }
+    yield { type: 'step.start', id: crypto.randomUUID(), title: `Searching for "${query}"` }
     return
   }
   const found = yield* tools.lookUp(query)
@@ -147,7 +146,7 @@ function* research(query: string, { drops, tools }: { drops: boolean; tools: Rep
     const [closest] = found
     if (!closest) yield* say(`I found no documents about "${query}".`)
     else {
-      const reading = randomUUID()
+      const reading = crypto.randomUUID()
       yield { type: 'step.start', id: reading, title: `Reading "${closest.title}"` }
       yield { type: 'step.end', id: reading, title: `Read "${closest.title}"`, detail: [closest.snippet] }
       yield* say(
@@ -160,8 +159,8 @@ function* research(query: string, { drops, tools }: { drops: boolean; tools: Rep
 
 // The Reply to "think first", made as it is sent: Thinking, a Step that looks up "policy", text saying what it found,
 // more Thinking, and more text, so every place Thinking can take in a Reply shows.
-function* thinkFirst(tools: ReplyTools): Generator<AssistantEvent> {
-  yield { type: 'message.start', id: randomUUID() }
+async function* thinkFirst(tools: ReplyTools): AsyncGenerator<AssistantEvent> {
+  yield { type: 'message.start', id: crypto.randomUUID() }
   yield* think(
     'The user wants me to think before I answer. I should look up the policies first, then say which matters most.',
   )
@@ -187,9 +186,9 @@ function* think(text: string): Generator<AssistantEvent> {
 }
 
 // What a tool gives back, run to its end now, and the Events it sent, to pass on later.
-function ran<Result>(tool: Generator<AssistantEvent, Result>): [Result, AssistantEvent[]] {
+async function ran<Result>(tool: AsyncGenerator<AssistantEvent, Result>): Promise<[Result, AssistantEvent[]]> {
   const events: AssistantEvent[] = []
-  for (let next = tool.next(); ; next = tool.next()) {
+  for (let next = await tool.next(); ; next = await tool.next()) {
     if (next.done) return [next.value, events]
     events.push(next.value)
   }
@@ -197,8 +196,11 @@ function ran<Result>(tool: Generator<AssistantEvent, Result>): [Result, Assistan
 
 // These Events, one after the other, each made only when its turn comes, and, while `assistant.slow` is on, sent the
 // Event pace after the one before; the end of a Step the Step pace after it, so the Step can be seen running.
-async function* paced(slow: Paces | false, events: Iterable<AssistantEvent>): AsyncGenerator<AssistantEvent> {
-  for (const event of events) {
+async function* paced(
+  slow: Paces | false,
+  events: Iterable<AssistantEvent> | AsyncIterable<AssistantEvent>,
+): AsyncGenerator<AssistantEvent> {
+  for await (const event of events) {
     if (slow) await new Promise((resolve) => setTimeout(resolve, event.type === 'step.end' ? slow.step : slow.event))
     yield event
   }

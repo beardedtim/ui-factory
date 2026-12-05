@@ -5,6 +5,10 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+const serverIsGiven =
+  "The server is given what it needs by the app's wiring: it reaches the network, files and settings only through an Adapter in infrastructure (ADR 0006)."
+const onlyWiringReadsSettings = "Only the app's wiring reads settings: it hands an Adapter the ones it needs (ADR 0006)."
+
 export default defineConfig([
   globalIgnores(['dist', 'storybook-static', 'src/app/routeTree.gen.ts', '.claude/worktrees', '.verification']),
   {
@@ -24,6 +28,28 @@ export default defineConfig([
           selector: 'Literal[value=/^\\//], TemplateElement[value.raw=/^\\//]',
           message: 'Widgets and pages know no Address: take it from the app (layer-ownership 06).',
         },
+      ],
+    },
+  },
+  {
+    // The server reaches nothing outside (layer-ownership ticket 15): no network and no settings, its tests included.
+    files: ['src/server/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': ['error', ...['fetch', 'process'].map((name) => ({ name, message: serverIsGiven }))],
+      'no-restricted-properties': [
+        'error',
+        ...['fetch', 'process'].map((property) => ({ object: 'globalThis', property, message: serverIsGiven })),
+      ],
+    },
+  },
+  {
+    // Only the app's wiring reads settings (layer-ownership ticket 15): an Adapter is handed them.
+    files: ['src/infrastructure/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'env', message: onlyWiringReadsSettings },
+        { object: 'globalThis', property: 'process', message: onlyWiringReadsSettings },
       ],
     },
   },
