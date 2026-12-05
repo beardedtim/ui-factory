@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Asked, ModelSaid } from '../server/askModel'
-import { askModelContract } from '../server/askModel.contract'
+import type { Asked, ModelSaid } from './askModel.logic'
+import { askModelContract } from './askModel.logic.contract'
 import {
   answering,
   breaking,
@@ -12,8 +12,8 @@ import {
   scripted,
   streaming,
   toolCall,
-} from './fakeOpenAiChat'
-import { openAiChat, type OpenAiChatSettings } from './openAiChat'
+} from './fakeOpenAiChat.edge'
+import { openAiChat, type OpenAiChatSettings } from './openAiChat.edge'
 
 afterEach(() => {
   vi.restoreAllMocks()

@@ -1,7 +1,7 @@
-import { openAiChat } from '../infrastructure/openAiChat'
-import type { AskModel } from '../server/askModel'
-import type { Engine } from '../server/engine'
-import { modelEngine } from '../server/modelEngine.server'
+import { openAiChat } from './openAiChat.edge'
+import type { AskModel } from './askModel.logic'
+import type { Engine } from './engine.logic'
+import { modelEngine } from './modelEngine.logic'
 
 type Settings = Record<string, string | undefined>
 

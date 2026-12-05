@@ -55,7 +55,7 @@ call, when text came last in the Reply, starts a new paragraph, so its answer do
 One function, `modelInput`, builds what the model is given, so its shape can change in one place: the system prompt,
 with what the Workspace shows, from the Context snapshot, if it shows a Widget (`The Workspace beside the chat shows
 Search for "report", which finds: [...]`), then each earlier Turn as chat history, then the Question. The system
-prompt's wording is its own file, `src/server/assistantSystemPrompt.md`, editable without touching code; it tells the
+prompt's wording is its own file, `src/assistant/assistantSystemPrompt.logic.md`, editable without touching code; it tells the
 model to look documents up when it needs facts to answer, and to show a search when the user asks to see, find or
 search for something.
 

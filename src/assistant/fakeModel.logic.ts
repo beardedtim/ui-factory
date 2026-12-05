@@ -1,5 +1,5 @@
-import type { AskModel, Asked, ModelSaid } from './askModel'
-import type { ModelScript } from './askModel.contract'
+import type { AskModel, Asked, ModelSaid } from './askModel.logic'
+import type { ModelScript } from './askModel.logic.contract'
 
 // How the fake model answers one request: as a script, or as a script it works out from what it was asked, which may
 // throw to fail the request before it answers.

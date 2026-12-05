@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AssistantEvent, OpenWorkspace } from '../core/assistant'
 import type { Document } from '../search/search.logic'
 import { assistantApi } from './assistantApi'
-import { eventStream } from '../shared/serverSentEvents'
+import { eventStream } from '../assistant/serverSentEvents.logic'
 
 const annualReport: Document = { id: '6', title: 'Annual Report 2025', type: 'Report', snippet: 'Revenue.' }
 

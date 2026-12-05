@@ -9,11 +9,11 @@ import type {
   WorkspaceUpdate,
 } from '../core/assistant'
 import type { Document } from '../search/search.logic'
-import { eventStream } from '../shared/serverSentEvents'
-import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
-import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine'
-import type { ModelMessage } from './askModel'
-import type { ModelTurn } from './modelInput'
+import { eventStream } from './serverSentEvents.logic'
+import { devPaces, type DevSwitches, type Paces } from '../server/devSwitches.server'
+import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine.logic'
+import type { ModelMessage } from './askModel.logic'
+import type { ModelTurn } from './modelInput.logic'
 import type { FindDocuments } from '../search/findDocuments.logic'
 import { documentsFor, searchAnswer } from '../search/searchAnswer.logic'
 

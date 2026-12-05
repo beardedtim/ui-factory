@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { onTestFinished } from 'vitest'
-import type { ModelSaid } from '../server/askModel'
-import type { ModelScript } from '../server/askModel.contract'
+import type { ModelSaid } from './askModel.logic'
+import type { ModelScript } from './askModel.logic.contract'
 
 // A request as the fake was sent it: its path, its authorization, and its body.
 export type ChatRequest = {

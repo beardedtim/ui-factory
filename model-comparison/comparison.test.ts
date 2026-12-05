@@ -8,7 +8,7 @@ import {
   streaming,
   toolCall,
   type Answer,
-} from '../src/infrastructure/fakeOpenAiChat'
+} from '../src/assistant/fakeOpenAiChat.edge'
 import { comparedModel, resultsTable, type Comparison, type Conversation } from './comparison'
 
 // A stand-in for Ollama's OpenAI-compatible chat API, under `/v1` at its address: it answers each request with the

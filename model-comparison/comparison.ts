@@ -1,11 +1,11 @@
-import type { ModelMessage } from '../src/server/askModel'
+import type { ModelMessage } from '../src/assistant/askModel.logic'
 import { allOff } from '../src/server/devSwitches.server'
-import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from '../src/server/engine'
-import type { ModelTurn } from '../src/server/modelInput'
-import { modelEngine } from '../src/server/modelEngine.server'
-import { scriptEngine } from '../src/server/scriptEngine.server'
+import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from '../src/assistant/engine.logic'
+import type { ModelTurn } from '../src/assistant/modelInput.logic'
+import { modelEngine } from '../src/assistant/modelEngine.logic'
+import { scriptEngine } from '../src/assistant/scriptEngine.logic'
 import { fixtureDocuments } from '../src/search/fixtureDocuments.edge'
-import { openAiChat } from '../src/infrastructure/openAiChat'
+import { openAiChat } from '../src/assistant/openAiChat.edge'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,
 // and what a right answer names (`mentions`, in the Reply's text, ignoring case) or shows (`shows`, documents the

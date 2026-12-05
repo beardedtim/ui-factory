@@ -1,14 +1,14 @@
 import type { AssistantEvent, OpenWorkspace, Widget, WorkspaceProposal, WorkspaceUpdate } from '../core/assistant'
 import type { Document } from '../search/search.logic'
-import type { ModelMessage } from './askModel'
-import type { ModelTurn } from './modelInput'
+import type { ModelMessage } from './askModel.logic'
+import type { ModelTurn } from './modelInput.logic'
 
 // What writes the assistant's Replies, such as the mock assistant's script or a model: given a Question, the Turns
 // before it in its Conversation, each with the messages the Engine kept for it, the Workspace snapshot the Question
 // carries, the tools of this Reply, and a signal that aborts when the user stops the Reply, it gives the Reply's Events
 // as they are made, from message.start to message.end, and, before message.end, any messages to keep with the Turn. It
 // looks documents up and shows searches only with the tools it is given. It throws if it cannot begin the Reply.
-// Every Engine keeps the Contract in engine.contract.ts.
+// Every Engine keeps the Contract in engine.logic.contract.ts.
 export type Engine = (reply: {
   question: string
   turns: readonly ModelTurn[]

@@ -1,9 +1,9 @@
 import type { KeptTurn, OpenWorkspace } from '../core/assistant'
 import type { Document } from '../search/search.logic'
-import type { ShownSearch } from './engine'
-import type { ModelMessage, ModelTool } from './askModel'
+import type { ShownSearch } from './engine.logic'
+import type { ModelMessage, ModelTool } from './askModel.logic'
 // The system prompt's wording, in a file of its own so it can be edited without touching code.
-import systemPrompt from './assistantSystemPrompt.md?raw'
+import systemPrompt from './assistantSystemPrompt.logic.md?raw'
 
 // An earlier Turn as the model is given it: kept, with the model's own messages for it, if it kept them.
 export type ModelTurn = KeptTurn & { messages?: ModelMessage[] }

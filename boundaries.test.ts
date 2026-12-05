@@ -628,3 +628,95 @@ describe('task boundaries: a feature folder, each file named for its role', () =
     expect(output).toContain('error hooks may import only the logic and sessions of a feature: src/hooks/useSearch.ts → src/search/SearchView.view.tsx')
   })
 })
+
+describe('task boundaries: the Assistant\'s folder, while the old Layers stand', () => {
+  const withAssistant = {
+    ...allowedTree,
+    'src/server/devSwitches.ts': "export const allOff = { 'assistant.slow': false }\n",
+    'src/assistant/engine.logic.ts':
+      "import { normalise, type Query } from '../core/search'\nimport { allOff } from '../server/devSwitches'\nimport prompt from './systemPrompt.logic.md?raw'\nexport const reply = (q: Query) => [normalise(q), prompt, allOff]\n",
+    'src/assistant/systemPrompt.logic.md': 'You are the assistant.\n',
+    'src/assistant/openAiChat.edge.ts':
+      "import { createServer } from 'node:http'\nimport { reply } from './engine.logic'\nexport const openAiChat = () => [createServer, reply]\n",
+    'model-comparison/comparison.ts':
+      "import { reply } from '../src/assistant/engine.logic'\nimport { openAiChat } from '../src/assistant/openAiChat.edge'\nexport const compared = (q: string) => [reply(q), openAiChat()]\n",
+    'model-comparison/comparison.test.ts':
+      "import { expect, it } from 'vitest'\nimport { compared } from './comparison'\nit('compares', () => expect(compared('a')).toBeDefined())\n",
+  }
+
+  it('passes when its logic imports core and the server, which keep the logic rule, and reads a text file named for its role', () => {
+    const { passed, output } = checkBoundaries(withAssistant)
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
+  it('fails when its logic uses a Node built-in, saying only edge files may', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/engine.logic.ts': "import { request } from 'node:http'\nexport const reply = () => request\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a logic file may not use this package: src/assistant/engine.logic.ts → http')
+    expect(output).toContain('Only edge files may use packages, Node built-ins, fetch, the environment or the framework')
+  })
+
+  it('fails when its logic imports an old Layer but core and the server', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/engine.logic.ts': "import { search } from '../features/search'\nexport const reply = (q: string) => search(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a logic file may not import the old Layers: src/assistant/engine.logic.ts → src/features/search.ts')
+    expect(output).toContain('a logic file may import only logic, the old core Layer, and the old server Layer')
+  })
+
+  it('fails when the text file its logic reads has no role in its name', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/engine.logic.ts': "import prompt from './systemPrompt.md?raw'\nexport const reply = () => prompt\n",
+      'src/assistant/systemPrompt.md': 'You are the assistant.\n',
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error has no role: src/assistant/systemPrompt.md')
+  })
+})
+
+/** Lints (as `task lint` does) this source, as if it were the file at this path. */
+function lint(path: string, source: string) {
+  const run = spawnSync(join(repo, 'node_modules/.bin/eslint'), ['--stdin', '--stdin-filename', path], {
+    cwd: repo,
+    input: source,
+    encoding: 'utf8',
+  })
+  return { passed: run.status === 0, output: (run.stdout + run.stderr).replace(/\s+/g, ' ') }
+}
+
+describe('task lint: in a feature folder, only edge files reach outside', () => {
+  const asks = "export const ask = () => fetch('http://localhost:11434/v1/chat/completions')\n"
+  const reads = 'export const engine = () => process.env.ASSISTANT_ENGINE\n'
+
+  it('fails when an Assistant logic file uses fetch, saying only edge files may', () => {
+    const { passed, output } = lint('src/assistant/modelEngine.logic.ts', asks)
+
+    expect(passed).toBe(false)
+    expect(output).toContain("Unexpected use of 'fetch'. Only edge files may use fetch, the environment")
+  })
+
+  it('fails when an Assistant logic test reads the environment', () => {
+    const { passed, output } = lint('src/assistant/modelEngine.logic.test.ts', reads)
+
+    expect(passed).toBe(false)
+    expect(output).toContain("Unexpected use of 'process'. Only edge files may use fetch, the environment")
+  })
+
+  it('passes when an Assistant edge file uses fetch and reads the environment', () => {
+    const { passed, output } = lint('src/assistant/openAiChat.edge.ts', asks + reads)
+
+    expect(output).toBe('')
+    expect(passed).toBe(true)
+  })
+})

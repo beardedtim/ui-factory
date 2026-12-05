@@ -1,17 +1,17 @@
 # One Adapter asks a model, in the OpenAI chat format, for Ollama and Together alike
 
-The server says, in its own words, how it asks a model (`src/server/askModel.ts`): the chat so far (messages, tool
+The server says, in its own words, how it asks a model (`src/assistant/askModel.logic.ts`): the chat so far (messages, tool
 calls with an id, and tool results that name the call they answer), the tools it may call, and what streams back
-(thinking and text a piece at a time, each tool call whole, then the end). One Adapter in the infrastructure Layer,
-`src/infrastructure/openAiChat.ts`, does the asking for every model that speaks the OpenAI chat format: Ollama, under
-its `/v1`, and Together. They differ only in the settings the app's wiring hands it (`src/app/assistantEngine.server.ts`):
+(thinking and text a piece at a time, each tool call whole, then the end). One Adapter, an edge file,
+`src/assistant/openAiChat.edge.ts`, does the asking for every model that speaks the OpenAI chat format: Ollama, under
+its `/v1`, and Together. They differ only in the settings the app's wiring hands it (`src/assistant/assistantEngine.edge.ts`):
 the system's name for errors, its address, the model, and, for Together, the key and the token cap. So a new or
-replaced model touches only infrastructure and the wiring, never the server's tool loop, prompt, tools or Step limit.
+replaced model touches only the Adapter and the wiring, never the server's tool loop, prompt, tools or Step limit.
 
 The Adapter holds no decisions: it translates messages and tools into the wire format and the stream back out of it,
 names the system that failed (`Ollama is not reachable at http://localhost:11434/v1`,
 `Ollama refused model "x": 404 Not Found: model 'x' not found`), drops the tool calls of an answer cut off at the token
-cap, and keeps the key out of what it says. The Contract test beside `askModel.ts` (`askModel.contract.ts`) runs
+cap, and keeps the key out of what it says. The Contract test beside `askModel.logic.ts` (`askModel.logic.contract.ts`) runs
 against the Adapter, with a stand-in for the outside system, and against the fake model the server's own tests use.
 
 Ollama 0.40.16 was checked by hand on `/v1/chat/completions`: thinking streams as `reasoning`, tool calls arrive with

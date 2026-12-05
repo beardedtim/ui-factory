@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventStream, readEvents } from './serverSentEvents'
+import { eventStream, readEvents } from './serverSentEvents.logic'
 
 type Greeting = { type: 'hello'; name: string } | { type: 'bye' }
 const greetings = ['hello', 'bye'] as const

@@ -1,7 +1,7 @@
 import type { AssistantEvent } from '../core/assistant'
-import type { Engine, EngineEvent, ReplyTools } from './engine'
-import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel'
-import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput'
+import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
+import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel.logic'
+import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput.logic'
 
 // An Engine in which a model, asked through this Adapter, answers: it is given the model input, and may look documents
 // up and show a search, with the tools of the Reply, each call answered and the model asked again, until it answers

@@ -1,7 +1,7 @@
 # A feature is one folder, and each file's role is in its name
 
-A feature's code lives in one folder under `src/` (Search is `src/search/`), so a reader follows it top to bottom
-without a map. Every file there carries one of five roles in its name, before its extension and before `.test`,
+A feature's code lives in one folder under `src/` (Search is `src/search/`, the Assistant `src/assistant/`), so a
+reader follows it top to bottom without a map. Every file there carries one of five roles in its name, before its extension and before `.test`,
 `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`). The role says what the file may import:
 
 | Role | What it is | May import |
@@ -23,7 +23,8 @@ parameters. The decorator is Storybook config, a Guard file (ADR 0006), so `task
 
 `task boundaries` keeps it as an allow-list, like [ADR 0006](./0006-layers.md): a file in a feature folder with no
 role fails, and so does any import its role does not allow, the old Layers included; only edge files may use the
-framework. `task lint` fails `fetch` or `process` outside edge files. The feature folders are listed in
+framework. `task lint` fails `fetch` or `process` outside edge files. A text file that code reads carries its role like any
+other (`assistantSystemPrompt.logic.md`). The feature folders are listed in
 `.dependency-cruiser.cjs` and `eslint.config.js`.
 
 ## Why roles, not Layers
@@ -36,7 +37,13 @@ across every feature: whoever owns the views owns the look of every feature.
 
 `main` holds both shapes until the old Layers are gone (feature-roles ticket 07, which completes this ADR and replaces
 0006). Each shape keeps its own rules. An old Layer may import from a feature folder only the roles its entry lists
-(`fromFeatures`, by default logic; hooks also sessions, widgets also views, the app everything). The router reads
+(`fromFeatures`, by default logic; hooks also sessions, widgets also views, the app everything). The other way, only
+edge files may import an old Layer, but for logic, which may import core, where the Assistant's types wait for ticket
+05, and the server, where the Dev switches wait for ticket 03: neither may use a package or a Node built-in. The Assistant's server side
+is in its folder (the Assistant API's answers, the Engines, the model's input and the Conversation store as logic; the
+Adapter that asks a model, the choice of Engine from the settings and the HTTP routes as edge), and its screens are
+still in the old Layers. An API route's handlers are an edge file too (`assistantApiRoutes.edge.ts`), and the file under
+`src/app/routes/` only registers them. The router reads
 routes only from `src/app/routes/`, so a feature's route options are an edge file, and the file there only registers
 them: `createFileRoute('/search')(searchRoute)`.
 

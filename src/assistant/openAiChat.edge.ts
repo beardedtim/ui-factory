@@ -1,4 +1,4 @@
-import type { AskModel, ModelMessage, ModelSaid, ModelTool, ToolCall } from '../server/askModel'
+import type { AskModel, ModelMessage, ModelSaid, ModelTool, ToolCall } from './askModel.logic'
 
 // Where a model runs that speaks the OpenAI chat format: the system's name, for errors and the server log, the address
 // its API is under (`/chat/completions` is asked under it), the model, and, if the system wants them, the key that pays

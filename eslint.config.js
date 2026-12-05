@@ -46,7 +46,7 @@ export default defineConfig([
   },
   {
     // In a feature folder, only edge files reach outside (ADR 0012): no network and no settings, tests included.
-    files: ['src/search/**/*.{ts,tsx}'],
+    files: ['src/search/**/*.{ts,tsx}', 'src/assistant/**/*.{ts,tsx}'],
     ignores: ['**/*.edge.{ts,tsx}', '**/*.edge.test.{ts,tsx}'],
     rules: {
       'no-restricted-globals': ['error', ...['fetch', 'process'].map((name) => ({ name, message: onlyEdgeReachesOutside }))],

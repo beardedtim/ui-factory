@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent } from '../core/assistant'
-import { eventStream } from '../shared/serverSentEvents'
+import { eventStream } from '../assistant/serverSentEvents.logic'
 import { readAssistantEvents } from './assistantEvents'
 
 // A response body that arrives in these pieces of text.

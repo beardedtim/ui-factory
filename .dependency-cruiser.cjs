@@ -100,17 +100,20 @@ const layers = {
 const testFiles = ['\\.test\\.tsx?', '\\.stories\\.tsx?']
 
 // The features in the new shape (ADR 0012): one folder each under src/, every file's role in its name, before its
-// extension and before `.test`, `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`).
-const features = ['search']
+// extension and before `.test`, `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`). A text file
+// that code reads, such as the Assistant's system prompt, carries its role too (`assistantSystemPrompt.logic.md`).
+const features = ['search', 'assistant']
 
 const storybook = ['@storybook/react-vite', 'storybook']
 const onlyEdge = 'Only edge files may use packages, Node built-ins, fetch, the environment or the framework.'
 
 // Each role but edge: the roles it may import from any feature, its own always (`typesFrom`: only `import type` from
 // those), the packages it may use, and the packages its tests and stories may use as well. An edge file may import
-// anything. Every other role imports nothing from the old Layers.
+// anything. Every other role imports nothing from the old Layers, but those it lists (`oldLayers`) until they are gone:
+// logic may import core, where the Assistant's types wait for feature-roles ticket 05, and the server, where the Dev
+// switches wait for ticket 03. Both keep the logic rule: no package and no Node built-in.
 const roles = {
-  logic: { imports: [], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
+  logic: { imports: [], oldLayers: ['core', 'server'], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
   session: {
     imports: ['logic'],
     packages: ['react', '@tanstack/react-query'],
@@ -135,7 +138,7 @@ const roles = {
 const roleNames = [...Object.keys(roles), 'edge']
 
 const inFeature = `^src/(${features.join('|')})/`
-const roleFile = (role) => `${inFeature}[^/]+\\.${role}(\\.(test|stories|contract))?\\.tsx?$`
+const roleFile = (role) => `${inFeature}[^/]+\\.${role}(\\.(test|stories|contract))?\\.(tsx?|md)$`
 // A feature's tests, stories and Contract tests, and its fakes (`fakeDocuments.logic.ts`).
 const featureTestFiles = `${inFeature}([^/]+\\.(test|stories|contract)\\.tsx?|fake[A-Z][^/]*)$`
 const plural = { logic: 'logic', session: 'sessions', view: 'views', page: 'pages', edge: 'edge files' }
@@ -215,8 +218,12 @@ const featureImports = (name, { fromFeatures = ['logic'] }) =>
         },
       ]
 
-const describeRole = (role, { imports, typesFrom = [], packages, tests, note }) => {
-  const ours = [...[role, ...imports].map((other) => plural[other]), ...typesFrom.map((other) => `types from ${other}`)]
+const describeRole = (role, { imports, typesFrom = [], oldLayers = [], packages, tests, note }) => {
+  const ours = [
+    ...[role, ...imports].map((other) => plural[other]),
+    ...typesFrom.map((other) => `types from ${other}`),
+    ...oldLayers.map((layer) => `the old ${layer} Layer`),
+  ]
   return [
     `${a(role)} may import only ${list(ours)},`,
     packages.length ? `and use only the packages ${packages.join(', ')}` : 'and use no packages and no Node built-ins',
@@ -227,7 +234,7 @@ const describeRole = (role, { imports, typesFrom = [], packages, tests, note }) 
 
 const rulesForRole = (role, spec) => {
   const rule = (r) => ({ ...r, severity: 'error', comment: describeRole(role, spec), from: r.from ?? { path: roleFile(role) } })
-  const { imports, typesFrom = [], packages, tests } = spec
+  const { imports, typesFrom = [], oldLayers = [], packages, tests } = spec
   const others = roleNames.filter((other) => other !== role && !imports.includes(other))
   const mayUse = (from, allowed) =>
     rule({ name: `${a(role)} may not use this package`, from, to: { pathNot: ['^src/', ...allowed.map(packagePattern)] } })
@@ -240,7 +247,7 @@ const rulesForRole = (role, spec) => {
           }
         : { name: `${a(role)} may not import ${a(other)}`, to: { path: roleFile(other) } },
     ),
-    { name: `${a(role)} may not import the old Layers`, to: { path: '^src/', pathNot: inFeature } },
+    { name: `${a(role)} may not import the old Layers`, to: { path: '^src/', pathNot: [inFeature, ...oldLayers.map(inFolder)] } },
   ]
     .map(rule)
     .concat([
@@ -293,8 +300,8 @@ const e2eImportsNoApp = {
   to: { path: '^src/' },
 }
 
-// The model comparison (model-comparison/) drives an Engine directly, so it may use only the server, where the Engines
-// are, and infrastructure, where the Adapter that asks a model is.
+// The model comparison (model-comparison/) drives an Engine directly, so it may use only the feature folders, where the
+// Engines and the Adapter that asks a model are, and what is left of the server and infrastructure.
 const comparisonUsesOnlyEngines = {
   name: 'the model comparison may import only the server and infrastructure',
   comment: 'the model comparison may import only the server and infrastructure from the app (src/): it drives an Engine directly.',

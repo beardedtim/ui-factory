@@ -1,6 +1,6 @@
 // How the server asks a model, in its own words: the messages and tools it gives the model, and what the model says
-// back as it streams. An Adapter in infrastructure does the asking for each outside system that runs models, and keeps
-// the Contract test beside this file (askModel.contract.ts).
+// back as it streams. An Adapter, an edge file, does the asking for each outside system that runs models, and keeps
+// the Contract test beside this file (askModel.logic.contract.ts).
 
 // Asks a model to answer these messages, offered these tools, if any. Throws before the answer begins if the model
 // cannot answer, naming the system that failed; stops when the signal aborts.

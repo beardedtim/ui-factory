@@ -67,3 +67,9 @@ Then it fails, saying only edge files may
 - Each interface keeps its Contract test and its one Fake.
 - The browser-side screens of the Assistant stay in the old Layers until ticket 05.
 - Never run `task dev:together` without the developer's go-ahead.
+- Built beside ticket 03: `src/server` and `src/infrastructure` hold nothing of the Assistant after this ticket, and are
+  gone once ticket 03 moves the Manifest and the Dev switches (manual step 1).
+- Until then, and until ticket 05 moves the Assistant's types out of core, a logic file may import the old core and
+  server Layers, which may use no package and no Node built-in either; nothing else of the old Layers.
+- The system prompt keeps its own text file, named for its role: `assistantSystemPrompt.logic.md`.
+- The API routes' handlers are an edge file; the files under `src/app/routes/api/assistant/` only register them.

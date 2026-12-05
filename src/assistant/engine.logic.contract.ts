@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent } from '../core/assistant'
 import type { Document } from '../search/search.logic'
-import type { Engine, EngineEvent, ReplyTools } from './engine'
+import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
 
 // What a test asks an Engine to do with one Question: answer it without a tool, look the Query up, or show Search for
 // the Query in the Workspace.
 export type EngineTask = { does: 'answers' } | { does: 'looks up' | 'shows a search'; query: string }
 
-// The contract of an Engine (engine.ts), for every Engine to run in its own tests:
+// The contract of an Engine (engine.logic.ts), for every Engine to run in its own tests:
 // `engineContract('the scripted Engine', (task) => ({ engine: scriptEngine(...), question: '...' }))`.
 // `engineThat` gives the Engine, and the Question that has it do the task.
 export function engineContract(implementation: string, engineThat: (task: EngineTask) => { engine: Engine; question: string }) {

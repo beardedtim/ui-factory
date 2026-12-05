@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
-import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from '../infrastructure/fakeOpenAiChat'
-import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
-import type { Engine } from '../server/engine'
+import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from './fakeOpenAiChat.edge'
+import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
+import type { Engine } from './engine.logic'
 import { allOff } from '../server/devSwitches.server'
-import systemPrompt from '../server/assistantSystemPrompt.md?raw'
-import { scriptEngine } from '../server/scriptEngine.server'
-import { readEvents } from '../shared/serverSentEvents'
-import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.server'
+import systemPrompt from './assistantSystemPrompt.logic.md?raw'
+import { scriptEngine } from './scriptEngine.logic'
+import { readEvents } from './serverSentEvents.logic'
+import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.edge'
 
 afterEach(() => {
   vi.restoreAllMocks()

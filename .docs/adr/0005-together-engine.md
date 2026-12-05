@@ -4,7 +4,7 @@ _Its rule that no env file is loaded is superseded by [ADR 0007](./0007-env-file
 reads its own env file. The rest stands._
 
 With `ASSISTANT_ENGINE=together`, a model on Together AI writes the Replies, as one more Engine behind the app's own
-Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the app's wiring (`src/app/assistantEngine.server.ts`), which
+Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the app's wiring (`src/assistant/assistantEngine.edge.ts`), which
 hands the OpenAI chat Adapter Together's settings ([ADR 0011](./0011-one-adapter-asks-a-model.md)), knows about
 Together; the Assistant API, the Event stream, the UI, Conversations and the e2e suite do not. Together's key costs the
 developer money, so it lives in a file that only `task dev:together` loads, and agents must ask before they run it.
@@ -16,7 +16,7 @@ It asks Together's OpenAI-compatible streaming chat completions (`TOGETHER_URL`,
 Together serverless, at $0.15 / $0.50 per 1M input / output tokens, which calls tools and always reasons. Its reasoning
 streams as Thinking, read from `reasoning_content` or `reasoning`, since Together's docs do not say which Flash sends.
 
-It shares with Ollama everything but its settings: the model Engine (`src/server/modelEngine.server.ts`), with the model
+It shares with Ollama everything but its settings: the model Engine (`src/assistant/modelEngine.logic.ts`), with the model
 input, system prompt and tools, the tool loop with its 8-Step limit, and Stop, and the one Adapter that asks either
 model in the OpenAI chat format ([ADR 0011](./0011-one-adapter-asks-a-model.md)).
 
