@@ -1,57 +1,37 @@
-import { createServer, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import {
+  chunk,
+  done,
+  fakeOpenAiChat,
+  finished,
+  refusing,
+  streaming,
+  toolCall,
+  type Answer,
+} from '../src/infrastructure/fakeOpenAiChat'
 import { comparedModel, resultsTable, type Comparison, type Conversation } from './comparison'
 
-type ChatRequest = { model: string; messages: { role: string; content: string }[]; tools?: unknown[] }
-
-// The fake Ollamas still running, stopped after each test.
-const running: Server[] = []
-afterEach(() => {
-  for (const server of running.splice(0)) {
-    server.closeAllConnections()
-    server.close()
-  }
-})
-
-// A stand-in for Ollama's chat API, on a free port: it answers each `POST /api/chat` with the first answer, the next
-// with the second, and so on, the last answering every request after it.
-async function fakeOllama(...answers: ((response: ServerResponse, body: ChatRequest) => void)[]) {
-  const requests: ChatRequest[] = []
-  const server = createServer((request, response) => {
-    let body = ''
-    request.on('data', (chunk) => (body += chunk))
-    request.on('end', () => {
-      requests.push(JSON.parse(body))
-      answers[Math.min(requests.length, answers.length) - 1](response, JSON.parse(body))
-    })
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  running.push(server)
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests }
+// A stand-in for Ollama's OpenAI-compatible chat API, under `/v1` at its address: it answers each request with the
+// first answer, the next with the second, and so on, the last answering every request after it.
+async function fakeOllama(...answers: Answer[]) {
+  const api = await fakeOpenAiChat(...answers)
+  return { ...api, url: api.url.replace(/\/v1$/, '') }
 }
-
-const line = (message: object, done = false) =>
-  JSON.stringify({ model: 'test-model', message: { role: 'assistant', content: '', ...message }, done }) + '\n'
 
 // Ollama streaming the model's answer: its thinking, then its text, a few words at a time, after waiting this long.
 const says =
-  (text: string, { thinking = '', after = 0 } = {}) =>
-  (response: ServerResponse) => {
-    response.writeHead(200, { 'content-type': 'application/x-ndjson' })
+  (text: string, { thinking = '', after = 0 } = {}): Answer =>
+  (response) => {
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
     setTimeout(() => {
-      if (thinking) response.write(line({ thinking }))
-      for (const words of text.match(/\S+\s*/g) ?? []) response.write(line({ content: words }))
-      response.end(line({}, true))
+      if (thinking) response.write(chunk({ reasoning: thinking }))
+      for (const words of text.match(/\S+\s*/g) ?? []) response.write(chunk({ content: words }))
+      response.end(finished('stop') + done)
     }, after)
   }
 
 // Ollama streaming the model's call to a tool, with this query.
-const calls = (name: string, query: string) => (response: ServerResponse) => {
-  response.writeHead(200, { 'content-type': 'application/x-ndjson' })
-  response.write(line({ tool_calls: [{ function: { name, arguments: { query } } }] }))
-  response.end(line({}, true))
-}
+const calls = (name: string, query: string) => streaming(...toolCall('call_1', name, { query }), finished('tool_calls'))
 
 const compared = (url: string, conversations: Conversation[]) =>
   comparedModel({ url, model: 'test-model', conversations, rounds: 1 })
@@ -146,10 +126,7 @@ describe('the comparison runs', () => {
   })
 
   it('a model that cannot answer gets nothing right, and the comparison says why', async () => {
-    const ollama = await fakeOllama((response) => {
-      response.writeHead(404, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ error: "model 'test-model' not found" }))
-    })
+    const ollama = await fakeOllama(refusing(404, "model 'test-model' not found"))
 
     const { answers } = await compared(ollama.url, [[{ question: 'hello', uses: [], mentions: ['document'] }]])
 
@@ -157,15 +134,15 @@ describe('the comparison runs', () => {
       expect.objectContaining({
         rightTool: false,
         right: false,
-        failed: 'Assistant failed: Ollama refused model "test-model": model \'test-model\' not found',
+        failed: 'Assistant failed: Ollama refused model "test-model": 404 Not Found: model \'test-model\' not found',
       }),
     ])
   })
 
   it('a Reply that goes on too long is stopped, gets nothing right, and the comparison says so', async () => {
     const ollama = await fakeOllama((response) => {
-      response.writeHead(200, { 'content-type': 'application/x-ndjson' })
-      response.write(line({ content: 'Merci, merci, merci' }))
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write(chunk({ content: 'Merci, merci, merci' }))
     })
 
     const { answers } = await comparedModel({

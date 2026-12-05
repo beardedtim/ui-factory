@@ -1,24 +1,12 @@
 import type { KeptTurn, OpenWorkspace } from '../core/assistant'
-import type { ShownSearch } from './assistantApi.server'
 import type { Document } from '../core/search'
+import type { ShownSearch } from './assistantApi.server'
+import type { ModelMessage, ModelTool } from './askModel'
 // The system prompt's wording, in a file of its own so it can be edited without touching code.
 import systemPrompt from './assistantSystemPrompt.md?raw'
 
-// One message of a chat, as a model is given it: the system prompt, a Question, what the model said, with its
-// thinking and the tools it called, if any, or what a tool gave back.
-export type ChatMessage = {
-  role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string
-  thinking?: string
-  tool_calls?: ToolCall[]
-  tool_name?: string
-}
-
-// The model asks for a tool to be used, by its name, with these arguments.
-export type ToolCall = { id?: string; function: { index?: number; name: string; arguments: Record<string, unknown> } }
-
 // An earlier Turn as the model is given it: kept, with the model's own messages for it, if it kept them.
-export type ModelTurn = KeptTurn & { messages?: ChatMessage[] }
+export type ModelTurn = KeptTurn & { messages?: ModelMessage[] }
 
 // What the model is given to answer a Question: the system prompt, with what the user is looking at in the Workspace
 // if it shows a Widget, then each earlier Turn as chat history, then the Question. An earlier Turn is replayed as the model's own messages,
@@ -28,7 +16,7 @@ export function modelInput(
   turns: readonly ModelTurn[],
   workspace: Partial<OpenWorkspace> = {},
   prompt = systemPrompt,
-): ChatMessage[] {
+): ModelMessage[] {
   return [
     { role: 'system', content: [prompt.trim(), lookingAt(workspace)].filter(Boolean).join('\n\n') },
     ...turns.flatMap(replayed),
@@ -37,16 +25,18 @@ export function modelInput(
 }
 
 // An earlier Turn as chat history.
-const replayed = ({ question, parts, messages }: ModelTurn): ChatMessage[] =>
-  messages?.map(({ role, content, tool_calls, tool_name }) => ({
-    role,
-    content,
-    ...(tool_calls && { tool_calls }),
-    ...(tool_name && { tool_name }),
-  })) ?? [
+const replayed = ({ question, parts, messages }: ModelTurn): ModelMessage[] =>
+  messages?.map(withoutThinking) ?? [
     { role: 'user', content: question },
     { role: 'assistant', content: parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n') },
   ]
+
+// A message as it is replayed: what the model said, without its thinking.
+function withoutThinking(message: ModelMessage): ModelMessage {
+  if (message.role !== 'assistant') return message
+  const { content, toolCalls } = message
+  return { role: 'assistant', content, ...(toolCalls && { toolCalls }) }
+}
 
 // What the user is looking at in the Workspace, from the Context snapshot that came with the Question: nothing to say
 // while it is empty.
@@ -56,34 +46,28 @@ function lookingAt({ widget, query, results = [] }: Partial<OpenWorkspace>): str
   return `The Workspace beside the chat shows Search for "${query}", which finds: ${documents(results)}`
 }
 
-// The tools the model may use, as Ollama is told of them.
-export const modelTools = [
+// The tools the model may use.
+export const modelTools: ModelTool[] = [
   {
-    type: 'function',
-    function: {
-      name: 'search_documents',
-      description:
-        "Look up the organisation's documents whose title or text contains the query, to answer from them. Only you " +
-        'see what it finds: the user sees that you searched, not the documents.',
-      parameters: {
-        type: 'object',
-        properties: { query: { type: 'string', description: 'One word or a short phrase, such as "travel".' } },
-        required: ['query'],
-      },
+    name: 'search_documents',
+    description:
+      "Look up the organisation's documents whose title or text contains the query, to answer from them. Only you " +
+      'see what it finds: the user sees that you searched, not the documents.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'One word or a short phrase, such as "travel".' } },
+      required: ['query'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'show_search',
-      description:
-        'Show the user a search in the Workspace beside the chat: it opens Search for the query, with the documents ' +
-        'it finds. Use it when the user asks to see, find or search for something. Only once per answer.',
-      parameters: {
-        type: 'object',
-        properties: { query: { type: 'string', description: 'One word or a short phrase, such as "report".' } },
-        required: ['query'],
-      },
+    name: 'show_search',
+    description:
+      'Show the user a search in the Workspace beside the chat: it opens Search for the query, with the documents ' +
+      'it finds. Use it when the user asks to see, find or search for something. Only once per answer.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'One word or a short phrase, such as "report".' } },
+      required: ['query'],
     },
   },
 ]

@@ -4,8 +4,8 @@ _Its rule that no env file is loaded is superseded by [ADR 0007](./0007-env-file
 reads its own env file. The rest stands._
 
 With `ASSISTANT_ENGINE=together`, a model on Together AI writes the Replies, as one more Engine behind the app's own
-Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the Engine selection point
-(`src/server/assistantEngine.server.ts`) and the Together Engine (`src/server/together.server.ts`) know about
+Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the app's wiring (`src/app/assistantEngine.server.ts`), which
+hands the OpenAI chat Adapter Together's settings ([ADR 0011](./0011-one-adapter-asks-a-model.md)), knows about
 Together; the Assistant API, the Event stream, the UI, Conversations and the e2e suite do not. Together's key costs the
 developer money, so it lives in a file that only `task dev:together` loads, and agents must ask before they run it.
 
@@ -16,10 +16,9 @@ It asks Together's OpenAI-compatible streaming chat completions (`TOGETHER_URL`,
 Together serverless, at $0.15 / $0.50 per 1M input / output tokens, which calls tools and always reasons. Its reasoning
 streams as Thinking, read from `reasoning_content` or `reasoning`, since Together's docs do not say which Flash sends.
 
-It shares with the Ollama Engine everything but the wire format (`src/server/modelReply.server.ts`): the model input,
-system prompt and tools, the tool loop with its 8-Step limit, and Stop. The model messages a Turn keeps stay in the
-shape ADR 0003 gives them; the Together Engine turns them into OpenAI messages as it sends them (tool calls with JSON
-arguments and an id, each tool result naming the call it answers) and leaves the thinking out.
+It shares with Ollama everything but its settings: the model Engine (`src/server/modelReply.server.ts`), with the model
+input, system prompt and tools, the tool loop with its 8-Step limit, and Stop, and the one Adapter that asks either
+model in the OpenAI chat format ([ADR 0011](./0011-one-adapter-asks-a-model.md)).
 
 - **The key is not set**: the Question fails before the Reply (`Assistant failed: TOGETHER_API_KEY is not set`).
 - **Together refuses** (a bad key, an unknown model, no credit, a rate limit): the Question fails before the Reply with
@@ -64,5 +63,6 @@ Automated tests use a fake Together server and a fake key, never the real one or
 - **The key in `.env.local`**: dropped, since TanStack Start gave it to every dev server, the e2e suite's included.
   The dev server now loads no `.env` file, but the key stays in a file of its own, which nothing but
   `task dev:together` reads.
-- **A copy of the Ollama Engine's tool loop for Together**: dropped, so the two cannot drift apart.
+- **A copy of the Ollama Engine's tool loop for Together**: dropped, so the two cannot drift apart. Since ADR 0011
+  they share the Adapter too.
 - **Choosing the Engine or model in the UI**, and running `compare-models` against Together: out of scope.

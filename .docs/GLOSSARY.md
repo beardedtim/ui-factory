@@ -204,9 +204,16 @@ Vitest, Playwright and Storybook config, `package.json` and the lockfile, the re
 _Avoid_: config, infra
 
 **Contract test**:
-The one suite of tests that says what an interface between **Layers** promises, beside the interface in core. Every
-implementation of the interface, and its **Fake**, runs it, so they cannot drift apart unnoticed.
+The one suite of tests that says what an interface between **Layers** promises, beside the interface: in core for those
+the UI builds against, in the server for what it asks of infrastructure. Every implementation of the interface, and its
+**Fake**, runs it, so they cannot drift apart unnoticed.
 _Avoid_: integration test, shared spec
+
+**Adapter**:
+The one piece of code that talks to an outside system, such as Ollama or Together, doing what the server asks in the
+server's own words, such as "ask a model". It holds no decisions of its own and reads no settings: replacing the outside
+system is writing a new **Adapter** and choosing it in the app's wiring.
+_Avoid_: client (the browser's), driver, provider, integration
 
 **Fake**:
 A stand-in for an interface between **Layers**, such as the **Assistant API**, that keeps its **Contract test**, with

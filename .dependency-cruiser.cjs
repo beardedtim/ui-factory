@@ -35,7 +35,16 @@ const layers = {
     imports: ['core', 'shared'],
     packages: ['node:*', 'yaml'],
     tests: ['vitest'],
+    testFiles: ['\\.contract\\.ts', '\\bfake[A-Z]\\w*\\.ts'], // the Contract tests of what it asks of infrastructure, and its fakes
     note: "The app's own Assistant API, and the search and Manifest answers, given what they need by the app.",
+  },
+  infrastructure: {
+    imports: ['core', 'shared'],
+    typesFrom: ['server'],
+    packages: ['node:*'],
+    tests: ['vitest'],
+    testFiles: ['\\bfake[A-Z]\\w*\\.ts'], // its stand-ins for the outside systems
+    note: 'One Adapter per outside system, each doing what a type the server wrote says; only the app reads settings.',
   },
   clients: {
     imports: ['core', 'shared'],
@@ -69,7 +78,7 @@ const layers = {
     tests: ['@storybook/react-vite', 'storybook'],
   },
   app: {
-    imports: ['core', 'features', 'clients', 'server', 'hooks', 'components', 'widgets', 'pages', 'shared'],
+    imports: ['core', 'features', 'clients', 'server', 'infrastructure', 'hooks', 'components', 'widgets', 'pages', 'shared'],
     packages: ['react', '@chakra-ui/react', '@tanstack/react-query', ...framework],
     tests: ['vitest'],
   },
@@ -115,11 +124,12 @@ const packagePattern = (pkg) =>
 
 const layerImport = (name, other, { imports, typesFrom = [] }) => {
   if (imports.includes(other) || layers[other].forTestsOnly) return []
+  // Its tests and stories may still run the other Layer's Contract tests and use its fakes.
   if (typesFrom.includes(other))
     return [
       {
         name: `${name} may import only types from ${other}`,
-        to: { path: inFolder(other), dependencyTypesNot: ['type-only'] },
+        to: { path: inFolder(other), pathNot: testFilesIn(other), dependencyTypesNot: ['type-only'] },
       },
     ]
   return [{ name: `${name} may not import ${other}`, to: { path: inFolder(other) } }]

@@ -1,5 +1,8 @@
 # A real model writes the Replies as an Engine behind the app's own Assistant API, through Ollama's chat API
 
+_Its choice of Ollama's own `/api/chat` is superseded by [ADR 0011](./0011-one-adapter-asks-a-model.md): one Adapter
+asks Ollama and Together alike, in the OpenAI chat format. The rest stands._
+
 The app's own Assistant API, at `/api/assistant`, keeps Conversations, Turns and Workspaces in its server memory, as in
 [ADR 0001](./0001-assistant-api.md). What the assistant says comes from an Engine: by default the scripted mock, or,
 with `ASSISTANT_ENGINE=ollama`, a model running in Ollama (`OLLAMA_URL`, by default `http://localhost:11434`;
@@ -16,8 +19,9 @@ user stops the Reply, and gives back the Reply's Events, from `message.start` to
 
 - **Before the Reply begins**, an Engine that cannot answer throws: the API answers `500` with the cause, which the
   server log names too (unless the user stopped it), and makes no Conversation; the user sees "Something went wrong, try again". For Ollama: not
-  reachable at its address (`Assistant failed: Ollama is not reachable at http://localhost:11434`), or refusing the
-  request, such as for a model that is not pulled (`Assistant failed: Ollama refused model "x": model 'x' not found`).
+  reachable at its address (`Assistant failed: Ollama is not reachable at http://localhost:11434/v1`), or refusing the
+  request, such as for a model that is not pulled
+  (`Assistant failed: Ollama refused model "x": 404 Not Found: model 'x' not found`).
 - **After it began**, a failure breaks the stream, so the user sees "Response interrupted", and the server log names
   it (`Assistant broke mid-Reply: Ollama stopped before the Reply was complete (terminated)`).
 - **Stop** cancels the request to Ollama: the Engine's request follows the user's, so Ollama stops generating.
@@ -37,8 +41,7 @@ Engine's Lookups and shown searches look the same as the script's:
   user made an Edit since the version the Question carries; no Step. At most once per Reply: a second is refused, and
   the Workspace keeps the first. If the search fails, nothing is shown.
 
-The Ollama Engine offers them to the model as Ollama tools, `search_documents` and `show_search`, each taking a
-`query`. Whenever the model's answer calls tools, the Engine uses each, gives the model what it gave back as a `tool`
+The model Engine offers them to the model as tools, `search_documents` and `show_search`, each taking a `query`. Whenever the model's answer calls tools, the Engine uses each, gives the model what it gave back as a `tool`
 message (the documents' titles, types and snippets as JSON, what was shown or proposed, that it was refused, or that it
 failed), and asks the model again, until it answers without calling one. A Reply has at most 8 Steps: with the result
 of the 8th the model is told to answer with what it has, and it is asked again without tools; a call it makes then is
@@ -63,17 +66,14 @@ never sends them to the UI, neither in the Event stream nor in a reopened Conver
 Engine with the Turns that follow. A Turn kept without them (one the script answered) is replayed as its Question and
 its Reply's text.
 
-The model's `thinking` streams as `thinking.delta`, its `content` as `text.delta`. The request does not set Ollama's
-`think` option: a model that thinks does so by default, and one that cannot would refuse the option.
+The model's thinking streams as `thinking.delta`, its text as `text.delta`. The request sets no thinking option: a model
+that thinks does so by default, and one that cannot would refuse the option.
 
 ## Considered Options
 
 - **A separate Assistant API server for the model**, at `ASSISTANT_API_URL`: the seam ADR 0001 made for a real agent,
   but it would need its own Conversations, Turns and Workspaces before the model could say a word. Behind our own API,
   only the Reply is new; a separate server can still come later, behind the same URL setting.
-- **Ollama's OpenAI-compatible endpoint, or an SDK** (OpenAI's, or an AI framework): one more dependency or layer for
-  what is one streamed request and a line-by-line read, and the compatible endpoint names thinking differently per
-  model; Ollama's own `/api/chat` streams `thinking` and `content` apart.
 - **Replaying only the Reply's text** (as at first): a follow-up such as "which of those is newest?" would not know what
   a Lookup found. The Turn's parts do not hold it either: a Step keeps the titles the user sees, not what the model read.
 - **Keeping the model's messages in the Turn's parts**, or sending them as an Event the UI ignores: one record, but

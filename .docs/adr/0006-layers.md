@@ -6,8 +6,10 @@ Owned means:
 - every file is in exactly one Layer;
 - each Layer lists the Layers and the packages it may import, Node built-ins (`node:*`) included;
 - each Layer has its own check (`task check:<layer>`);
-- the interfaces between Layers are in core, each with a Contract test beside it (`<interface>.contract.ts`) that
-  every implementation and its one Fake run.
+- each interface between Layers has a Contract test beside it (`<interface>.contract.ts`) that every implementation and
+  its one Fake run. Core holds only the interfaces the UI builds against, such as the Assistant API; what the server
+  asks of infrastructure, such as asking a model, the server writes in its own words beside its own code
+  ([ADR 0011](./0011-one-adapter-asks-a-model.md)).
 
 `task boundaries` enforces the first two with dependency-cruiser (`.dependency-cruiser.cjs`), as an allow-list: an import
 no rule allows fails, and so does a file in a folder no Layer names. Each Layer's entry there is its whole rule: the
@@ -25,18 +27,16 @@ owner reads one entry to know exactly what may reach into their Layer and what t
 
 ## The Layers
 
-The target Layers of the epic, and what each may import. The ones marked _later_ join the rules in the ticket that
-makes them.
+The Layers, and what each may import.
 
 | Layer | What belongs there | May import |
 | --- | --- | --- |
-| core | Pure domain types and logic, and the interfaces between Layers | shared |
+| core | Pure domain types and logic, and the interfaces the UI builds against | shared |
 | shared | Small pure helpers every Layer uses | nothing of ours; no React, no I/O, no package unless listed |
 | features | Pure feature logic: the Conversation, the Workspace and the Search state | core, shared; no package |
 | clients | The browser's adapters to the outside: the Assistant API client and its Event reader | core, shared |
-| server | The app's own Assistant API, and the search and Manifest answers, given their Engine, documents, Dev switches and Conversation store by the app (today also the Engines, the documents, the Manifest source and the Dev switches file, until _infrastructure_ and _engines_ exist) | core, shared; `node:*`, `yaml` (the Dev switches file) |
-| infrastructure (_later_) | Server-side adapters to outside systems | core, shared; `node:*`, the network |
-| engines (_later_) | The Engines that write Replies | core, shared |
+| server | The app's own Assistant API, its Engines, and the search and Manifest answers, given what they need by the app: an Adapter to ask a model, the documents, the Dev switches and the Conversation store (today also the documents, the Manifest source and the Dev switches file) | core, shared; `node:*`, `yaml` (the Dev switches file) |
+| infrastructure | One Adapter per outside system, doing what a type the server wrote says; it reads no settings | core, shared, types from server; `node:*`, the network |
 | hooks | React hooks connecting features to React | features, shared, types from core; React, TanStack Query |
 | components | Presentation, props in and markup out | shared, types from core; React, Chakra, react-markdown, remark-gfm, remend |
 | widgets | Components wired to hooks | hooks, components, shared, types from core; React, Chakra |

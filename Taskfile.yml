@@ -101,6 +101,10 @@ tasks:
     desc: Check the server Layer (every Vitest test that uses it, its own and the app's, which runs the Assistant API's contract against the app's own; no running app)
     cmd: pnpm vitest related --run --project unit src/server/*.ts
 
+  check:infrastructure:
+    desc: Check the infrastructure Layer (every Vitest test that uses it, its Adapters' Contract tests against fakes of the outside systems included; never the live Together key)
+    cmd: pnpm vitest related --run --project unit src/infrastructure/*.ts
+
   check:clients:
     desc: Check the clients Layer (every Vitest test that uses it, its own and the client against the app's own Assistant API included)
     cmd: pnpm vitest related --run --project unit src/clients/*.ts

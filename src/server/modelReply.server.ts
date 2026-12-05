@@ -1,43 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { AssistantEvent } from '../core/assistant'
 import type { Engine, EngineEvent, ReplyTools } from './assistantApi.server'
-import {
-  enough,
-  lookedUp,
-  type ChatMessage,
-  modelInput,
-  modelTools,
-  refused,
-  shownSearch,
-  type ToolCall,
-  unknownTool,
-} from './modelInput'
+import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel'
+import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput'
 
-// The model's answer as it streams: its thinking as Thinking and its text as text, as they come, then the whole
-// message once it is complete. It throws if the answer breaks before then.
-export type ModelAnswer = AsyncGenerator<AssistantEvent, ChatMessage>
-
-// Asks a model for its answer to these messages, offered these tools, if any. Throws before the answer begins if the
-// model cannot answer; stops when the signal aborts.
-export type ModelChat = (
-  messages: ChatMessage[],
-  tools: typeof modelTools | undefined,
-  signal: AbortSignal,
-) => Promise<ModelAnswer>
-
-// An Engine in which a model, asked through this chat, answers: it is given the model input, and may look documents up
-// and show a search, with the tools of the Reply, each call answered and the model asked again, until it answers
-// without one; after 8 Steps it is given no more tools. It throws before the Reply begins if the chat does, and breaks
-// the Reply if the chat does after it began. Stopping the Reply cancels the chat.
+// An Engine in which a model, asked through this Adapter, answers: it is given the model input, and may look documents
+// up and show a search, with the tools of the Reply, each call answered and the model asked again, until it answers
+// without one; after 8 Steps it is given no more tools. It throws before the Reply begins if asking does, and breaks
+// the Reply if the answer does after it began. Stopping the Reply stops the model.
 export const modelEngine =
-  (chat: ModelChat, systemPrompt?: string): Engine =>
+  (ask: AskModel, systemPrompt?: string): Engine =>
   async ({ question, turns, workspace, tools, signal }) => {
     const given = modelInput(question, turns, workspace, systemPrompt)
-    return replyFrom(await chat(given, modelTools, signal), {
-      asked: given.at(-1)!,
-      askAgain: (said, moreTools) => chat([...given, ...said], moreTools ? modelTools : undefined, signal),
-      tools,
-    })
+    const asking = (said: ModelMessage[], moreTools: boolean) =>
+      ask({ messages: [...given, ...said], ...(moreTools && { tools: modelTools }), signal })
+    return replyFrom(await asking([], true), { asked: given.at(-1)!, askAgain: asking, tools })
   }
 
 // How many Steps a Reply may have. Each other call the model makes counts as one too, except the search it shows, so a
@@ -56,13 +33,13 @@ async function* replyFrom(
     askAgain,
     tools,
   }: {
-    asked: ChatMessage
-    askAgain: (said: ChatMessage[], moreTools: boolean) => Promise<ModelAnswer>
+    asked: ModelMessage
+    askAgain: (said: ModelMessage[], moreTools: boolean) => Promise<ModelAnswer>
     tools: ReplyTools
   },
 ): AsyncGenerator<EngineEvent> {
   yield { type: 'message.start', id: randomUUID() }
-  const said: ChatMessage[] = []
+  const said: ModelMessage[] = []
   let steps = 0
   // Whether the Reply's Timeline so far ends in text: the last of its parts to arrive, Thinking, a Step or text, is text.
   let endsInText = false
@@ -71,16 +48,16 @@ async function* replyFrom(
     return event
   }
   for (let answer = first, offered = true; ; offered = steps < mostSteps, answer = await askAgain(said, offered)) {
-    const message = yield* passed(answer, paragraphed(() => endsInText, noted))
+    const message = yield* passed(answered(answer), paragraphed(() => endsInText, noted))
     said.push(message)
-    if (!message.tool_calls) break
-    for (const call of message.tool_calls) {
+    if (!message.toolCalls) break
+    for (const call of message.toolCalls) {
       const { result, counted } =
         steps < mostSteps ? yield* passed(used(call, tools), noted) : { result: refused, counted: false }
       if (counted) steps += 1
       said.push({
         role: 'tool',
-        tool_name: call.function.name,
+        callId: call.id,
         content: counted && steps === mostSteps ? `${result}\n\n${enough}` : result,
       })
     }
@@ -88,6 +65,25 @@ async function* replyFrom(
   }
   yield { type: 'model.messages', messages: [asked, ...said] }
   yield { type: 'message.end' }
+}
+
+// The model's answer as the Reply's Events: its thinking as Thinking and its text as text, as they come; then the
+// whole message it said, with the tools it called.
+async function* answered(answer: ModelAnswer): AsyncGenerator<AssistantEvent, Extract<ModelMessage, { role: 'assistant' }>> {
+  let content = ''
+  let thinking = ''
+  const toolCalls: ToolCall[] = []
+  for await (const piece of answer) {
+    if (piece.type === 'tool call') toolCalls.push({ id: piece.id, name: piece.name, arguments: piece.arguments })
+    else if (piece.type === 'thinking') {
+      thinking += piece.text
+      yield { type: 'thinking.delta', text: piece.text }
+    } else {
+      content += piece.text
+      yield { type: 'text.delta', text: piece.text }
+    }
+  }
+  return { role: 'assistant', content, ...(thinking && { thinking }), ...(toolCalls.length > 0 && { toolCalls }) }
 }
 
 // Notes each Event of one answer, its first text starting a new paragraph if the Reply's text came last when it
@@ -122,7 +118,7 @@ const timelineEvents = new Set<AssistantEvent['type']>(['text.delta', 'thinking.
 // What a tool the model called gives back to it, used with the tools of the Reply, and whether the call counts towards
 // the Reply's Steps: every call does, but the one that shows a search in the Workspace or proposes it.
 async function* used(
-  { function: { name, arguments: args } }: ToolCall,
+  { name, arguments: args }: ToolCall,
   tools: ReplyTools,
 ): AsyncGenerator<AssistantEvent, { result: string; counted: boolean }> {
   const query = typeof args?.query === 'string' ? args.query.trim() : ''
@@ -132,21 +128,4 @@ async function* used(
     return { result: shownSearch(shown), counted: shown.outcome !== 'shown' && shown.outcome !== 'proposed' }
   }
   return { result: unknownTool(name), counted: true }
-}
-
-// The non-empty lines of a stream of text, as they arrive. Stopping early cancels the stream.
-export async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffered = ''
-  try {
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-      const pieces = (buffered + decoder.decode(read.value, { stream: true })).split('\n')
-      buffered = pieces.pop() ?? ''
-      yield* pieces.filter((line) => line.trim())
-    }
-    if (buffered.trim()) yield buffered
-  } finally {
-    await reader.cancel()
-  }
 }

@@ -9,8 +9,9 @@ import {
 import { readAssistantEvents } from '../src/clients/assistantEvents'
 import { allOff } from '../src/server/devSwitches.server'
 import { documents } from '../src/server/documents'
-import type { ChatMessage } from '../src/server/modelInput'
-import { ollamaEngine } from '../src/server/ollama.server'
+import type { ModelMessage } from '../src/server/askModel'
+import { modelEngine } from '../src/server/modelReply.server'
+import { openAiChat } from '../src/infrastructure/openAiChat'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,
 // and what a right answer names (`mentions`, in the Reply's text, ignoring case) or shows (`shows`, documents the
@@ -40,7 +41,7 @@ export type Answer = {
 export type Comparison = { model: string; answers: Answer[] }
 
 // Asks the model in Ollama, at this address, each Conversation's Questions through the app's own Assistant API with
-// the Ollama Engine, as the app does, and scores each answer; then again, in new Conversations, for each round. A Reply
+// the model Engine, asking Ollama through the OpenAI chat Adapter, as the app does, and scores each answer; then again, in new Conversations, for each round. A Reply
 // still going after `longest` milliseconds (2 minutes, unless it says otherwise) is stopped, as the user would.
 export async function comparedModel({
   url,
@@ -57,7 +58,7 @@ export async function comparedModel({
   longest?: number
   onAnswer?: (answer: Answer, round: number) => void
 }): Promise<Comparison> {
-  const engine = ollamaEngine({ url, model })
+  const engine = modelEngine(openAiChat({ name: 'Ollama', url: `${url.replace(/\/+$/, '')}/v1`, model }))
   const store = inMemoryStore()
   const answers: Answer[] = []
   for (let round = 1; round <= rounds; round++)
@@ -98,7 +99,7 @@ async function replyTo(
   engine: Engine | undefined,
   store: ConversationStore,
 ): Promise<Reply> {
-  let messages: ChatMessage[] = []
+  let messages: ModelMessage[] = []
   const watched: Engine | undefined = engine && (async (reply) => kept(await engine(reply), (said) => (messages = said)))
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), longest)
@@ -130,8 +131,10 @@ async function replyTo(
       .flatMap(({ event: { type, ...shown } }) => (type === 'workspace.update' ? [shown as OpenWorkspace] : []))
       .at(-1),
     text: events.map(({ event }) => (event.type === 'text.delta' ? event.text : '')).join(''),
-    calls: messages.flatMap(({ tool_calls = [] }) =>
-      tool_calls.map(({ function: { name, arguments: args } }) => [name, JSON.stringify(args.query ?? args)]),
+    calls: messages.flatMap((message) =>
+      message.role === 'assistant'
+        ? (message.toolCalls ?? []).map(({ name, arguments: args }) => [name, JSON.stringify(args.query ?? args)])
+        : [],
     ),
     ...timing(events),
     whole: since(),
@@ -140,7 +143,7 @@ async function replyTo(
 }
 
 // The Engine's Events, passed on, with the model's own messages for the Turn given to `keep` as they pass.
-async function* kept(events: AsyncIterable<EngineEvent>, keep: (messages: ChatMessage[]) => void) {
+async function* kept(events: AsyncIterable<EngineEvent>, keep: (messages: ModelMessage[]) => void) {
   for await (const event of events) {
     if (event.type === 'model.messages') keep(event.messages)
     yield event

@@ -87,15 +87,15 @@ const everyDevSwitchCookie = {
     .join('; '),
 }
 
-// A stand-in for Ollama, on a free port, whose model answers every chat with this text.
+// A stand-in for Ollama's OpenAI-compatible chat, on a free port, whose model answers every chat with this text.
 async function fakeOllama(answer: string) {
   const server = createServer((request, response) => {
     request.resume()
     request.on('end', () => {
-      const line = (content: string, done: boolean) =>
-        JSON.stringify({ model: 'test-model', message: { role: 'assistant', content }, done }) + '\n'
-      response.writeHead(200, { 'content-type': 'application/x-ndjson' })
-      response.end(line(answer, false) + line('', true))
+      const event = (delta: object, finish_reason: string | null) =>
+        `data: ${JSON.stringify({ model: 'test-model', choices: [{ index: 0, delta, finish_reason }] })}\n\n`
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.end(event({ content: answer }, null) + event({}, 'stop') + 'data: [DONE]\n\n')
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))

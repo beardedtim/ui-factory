@@ -12,7 +12,8 @@ import type {
 import type { Document } from '../core/search'
 import { eventStream } from '../shared/serverSentEvents'
 import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
-import type { ChatMessage, ModelTurn } from './modelInput'
+import type { ModelMessage } from './askModel'
+import type { ModelTurn } from './modelInput'
 import { findDocuments, searchAnswer } from './search.server'
 
 // The mock assistant's script. It is not an LLM: it is only there to prove the Assistant API.
@@ -218,7 +219,7 @@ export type Engine = (reply: {
 
 // What an Engine sends: the Reply's Events, and the model's own messages for the Turn, which the API keeps with it,
 // privately, to give back to the Engine with the Turns after it; they never reach the UI.
-export type EngineEvent = AssistantEvent | { type: 'model.messages'; messages: ChatMessage[] }
+export type EngineEvent = AssistantEvent | { type: 'model.messages'; messages: ModelMessage[] }
 
 // What an Engine can do in a Reply, as the script does: look a Query up, as a Step, without changing the Workspace,
 // giving back what it found, or nothing if the search failed; or show Search for a Query in the Workspace, giving back
@@ -525,7 +526,7 @@ async function* keeping(
   events: AsyncIterable<EngineEvent>,
 ): AsyncGenerator<AssistantEvent> {
   let timeline: KeptTimeline = []
-  let messages: ChatMessage[] | undefined
+  let messages: ModelMessage[] | undefined
   for await (const event of events) {
     if (event.type === 'model.messages') {
       messages = event.messages
