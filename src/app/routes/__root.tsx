@@ -6,6 +6,7 @@ import { AppHeader } from '../../components/AppHeader'
 import { LoadFailed } from '../../components/LoadFailed'
 import { getManifest } from '../../features/manifest'
 import { ManifestProvider } from '../../hooks/useManifest'
+import { NotFoundPage } from '../../pages/NotFoundPage'
 import { AvailableFeaturesNav } from '../../widgets/AvailableFeaturesNav'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -29,6 +30,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   shellComponent: Document,
   component: AppShell,
   errorComponent: AppLoadFailed,
+  notFoundComponent: NotFoundPage,
 })
 
 function Document({ children }: { children: ReactNode }) {
