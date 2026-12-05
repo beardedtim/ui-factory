@@ -128,6 +128,7 @@ export const TheAssistantFails: StoryObj<typeof meta> = {
 
     await expect(await canvas.findByText('Something went wrong, try again')).toBeVisible()
     await expect(messages(canvas)).toEqual(['hello'])
+    await expect(canvas.queryByText('Response interrupted')).toBeNull()
 
     failing.recover()
     await userEvent.click(canvas.getByRole('button', { name: 'Retry' }))

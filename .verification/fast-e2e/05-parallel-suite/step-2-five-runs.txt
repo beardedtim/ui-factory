@@ -1,0 +1,5 @@
+run 1: EXIT 0  69 passed (20.1s)   Total 20.1s
+run 2: EXIT 0  69 passed (17.8s)   Total 17.8s
+run 3: EXIT 0  69 passed (17.8s)   Total 17.8s
+run 4: EXIT 0  69 passed (17.8s)   Total 17.8s
+run 5: EXIT 0  69 passed (17.9s)   Total 17.9s

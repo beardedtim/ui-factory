@@ -1,26 +1,45 @@
+import { getRequest } from '@tanstack/react-start/server'
 import type { Manifest } from '../core/manifest'
 import type { SearchResult } from '../core/search'
-import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
+import { inMemoryStore, ownAssistantApi, unscriptedAssistantApi } from '../server/assistantApi.server'
 import { assistantEngine } from '../server/assistantEngine.server'
-import { devSwitches } from '../server/devSwitches.server'
+import { allOff, devPaces, devSwitches } from '../server/devSwitches.server'
 import { documents } from '../server/documents'
 import { readManifest } from '../server/manifest.server'
 import { searchAnswer } from '../server/search.server'
 
 // The server Layer, put together once, with what the app hands it. Routes and server functions use only these.
 
-// The app's own Assistant API: its Replies come from the Engine the ASSISTANT_ENGINE setting names (`ollama` or
-// `together`), or else from the mock assistant's script; it searches the fixture documents, reads the Dev switches file
-// on each request, and keeps Conversations in memory, so a restart forgets them.
-export const assistant = ownAssistantApi({
-  engine: assistantEngine(),
-  documents,
-  switches: () => devSwitches(),
-  store: inMemoryStore(),
-})
+// The settings a build took from its mode's env file (`.env.e2e`, `.env.production`), under the shell's: a setting
+// given when the server starts wins. `vite dev` builds nothing, so its settings are the shell's only.
+Object.assign(process.env, { ...import.meta.env.BUILD_SETTINGS, ...process.env })
 
-// The search answer over the fixture documents, with the Dev switches file as it is now.
-export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { documents, switches: devSwitches() })
+// A production build (`vite build`) has no Dev switches and no scripted assistant: neither the code that reads the Dev
+// switches nor the mock assistant's script is in the build, and without an Engine the server fails.
+const production = import.meta.env.MODE === 'production'
+
+// The Engine the ASSISTANT_ENGINE setting names (`ollama` or `together`), which a production build must have.
+function requiredEngine() {
+  const named = assistantEngine()
+  if (!named) throw new Error('An Engine must be set: a production build has no scripted assistant, so set ASSISTANT_ENGINE')
+  return named
+}
+
+// The Dev switches of the request being answered: those the env vars turn on, and the request's own (an end-to-end
+// test's); in a production build, every switch off, always. The slow switches' paces come from the env vars too.
+const switches = production ? () => allOff : () => devSwitches(process.env, getRequest())
+const paces = devPaces(process.env)
+
+// The app's own Assistant API: its Replies come from the Engine, or, but in a production build, from the mock
+// assistant's script if ASSISTANT_ENGINE names none; it searches the fixture documents with the Dev switches, and
+// keeps Conversations in memory, so a restart forgets them.
+export const assistant = production
+  ? unscriptedAssistantApi({ engine: requiredEngine(), documents, switches, paces, store: inMemoryStore() })
+  : ownAssistantApi({ engine: assistantEngine(), documents, switches, paces, store: inMemoryStore() })
+
+// The search answer over the fixture documents, with the Dev switches of the request.
+export const search = (query: string): Promise<SearchResult> =>
+  searchAnswer(query, { documents, switches: switches(), paces })
 
 // The features available to this user. Replace readManifest to talk to a real API.
 export const manifest = (): Promise<Manifest> => readManifest()

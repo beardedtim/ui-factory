@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveConfig } from 'vite'
@@ -89,13 +89,20 @@ describe('the Together key', () => {
   })
 
   it('a key left in .env.local is inert: the dev server loads no .env file into its process.env', async () => {
-    // A copy of this project's root, but with its own .env files, so as never to touch this checkout's.
+    // A copy of this project's root, but with its own .env files, so as never to touch this checkout's. Vite runs from
+    // the copy, as the dev server would: TanStack's route generator writes the route tree under the working folder, so
+    // run from this checkout it would rewrite src/app/routeTree.gen.ts with an import pointing into the copy.
     root = mkdtempSync(join(tmpdir(), 'env-files-'))
-    symlinkSync(join(repo, 'src'), join(root, 'src'))
+    cpSync(join(repo, 'src'), join(root, 'src'), { recursive: true })
     for (const file of ['.env', '.env.local', '.env.development.local'])
       writeFileSync(join(root, file), `TOGETHER_KEY_PROBE_${file.replaceAll(/\W/g, '_')}=${key}\n`)
 
-    await resolveConfig({ configFile: join(repo, 'vite.config.ts'), root }, 'serve', 'development')
+    process.chdir(root)
+    try {
+      await resolveConfig({ configFile: join(repo, 'vite.config.ts'), root }, 'serve', 'development')
+    } finally {
+      process.chdir(repo)
+    }
 
     expect(Object.keys(process.env).filter((name) => name.startsWith('TOGETHER_KEY_PROBE_'))).toEqual([])
   })

@@ -1,0 +1,138 @@
+
+> ui-factory@ e2e /home/mothew/Projects/ui-factory/.claude/worktrees/agent-acf715824a7a7ae0a
+> playwright test
+
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+Running 91 tests using 1 worker
+
+  ✓   1 e2e/assistant-conversations.spec.ts:79:3 › A new conversation gets its own address › asking "search for policy" on /assistant moves to /assistant/<id>, and History lists it, titled "search for policy", marked current (300ms)
+  ✓   2 e2e/assistant-conversations.spec.ts:93:3 › A new conversation gets its own address › the new address replaces /assistant, so Back does not return to the empty conversation (350ms)
+  ✓   3 e2e/assistant-conversations.spec.ts:107:3 › Reloading a conversation › after asking "search for policy", reloading shows the question and reply, and the Workspace shows "policy" and its results (338ms)
+  ✓   4 e2e/assistant-conversations.spec.ts:123:3 › Newest first › with two conversations, the most recently started one is at the top of History (323ms)
+  ✓   5 e2e/assistant-conversations.spec.ts:137:3 › Switching conversations › clicking the "policy" conversation in History shows its messages, its Workspace with "policy", and its address (388ms)
+  ✓   6 e2e/assistant-conversations.spec.ts:156:3 › Back and Forward › after opening the "policy" conversation and then the "report" one, Back returns to "policy", and Forward to "report" (523ms)
+  ✓   7 e2e/assistant-conversations.spec.ts:183:3 › Long titles › a first question longer than 40 characters is titled with its first 40, ending with "…" (238ms)
+  ✓   8 e2e/assistant-conversations.spec.ts:193:3 › New conversation › clicking "New conversation" in a conversation goes to /assistant with an empty chat and an empty, collapsed Workspace, and adds nothing to History (422ms)
+  ✓   9 e2e/assistant-conversations.spec.ts:215:3 › Unknown conversation › opening /assistant/nope says "Conversation not found", with a link that starts a new conversation (225ms)
+  ✓  10 e2e/assistant-conversations.spec.ts:232:3 › Collapsing History › collapsing History gives the chat its space, and the toggle brings History back (238ms)
+  ✓  11 e2e/assistant-conversations.spec.ts:253:3 › History fails to load › while the API fails, History says "Couldn't load conversations" with Retry; once it is back, Retry and the chat work (282ms)
+  ✓  12 e2e/assistant-proposes-changes.spec.ts:89:3 › No edit during the reply › asking "search for report" without touching the Workspace changes the widget to "report" directly, with no notice (280ms)
+  ✓  13 e2e/assistant-proposes-changes.spec.ts:103:3 › The user edits during the reply › changing the box to "audit" before the reply arrives keeps "audit", and a notice offers "report" with Apply and Dismiss (1.1s)
+  ✓  14 e2e/assistant-proposes-changes.spec.ts:120:3 › Apply › clicking Apply removes the notice and shows "report" and its results, and "what am I looking at?" names "report" (1.1s)
+  ✓  15 e2e/assistant-proposes-changes.spec.ts:136:3 › Dismiss › clicking Dismiss removes the notice and keeps "audit", and "what am I looking at?" names "audit" (1.1s)
+  ✓  16 e2e/assistant-proposes-changes.spec.ts:152:3 › A newer proposal › asking "search for budget" and editing the box again before the reply makes the notice offer "budget" in place of "report" (1.8s)
+  ✓  17 e2e/assistant-proposes-changes.spec.ts:166:3 › A new question clears the notice › sending "hello" removes the notice (1.1s)
+  ✓  18 e2e/assistant-proposes-changes.spec.ts:177:3 › The Workspace is collapsed › collapsing the Workspace after editing it, during the reply, shows a dot on its toggle, and expanding it shows the notice (1.1s)
+  ✓  19 e2e/assistant-rename-delete.spec.ts:53:3 › Renaming › renaming "search for policy" to "Policy review" with Enter shows the new title in History, also after a reload (504ms)
+  ✓  20 e2e/assistant-rename-delete.spec.ts:70:3 › Cancelling a rename › pressing Esc while renaming "search for policy" keeps its title (489ms)
+  ✓  21 e2e/assistant-rename-delete.spec.ts:85:3 › An empty name › clearing the name and pressing Enter keeps the title "search for policy" (517ms)
+  ✓  22 e2e/assistant-rename-delete.spec.ts:100:3 › Deleting a conversation › deleting "search for policy" from "search for report" asks to confirm, then removes it, and the user stays in "search for report" (966ms)
+  ✓  23 e2e/assistant-rename-delete.spec.ts:121:3 › Cancelling a delete › cancelling "Delete this conversation?" keeps the conversation in History (932ms)
+  ✓  24 e2e/assistant-rename-delete.spec.ts:135:3 › Deleting the current conversation › deleting "search for policy" while in it goes to /assistant with an empty chat and Workspace, and its old address is not found (925ms)
+  ✓  25 e2e/assistant-rename-delete.spec.ts:158:3 › Rename or delete fails › while the API fails, renaming keeps the old title and History says "Couldn't save the change, try again" (428ms)
+  ✓  26 e2e/assistant-rename-delete.spec.ts:172:3 › Rename or delete fails › while the API fails, deleting keeps the conversation and History says "Couldn't save the change, try again" (673ms)
+  ✓  27 e2e/assistant-reopened-timeline.spec.ts:74:3 › Reopening from History › after asking "think first", opening another Conversation and then this one from History shows its thinking, steps and text in the same order, thinking reading "Thought" and steps collapsed (439ms)
+  ✓  28 e2e/assistant-reopened-timeline.spec.ts:99:3 › Reloading the page › after asking "research policy", reloading shows its steps and text as before, the steps collapsed (460ms)
+  ✓  29 e2e/assistant-reopened-timeline.spec.ts:125:3 › A failed step stays failed › a "research policy" whose search failed still shows its step failed, with the same wording, once reopened (364ms)
+  ✓  30 e2e/assistant-reopened-timeline.spec.ts:144:3 › Stopped and interrupted Replies are still not kept › with replies streaming slowly, a "think first" stopped partway does not show once reopened (595ms)
+  ✓  31 e2e/assistant-search.spec.ts:50:3 › The assistant opens Search › asking "search for policy" expands the Workspace, showing Search with "policy" and the matching documents, and the reply gives the count (270ms)
+  ✓  32 e2e/assistant-search.spec.ts:68:3 › The assistant opens Search › the stream carries a Workspace event with the widget name, the Query and the results (249ms)
+  ✓  33 e2e/assistant-search.spec.ts:85:3 › Asking with "find" › asking "find report" shows Search with "report" and its results (254ms)
+  ✓  34 e2e/assistant-search.spec.ts:98:3 › The assistant changes the search › asking "search for report" after "policy" shows "report" and its results in the same Search widget (304ms)
+  ✓  35 e2e/assistant-search.spec.ts:113:3 › The assistant changes the search › a collapsed Workspace expands again to show the new search (353ms)
+  ✓  36 e2e/assistant-search.spec.ts:127:3 › No matches › asking "search for zzzz" shows "No results for "zzzz"", and the reply says no documents were found (266ms)
+  ✓  37 e2e/assistant-search.spec.ts:142:3 › Same results as the Search page › /search?q=policy shows the same documents the Assistant showed for "search for policy" (406ms)
+  ✓  38 e2e/assistant-search.spec.ts:159:3 › The user collapses the Workspace › collapsing and expanding the Workspace still shows "policy" and its results (337ms)
+  ✓  39 e2e/assistant-search.spec.ts:213:3 › Events the UI does not know, from another assistant › an event for an unknown widget: the reply still shows and the Workspace is unchanged (300ms)
+  ✓  40 e2e/assistant-search.spec.ts:226:3 › Events the UI does not know, from another assistant › an event for an unknown widget leaves an empty Workspace empty and collapsed (233ms)
+  ✓  41 e2e/assistant-search.spec.ts:237:3 › Events the UI does not know, from another assistant › an unknown event type: the reply still shows and nothing else changes (244ms)
+  ✓  42 e2e/assistant-workspace-search.spec.ts:58:3 › Typing in the Workspace search › changing the box to "report" shows "Searching…", then the results for "report", and the chat does not change (1.9s)
+  ✓  43 e2e/assistant-workspace-search.spec.ts:76:3 › Typing in the Workspace search › the edit goes to the Assistant API as a plain request, to the Workspace the API made, and its answer carries the results (599ms)
+  ✓  44 e2e/assistant-workspace-search.spec.ts:100:3 › The assistant is told on the next question › after the user changed the box to "report", "what am I looking at?" names "report" and its count (1.1s)
+  ✓  45 e2e/assistant-workspace-search.spec.ts:115:3 › Nothing open › "what am I looking at?" with nothing in the Workspace gets the default reply (256ms)
+  ✓  46 e2e/assistant-workspace-search.spec.ts:125:3 › Clearing the box › clearing the box shows "Search the documents", and "what am I looking at?" says nothing is searched yet (601ms)
+  ✓  47 e2e/assistant-workspace-search.spec.ts:144:3 › The user's search fails › a failing search shows "Search failed, try again", and Retry shows the results once it works (642ms)
+  ✓  48 e2e/assistant-workspace-search.spec.ts:161:3 › The Workspace survives the user's edit › after the user changed the box to "report", "search for policy" shows "policy" and its results (1.1s)
+  ✓  49 e2e/assistant.spec.ts:31:3 › Asking a question › typing "hello" and pressing Enter shows "hello" on the right, then the reply on the left (272ms)
+  ✓  50 e2e/assistant.spec.ts:45:3 › Several questions › asking "hi again" after "hello" shows both questions and replies in order, the newest in view (311ms)
+  ✓  51 e2e/assistant.spec.ts:62:3 › The assistant fails › asking "hello" while the API fails keeps the message and shows "Something went wrong, try again" with Retry (196ms)
+  ✓  52 e2e/assistant.spec.ts:75:3 › The assistant fails › once the API works again, Retry asks "hello" again and shows the reply, without a second "hello" (286ms)
+  ✓  53 e2e/assistant.spec.ts:92:3 › The mock answers over the real seam › with the base URL setting at its default, the reply comes from the mock as a stream of events (238ms)
+  ✓  54 e2e/assistant.spec.ts:142:3 › Pointing at another assistant › with the base URL setting pointing at another server, the reply comes from that server (234ms)
+  ✓  55 e2e/build.spec.ts:9:1 › every server the suite runs against serves the same build, its scripts bundled (16ms)
+  ✓  56 e2e/dev-switches.spec.ts:8:3 › A test's Dev switches are its own › while one browser has search fails on, another searching the same server at the same time gets its results (163ms)
+  ✓  57 e2e/manifest.spec.ts:9:3 › Home and nav follow the Manifest, as in foundations ticket 04 › with every feature available, the nav and the home page show Search and Assistant (121ms)
+  ✓  58 e2e/manifest.spec.ts:16:3 › Home and nav follow the Manifest, as in foundations ticket 04 › the nav and the home cards link to /search and /assistant (layer-ownership ticket 06) (127ms)
+  ✓  59 e2e/manifest.spec.ts:25:3 › Home and nav follow the Manifest, as in foundations ticket 04 › each home card opens its page (323ms)
+  ✓  60 e2e/manifest.spec.ts:35:3 › Home and nav follow the Manifest, as in foundations ticket 04 › with only Search available, only Search shows, in the nav and on home (134ms)
+  ✓  61 e2e/manifest.spec.ts:44:3 › Switched-off features go home, as in foundations ticket 05 › with only Search available, opening /assistant shows the home page with only the Search card (131ms)
+  ✓  62 e2e/manifest.spec.ts:53:3 › Switched-off features go home, as in foundations ticket 05 › with only Assistant available, opening /search?q=policy lands on the home page (134ms)
+  ✓  63 e2e/manifest.spec.ts:62:3 › The Assistant page › opens from the nav and shows its title (205ms)
+  ✓  64 e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 (121ms)
+  ✓  65 e2e/not-found.spec.ts:16:3 › Unknown addresses show Page not found, as in foundations ticket 08 › an unknown address under a known feature shows Page not found (123ms)
+  ✓  66 e2e/not-found.spec.ts:22:3 › Unknown addresses show Page not found, as in foundations ticket 08 › Go home opens the home page (201ms)
+  ✓  67 e2e/not-found.spec.ts:31:3 › Unknown addresses show Page not found, as in foundations ticket 08 › the app serves a favicon (3ms)
+  ✓  68 e2e/search-session.spec.ts:18:1 › pressing Back after searching leaves the Search page rather than stepping through earlier searches (1.8s)
+  ✓  69 e2e/search-session.spec.ts:33:1 › opening /search?q=policy while the search service fails shows the failure and Retry, with "policy" in the box (137ms)
+  ✓  70 e2e/search-session.spec.ts:46:1 › a shared link to a failing search keeps showing the failure once the page loads, until Retry (682ms)
+  ✓  71 e2e/search-session.spec.ts:68:3 › with JavaScript disabled › opening /search?q=policy while the search service fails shows the failure and Retry (48ms)
+  ✓  72 e2e/search.spec.ts:45:3 › Search, as in foundations ticket 06 › typing "policy" shows, after a short pause, every matching document with its title, type and snippet (907ms)
+  ✓  73 e2e/search.spec.ts:58:3 › Search, as in foundations ticket 06 › typing "POLICY" shows the same results (907ms)
+  ✓  74 e2e/search.spec.ts:66:3 › Search, as in foundations ticket 06 › typing "report" quickly shows matches for "report", not for a partial word (1.6s)
+  ✓  75 e2e/search.spec.ts:78:3 › Search, as in foundations ticket 06 › the address bar shows /search?q=policy after searching for "policy" (925ms)
+  ✓  76 e2e/search.spec.ts:86:3 › Search, as in foundations ticket 06 › opening /search?q=policy shows "policy" in the box and its results already showing (134ms)
+  ✓  77 e2e/search.spec.ts:96:5 › Search, as in foundations ticket 06 › with JavaScript disabled › opening /search?q=report shows the matching results (46ms)
+  ✓  78 e2e/search.spec.ts:106:3 › Search states, as in foundations ticket 07 › /search with no query shows "Search the documents" and no results (121ms)
+  ✓  79 e2e/search.spec.ts:112:3 › Search states, as in foundations ticket 07 › clearing the box after searching "policy" shows the prompt again, with the address bar at /search (1.7s)
+  ✓  80 e2e/search.spec.ts:125:3 › Search states, as in foundations ticket 07 › searching "zzzz" shows No results for "zzzz" (744ms)
+  ✓  81 e2e/search.spec.ts:133:3 › Search states, as in foundations ticket 07 › while searches are forced to fail, searching "policy" shows "Search failed, try again" with a Retry button (917ms)
+  ✓  82 e2e/search.spec.ts:145:3 › Search states, as in foundations ticket 07 › once searches work again, clicking Retry shows the results for "policy" (956ms)
+  ✓  83 e2e/searching-indicator.spec.ts:26:1 › changing the query with results on screen shows "Searching…" in place of them, until the new results show (1.7s)
+  ✓  84 e2e/searching-indicator.spec.ts:40:1 › returning to an earlier query shows its results straight away, with no "Searching…" (2.2s)
+  ✓  85 e2e/searching-indicator.spec.ts:55:1 › typing from the prompt shows "Searching…" in place of the prompt, until the results show (1.7s)
+  ✓  86 e2e/searching-indicator.spec.ts:67:1 › searching after no matches shows "Searching…" in place of the no-results message, until the results show (1.7s)
+  ✓  87 e2e/searching-indicator.spec.ts:82:1 › clicking Retry shows "Searching…" in place of the failure, until the outcome shows (983ms)
+  ✓  88 e2e/searching-indicator.spec.ts:97:1 › a running search is announced to screen readers as "Searching…", in a status that is there before it starts (927ms)
+  ✓  89 e2e/searching-indicator.spec.ts:111:1 › clearing the box while a search runs shows the prompt, with no "Searching…" (1.7s)
+  ✓  90 e2e/searching-indicator.spec.ts:123:1 › opening /search?q=policy shows the server-rendered results, with no "Searching…" once the page loads (1.4s)
+  ✓  91 e2e/searching-indicator.spec.ts:135:1 › with search.slow off, the results show as soon as they arrive (521ms)
+
+  91 passed (1.1m)
+
+Suite statistics
+  Total                  64.5s
+  Before the first spec   6.0s
+
+  Spec files, slowest first
+    searching-indicator.spec.ts          12.9s
+    search.spec.ts                        9.0s
+    assistant-proposes-changes.spec.ts    7.5s
+    assistant-workspace-search.spec.ts    6.2s
+    assistant-rename-delete.spec.ts       5.4s
+    assistant-conversations.spec.ts       3.6s
+    assistant-search.spec.ts              3.2s
+    search-session.spec.ts                2.7s
+    assistant-reopened-timeline.spec.ts   1.9s
+    assistant.spec.ts                     1.5s
+    manifest.spec.ts                      1.2s
+    not-found.spec.ts                     0.4s
+    dev-switches.spec.ts                  0.2s
+    build.spec.ts                         0.0s
+
+  Slowest tests
+    2.2s  searching-indicator.spec.ts         returning to an earlier query shows its results straight away, with no "Searching…"
+    1.9s  assistant-workspace-search.spec.ts  changing the box to "report" shows "Searching…", then the results for "report", and the chat does not change
+    1.8s  assistant-proposes-changes.spec.ts  asking "search for budget" and editing the box again before the reply makes the notice offer "budget" in place of "report"
+    1.8s  search-session.spec.ts              pressing Back after searching leaves the Search page rather than stepping through earlier searches
+    1.7s  searching-indicator.spec.ts         changing the query with results on screen shows "Searching…" in place of them, until the new results show
+    1.7s  searching-indicator.spec.ts         typing from the prompt shows "Searching…" in place of the prompt, until the results show
+    1.7s  searching-indicator.spec.ts         clearing the box while a search runs shows the prompt, with no "Searching…"
+    1.7s  searching-indicator.spec.ts         searching after no matches shows "Searching…" in place of the no-results message, until the results show
+    1.7s  search.spec.ts                      clearing the box after searching "policy" shows the prompt again, with the address bar at /search
+    1.6s  search.spec.ts                      typing "report" quickly shows matches for "report", not for a partial word
+

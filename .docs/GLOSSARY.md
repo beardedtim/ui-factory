@@ -122,10 +122,28 @@ _Avoid_: chunk, token, message
 ## Development
 
 **Dev switch**:
-One of the switches in `config/dev.yaml` that makes the app fail or slow down on purpose, such as `search.fails`, so
-its error and waiting states can be tried by hand. All off when committed; the app reads them on every request, from
-the file `DEV_SWITCHES_FILE` names if set, as the end-to-end suite does with its own.
+One of the switches that makes the app fail or slow down on purpose, such as `search.fails`, so its error and waiting
+states can be tried by hand or by a test. There is no switches file: the developer turns one on for every request with
+its env var when starting the app (`SEARCH_SLOW=1 task dev`), and an end-to-end test turns one on for its own requests
+only, as a cookie its browser sends. The slow switches have paces, also env vars: `task dev` keeps 300 ms per **Event**,
+1.5 s per **Step** and 2 s per search, and `.env.e2e` sets short ones. A **Production build** has none
+([ADR 0009](./adr/0009-dev-switches-by-env-and-request.md)).
 _Avoid_: flag, feature flag (that is the **Manifest**)
+
+**Build mode**:
+What a build of the app is for, which says the env file it takes its settings from: the **E2e build** or the
+**Production build**. The dev server is not a build, and reads no env file.
+_Avoid_: environment, profile, stage
+
+**E2e build**:
+The build the end-to-end suite runs against, with the settings in the committed `.env.e2e`: the scripted assistant
+writes its **Replies**, and the **Dev switches** apply.
+_Avoid_: test build, staging build
+
+**Production build**:
+The build for a real deployment, with the settings in the gitignored `.env.production`: it has no **Dev switches** and
+no scripted assistant, so it must have an **Engine**.
+_Avoid_: release build, prod build
 
 ## Code
 

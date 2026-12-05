@@ -87,3 +87,48 @@ export const TheWorkspaceToggleCollapsesAndExpandsIt: StoryObj<typeof meta> = {
     await expect(workspace(canvas).getByText('Nothing in the Workspace yet')).not.toBeVisible()
   },
 }
+
+const bounds = (element: Element) => element.getBoundingClientRect()
+
+export const TheLayout: StoryObj<typeof meta> = {
+  decorators: [withConversations({ api: fakeAssistantApi().api })],
+  play: async ({ canvas }) => {
+    await expect(await history(canvas).findByText('No conversations yet')).toBeVisible()
+    await expect(canvas.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+    await expect(canvas.getByRole('button', { name: 'Send' })).toBeDisabled()
+    const toggle = canvas.getByRole('button', { name: 'Workspace' })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const [historyBox, chatBox, toggleBox] = [
+      canvas.getByRole('complementary', { name: 'History' }),
+      canvas.getByRole('region', { name: 'Chat' }),
+      toggle,
+    ].map(bounds)
+    await expect(historyBox.x).toBeLessThan(chatBox.x)
+    await expect(chatBox.x).toBeLessThan(toggleBox.x)
+  },
+}
+
+export const DraggingTheHandleResizesTheChatAndTheWorkspace: StoryObj<typeof meta> = {
+  decorators: [withConversations({ api: assistantApi() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Workspace' }))
+    const chat = canvas.getByRole('region', { name: 'Chat' })
+    const workspaceRegion = canvas.getByRole('region', { name: 'Workspace' })
+    await waitFor(() => expect(workspace(canvas).getByText('Nothing in the Workspace yet')).toBeVisible())
+    const [chatBefore, workspaceBefore] = [chat, workspaceRegion].map(bounds)
+    await expect(chatBefore.x).toBeLessThan(workspaceBefore.x)
+    const handle = canvas.getByRole('separator', { name: 'Resize the chat and the Workspace' })
+    const { x, y, width, height } = bounds(handle)
+    const from = { clientX: x + width / 2, clientY: y + height / 2 }
+
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: handle, coords: from },
+      { target: handle, coords: { ...from, clientX: from.clientX - 75 } },
+      { target: handle, coords: { ...from, clientX: from.clientX - 150 } },
+      { keys: '[/MouseLeft]', target: handle, coords: { ...from, clientX: from.clientX - 150 } },
+    ])
+
+    await waitFor(() => expect(bounds(chat).width).toBeLessThan(chatBefore.width - 100))
+    await expect(bounds(workspaceRegion).width).toBeGreaterThan(workspaceBefore.width + 100)
+  },
+}

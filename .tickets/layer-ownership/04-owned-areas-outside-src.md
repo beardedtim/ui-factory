@@ -60,4 +60,4 @@ Then it runs the end-to-end suite
   Together key since assistant-engine 07).
 - A change to core, shared or guard runs every Layer's check and the end-to-end suite.
 - `e2e/` is its own owned area and may import nothing from `src/`.
-- `model-comparison/` gets its rule (core and engines only) in 11-engines-layer, once engines exists.
+- `model-comparison/` gets its rule (server and infrastructure only) in 11-script-is-an-engine.

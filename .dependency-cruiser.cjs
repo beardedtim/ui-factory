@@ -33,7 +33,7 @@ const layers = {
   },
   server: {
     imports: ['core', 'shared'],
-    packages: ['node:*', 'yaml'], // yaml: the Dev switches file
+    packages: ['node:*', 'yaml'],
     tests: ['vitest'],
     note: "The app's own Assistant API, and the search and Manifest answers, given what they need by the app.",
   },

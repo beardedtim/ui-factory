@@ -2,7 +2,7 @@ version: '3'
 
 tasks:
   dev:
-    desc: Start the app at http://localhost:3000
+    desc: Start the app at http://localhost:3000 (Dev switches by env var, e.g. SEARCH_SLOW=1; see README)
     cmd: pnpm dev
 
   dev:together:
@@ -13,13 +13,25 @@ tasks:
       ASSISTANT_ENGINE: together
     cmd: pnpm dev
 
+  build:e2e:
+    desc: Build the app for the end-to-end suite, with the settings in .env.e2e (scripted assistant, Dev switches)
+    cmd: pnpm vite build --mode e2e
+
+  build:production:
+    desc: Build the app for a deployment, with the settings in .env.production (gitignored; must set ASSISTANT_ENGINE)
+    cmd: pnpm vite build --mode production
+
+  start:
+    desc: Start the app from its last build (task build:e2e or build:production) at http://localhost:4173 (`-- --port N` for another)
+    cmd: pnpm vite preview {{.CLI_ARGS}}
+
   test:
     desc: Run the Vitest tests and the Storybook stories
     cmd: pnpm test
 
   e2e:
-    desc: Run the end-to-end suite in a browser (starts its own dev servers; specs in e2e/)
-    cmd: pnpm e2e
+    desc: Run the end-to-end suite in a browser (builds the app for e2e and starts its own servers on free ports; specs in e2e/; `-- e2e/<spec>.spec.ts` for one)
+    cmd: pnpm e2e {{.CLI_ARGS}}
 
   compare-models:
     desc: Compare the models in Ollama as the assistant's model (needs Ollama; `-- model ...` for only those; ROUNDS=1 for fewer)

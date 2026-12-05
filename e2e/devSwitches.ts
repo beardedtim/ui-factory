@@ -1,24 +1,13 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parse, stringify } from 'yaml'
+import type { Page } from '@playwright/test'
 
-// The suite's own switches file, which every dev server of the suite reads on each request (DEV_SWITCHES_FILE). It is
-// gitignored; the suite never writes config/dev.yaml.
-export const devSwitchesFile = join(import.meta.dirname, '.dev-switches.yaml')
+// The Dev switches, as the app names them. The suite imports nothing from the app, so it keeps its own list.
+export type DevSwitch = 'search.fails' | 'search.slow' | 'assistant.fails' | 'assistant.slow' | 'assistant.drops'
 
-// The Dev switches, as config/dev.yaml documents them. The suite imports nothing from the app, so it keeps its own list.
-const allOff = {
-  'search.fails': false,
-  'search.slow': false,
-  'assistant.fails': false,
-  'assistant.slow': false,
-  'assistant.drops': false,
+// Turns this Dev switch on or off for this test only, from its browser's next request: the switch is a cookie of the
+// test's own browser context, `dev-switch.<switch>=on`, which every request it makes to the suite's servers carries,
+// page loads and fetches alike. Another test, with a browser context of its own, never sees it.
+export async function setDevSwitch(page: Page, name: DevSwitch, on: boolean) {
+  const cookie = `dev-switch.${name}`
+  if (on) await page.context().addCookies([{ name: cookie, value: 'on', domain: 'localhost', path: '/' }])
+  else await page.context().clearCookies({ name: cookie })
 }
-
-// Turns this Dev switch on or off for every server, from their next request.
-export function setDevSwitch(name: keyof typeof allOff, on: boolean) {
-  writeFileSync(devSwitchesFile, stringify({ ...parse(readFileSync(devSwitchesFile, 'utf8')), [name]: on }))
-}
-
-// Turns every Dev switch off. The suite does it when it starts, and after each spec.
-export const resetDevSwitches = () => writeFileSync(devSwitchesFile, stringify(allOff))

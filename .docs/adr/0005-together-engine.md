@@ -1,5 +1,8 @@
 # Together AI is one more Engine, and only `task dev:together`, started or approved by the developer, has its key
 
+_Its rule that no env file is loaded is superseded by [ADR 0007](./0007-env-file-per-build-mode.md): each build mode
+reads its own env file. The rest stands._
+
 With `ASSISTANT_ENGINE=together`, a model on Together AI writes the Replies, as one more Engine behind the app's own
 Assistant API ([ADR 0003](./0003-ollama-engine.md)). Only the Engine selection point
 (`src/server/assistantEngine.server.ts`) and the Together Engine (`src/server/together.server.ts`) know about
@@ -27,7 +30,7 @@ arguments and an id, each tool result naming the call it answers) and leaves the
 - **The token cap**: each call to the model may write `TOGETHER_MAX_TOKENS` tokens, by default 16384, since thinking
   counts toward it. A call that reaches it ends the Reply with what it has, any tool calls dropped, and the server log
   says so (`Together hit the token cap (16384 tokens) for model "x": the Reply ends here`).
-- `.assistant-fails` fails every Question without calling Together. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
+- `.assistant-fails` fails every Question without calling Together. Since layer-ownership 02 these are Dev switches, and since fast-e2e 03 env vars or a test's cookies ([ADR 0009](./0009-dev-switches-by-env-and-request.md)).
 - When the server first loads the Engine, at the first Question, the log names it and warns:
   `Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.`
 
@@ -40,7 +43,9 @@ Not `.env.local`, where a key would usually go: TanStack Start's Vite plugin (`t
 every variable of `.env`, `.env.local` and `.env.development.local` into the dev server's `process.env`, whatever
 Vite's `envDir` says, so every `task dev` and every e2e dev server would have the key. So the dev server loads no
 `.env` file at all: `vite.config.ts` sets `envDir: false` and leaves that plugin out, and a key left in `.env.local` is
-inert. The app needs none: its settings come from the shell. Vitest, which does not use `vite.config.ts`, still loads
+inert. The app needs none: its settings come from the shell. (Superseded by
+[ADR 0007](./0007-env-file-per-build-mode.md): a build now reads its mode's env file, `.env.e2e` or
+`.env.production`; the dev server still loads none.) Vitest, which does not use `vite.config.ts`, still loads
 `.env` (not `.env.local` or `.env.together`). Nothing loads `.env.together` by itself. (Checked with dummy variables in
 each file, `env-probe.mjs` in `.verification/.archive/assistant-engine/07-chat-with-together/`, and by `togetherKey.test.ts`.)
 

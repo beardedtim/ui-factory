@@ -69,6 +69,8 @@ web_modules/
 .env
 .env.*
 !.env.example
+# The e2e build's settings, committed: it holds no secrets (.docs/adr/0007-env-file-per-build-mode.md)
+!.env.e2e
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -170,8 +172,3 @@ __screenshots__/
 # Playwright end-to-end output (task e2e)
 test-results/
 playwright-report/
-# The end-to-end suite's own Dev switches file (e2e/devSwitches.ts)
-e2e/.dev-switches.yaml
-
-# Which ports this worktree's end-to-end run uses: one base port, written by whoever runs it (e2e/servers.ts)
-e2e/.ports

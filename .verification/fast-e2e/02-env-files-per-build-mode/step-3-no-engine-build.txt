@@ -1,0 +1,14 @@
+task: [build:production] pnpm vite build --mode production
+error during build:
+Error: An Engine must be set: a production build has no scripted assistant, so .env.production must set ASSISTANT_ENGINE (ollama or together)
+    at BasicMinimalPluginContext.configEnvironment (file:///home/mothew/Projects/ui-factory/node_modules/.vite-temp/vite.config.ts.timestamp-1796499170429-e00b17a3b5c798.mjs:19:67)
+    at BasicMinimalPluginContext.<anonymous> (file:///home/mothew/Projects/ui-factory/node_modules/.pnpm/vite@8.4.1_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:34638:27)
+    at runConfigEnvironmentHook (file:///home/mothew/Projects/ui-factory/node_modules/.pnpm/vite@8.4.1_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:38851:30)
+    at async resolveConfig (file:///home/mothew/Projects/ui-factory/node_modules/.pnpm/vite@8.4.1_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:38314:2)
+    at async createBuilder (file:///home/mothew/Projects/ui-factory/node_modules/.pnpm/vite@8.4.1_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_yaml@2.9.1/node_modules/vite/dist/node/chunks/node.js:35655:17)
+    at async CAC.<anonymous> (file:///home/mothew/Projects/ui-factory/node_modules/.pnpm/vite@8.4.1_@types+node@26.6.11_esbuild@0.28.2_jiti@2.7.0_yaml@2.9.1/node_modules/vite/dist/node/cli.js:1020:19) {
+  plugin: 'build-settings',
+  hook: 'configEnvironment'
+}
+task: Failed to run task "build:production": exit status 1
+EXIT 201

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { resetDevSwitches, setDevSwitch } from './devSwitches'
+import { setDevSwitch } from './devSwitches'
 
 // You drive the Workspace search too (assistant ticket 03).
 
@@ -54,8 +54,6 @@ async function showingPolicy(page: Page) {
 const isEdit = (request: Request) => request.method() === 'PUT' && request.url().includes('/api/assistant/workspaces/')
 const isQuestion = (request: Request) => request.url().endsWith('/api/assistant/questions')
 
-test.afterEach(resetDevSwitches)
-
 test.describe('Typing in the Workspace search', () => {
   test('changing the box to "report" shows "Searching…", then the results for "report", and the chat does not change', async ({
     page,
@@ -63,7 +61,7 @@ test.describe('Typing in the Workspace search', () => {
     await showingPolicy(page)
     const questions: Request[] = []
     page.on('request', (request) => isQuestion(request) && questions.push(request))
-    setDevSwitch('search.slow', true)
+    await setDevSwitch(page, 'search.slow', true)
 
     await searchBox(page).fill('report')
 
@@ -147,12 +145,12 @@ test.describe("The user's search fails", () => {
     page,
   }) => {
     await showingPolicy(page)
-    setDevSwitch('search.fails', true)
+    await setDevSwitch(page, 'search.fails', true)
 
     await searchBox(page).fill('report')
 
     await expect(workspace(page).getByText('Search failed, try again')).toBeVisible()
-    setDevSwitch('search.fails', false)
+    await setDevSwitch(page, 'search.fails', false)
     await workspace(page).getByRole('button', { name: 'Retry' }).click()
     await expect(results(page)).toHaveText(reportTitles.map((title) => new RegExp(title)))
     await expect(workspace(page).getByText('Search failed, try again')).toBeHidden()

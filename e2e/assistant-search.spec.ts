@@ -1,6 +1,6 @@
-import { createServer, type Server } from 'node:http'
+import { createServer } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
-import { otherAssistantPort, servers } from './servers'
+import { startOtherAssistant, type OtherAssistant } from './servers'
 
 // The assistant opens Search in the Workspace (assistant ticket 02).
 
@@ -171,14 +171,16 @@ test.describe('The user collapses the Workspace', () => {
 })
 
 test.describe('Events the UI does not know, from another assistant', () => {
-  let other: Server
+  // In one worker, so the other assistant starts once, not once per worker.
+  test.describe.configure({ mode: 'default' })
+  let other: OtherAssistant
 
   // A fake Assistant API: "search for policy" opens Search, "show a chart" sends an Event for a widget the UI does not
   // have, and anything else an Event type the UI does not know. Each comes with a Reply.
   test.beforeAll(async () => {
-    other = createServer(async (request, response) => {
+    const api = createServer(async (request, response) => {
       const cors = {
-        'access-control-allow-origin': servers.otherAssistant.url,
+        'access-control-allow-origin': other.url,
         'access-control-allow-headers': 'content-type',
       }
       if (request.method === 'OPTIONS') return void response.writeHead(204, cors).end()
@@ -205,13 +207,13 @@ test.describe('Events the UI does not know, from another assistant', () => {
           'event: message.end\ndata: {}\n\n',
       )
     })
-    await new Promise<void>((resolve) => other.listen(otherAssistantPort, resolve))
+    other = await startOtherAssistant(api)
   })
 
-  test.afterAll(() => new Promise<void>((resolve) => other.close(() => resolve())))
+  test.afterAll(() => other.stop())
 
   test('an event for an unknown widget: the reply still shows and the Workspace is unchanged', async ({ page }) => {
-    await open(page, `${servers.otherAssistant.url}/assistant`)
+    await open(page, `${other.url}/assistant`)
     await ask(page, 'search for policy')
     await expect(results(page)).toHaveText(['Fake PolicyPolicyFrom the fake API.'])
 
@@ -224,7 +226,7 @@ test.describe('Events the UI does not know, from another assistant', () => {
   })
 
   test('an event for an unknown widget leaves an empty Workspace empty and collapsed', async ({ page }) => {
-    await open(page, `${servers.otherAssistant.url}/assistant`)
+    await open(page, `${other.url}/assistant`)
 
     await ask(page, 'show a chart')
 
@@ -235,7 +237,7 @@ test.describe('Events the UI does not know, from another assistant', () => {
   })
 
   test('an unknown event type: the reply still shows and nothing else changes', async ({ page }) => {
-    await open(page, `${servers.otherAssistant.url}/assistant`)
+    await open(page, `${other.url}/assistant`)
 
     await ask(page, 'hello')
 

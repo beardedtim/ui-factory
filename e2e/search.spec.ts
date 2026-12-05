@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { resetDevSwitches, setDevSwitch } from './devSwitches'
+import { setDevSwitch } from './devSwitches'
+
+// Search's user journeys. How search looks at each moment (the searching indicator, the wait after typing, the
+// results, no results and failed states) is checked by the stories and hook tests of DocumentSearch and useSearch.
 
 // The fixture documents whose title or snippet contains "policy" / "report", ignoring case, in order.
 const policyTitles = [
@@ -29,131 +32,60 @@ async function open(page: Page, path: string) {
   )
 }
 
-const type = (page: Page, query: string, delay = 80) => box(page).pressSequentially(query, { delay })
+const type = (page: Page, query: string) => box(page).pressSequentially(query, { delay: 80 })
 
 // Exactly these results, in this order, each identified by its title.
 const expectResults = (page: Page, titles: string[]) =>
   expect(results(page)).toHaveText(titles.map((title) => new RegExp(title)))
 
-// Only this message, and no results.
-async function expectOnly(page: Page, message: string) {
-  await expect(main(page).getByText(message, { exact: true })).toBeVisible()
-  await expect(results(page)).toHaveCount(0)
-}
+test('searching from the home page finds the documents, the address bar follows the Query, and Back leaves Search', async ({
+  page,
+}) => {
+  await open(page, '/')
+  await page.getByRole('navigation').getByRole('link', { name: 'Search' }).click()
+  await expect(main(page).getByText('Search the documents', { exact: true })).toBeVisible()
 
-test.afterEach(resetDevSwitches)
+  await type(page, 'policy')
 
-test.describe('Search, as in foundations ticket 06', () => {
-  test('typing "policy" shows, after a short pause, every matching document with its title, type and snippet', async ({
-    page,
-  }) => {
-    await open(page, '/search')
+  await expectResults(page, policyTitles)
+  await expect(results(page).first()).toContainText('How many days off you get each year and how to book them.')
+  await expect(page).toHaveURL(/\/search\?q=policy$/)
 
-    await type(page, 'policy')
+  await box(page).fill('report')
+  await expectResults(page, reportTitles)
+  await expect(page).toHaveURL(/\/search\?q=report$/)
 
-    await expectResults(page, policyTitles)
-    await expect(results(page).first()).toContainText('Annual Leave Policy')
-    await expect(results(page).first().getByText('Policy', { exact: true })).toBeVisible()
-    await expect(results(page).first()).toContainText('How many days off you get each year and how to book them.')
-  })
+  await box(page).fill('')
+  await expect(main(page).getByText('Search the documents', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/search$/)
 
-  test('typing "POLICY" shows the same results', async ({ page }) => {
-    await open(page, '/search')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+})
 
-    await type(page, 'POLICY')
+test.describe('with JavaScript disabled', () => {
+  test.use({ javaScriptEnabled: false })
 
-    await expectResults(page, policyTitles)
-  })
+  test('opening a shared link to /search?q=report shows the Query and its results', async ({ page }) => {
+    await page.goto('/search?q=report')
 
-  test('typing "report" quickly shows matches for "report", not for a partial word', async ({ page }) => {
-    await open(page, '/search')
-    const searched: string[] = []
-    page.on('framenavigated', (frame) => frame === page.mainFrame() && searched.push(new URL(frame.url()).search))
-
-    await type(page, 'report', 30)
-
+    await expect(box(page)).toHaveValue('report')
     await expectResults(page, reportTitles)
-    await page.waitForTimeout(500)
-    expect(searched).toEqual(['?q=report'])
-  })
-
-  test('the address bar shows /search?q=policy after searching for "policy"', async ({ page }) => {
-    await open(page, '/search')
-
-    await type(page, 'policy')
-
-    await expect(page).toHaveURL(/\/search\?q=policy$/)
-  })
-
-  test('opening /search?q=policy shows "policy" in the box and its results already showing', async ({ page }) => {
-    await page.goto('/search?q=policy')
-
-    await expect(box(page)).toHaveValue('policy')
-    await expectResults(page, policyTitles)
-  })
-
-  test.describe('with JavaScript disabled', () => {
-    test.use({ javaScriptEnabled: false })
-
-    test('opening /search?q=report shows the matching results', async ({ page }) => {
-      await page.goto('/search?q=report')
-
-      await expect(box(page)).toHaveValue('report')
-      await expectResults(page, reportTitles)
-    })
   })
 })
 
-test.describe('Search states, as in foundations ticket 07', () => {
-  test('/search with no query shows "Search the documents" and no results', async ({ page }) => {
-    await page.goto('/search')
+// It opens a shared link, so the server renders the failure: typing a search that fails is checked by the stories.
+test('a shared link to a search that fails says so with Retry, and once searches work again Retry shows the results', async ({
+  page,
+}) => {
+  await setDevSwitch(page, 'search.fails', true)
+  await open(page, '/search?q=policy')
+  await expect(box(page)).toHaveValue('policy')
+  await expect(main(page).getByText('Search failed, try again', { exact: true })).toBeVisible()
+  await setDevSwitch(page, 'search.fails', false)
 
-    await expectOnly(page, 'Search the documents')
-  })
+  await page.getByRole('button', { name: 'Retry' }).click()
 
-  test('clearing the box after searching "policy" shows the prompt again, with the address bar at /search', async ({
-    page,
-  }) => {
-    await open(page, '/search')
-    await type(page, 'policy')
-    await expectResults(page, policyTitles)
-
-    await box(page).fill('')
-
-    await expect(page).toHaveURL(/\/search$/)
-    await expectOnly(page, 'Search the documents')
-  })
-
-  test('searching "zzzz" shows No results for "zzzz"', async ({ page }) => {
-    await open(page, '/search')
-
-    await type(page, 'zzzz')
-
-    await expectOnly(page, 'No results for "zzzz"')
-  })
-
-  test('while searches are forced to fail, searching "policy" shows "Search failed, try again" with a Retry button', async ({
-    page,
-  }) => {
-    await open(page, '/search')
-    setDevSwitch('search.fails', true)
-
-    await type(page, 'policy')
-
-    await expectOnly(page, 'Search failed, try again')
-    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-  })
-
-  test('once searches work again, clicking Retry shows the results for "policy"', async ({ page }) => {
-    await open(page, '/search')
-    setDevSwitch('search.fails', true)
-    await type(page, 'policy')
-    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-    setDevSwitch('search.fails', false)
-
-    await page.getByRole('button', { name: 'Retry' }).click()
-
-    await expectResults(page, policyTitles)
-    await expect(page).toHaveURL(/\/search\?q=policy$/)
-  })
+  await expectResults(page, policyTitles)
+  await expect(page).toHaveURL(/\/search\?q=policy$/)
 })

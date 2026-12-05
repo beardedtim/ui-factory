@@ -1,41 +1,24 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { createServer } from 'node:net'
 import { describe, expect, it } from 'vitest'
-import { basePort, serversAt } from './e2e/servers'
+import { freePorts } from './e2e/freePorts'
 
-// layer-ownership ticket 12: each worktree's end-to-end run uses the five ports from the base in its e2e/.ports.
+const listenOn = (port: number) =>
+  new Promise<void>((resolve, reject) => {
+    const server = createServer().once('error', reject)
+    server.listen(port, () => server.close(() => resolve()))
+  })
+
+// fast-e2e ticket 04: each end-to-end run picks its own free ports, so runs in other worktrees never collide with it.
 describe("the end-to-end suite's ports", () => {
-  const dir = mkdtempSync(join(tmpdir(), 'e2e-ports-'))
+  it('are as many as asked for, each a different one', async () => {
+    const ports = await freePorts(4)
 
-  it('come from the base port in the file, when there is one', () => {
-    const file = join(dir, 'ports')
-    writeFileSync(file, '3300\n')
-
-    expect(basePort(file)).toBe(3300)
+    expect(new Set(ports).size).toBe(4)
   })
 
-  it('are the usual ones, from 3200, when there is no file', () => {
-    expect(basePort(join(dir, 'none'))).toBe(3200)
-  })
+  it('are free: a server can listen on each', async () => {
+    const ports = await freePorts(3)
 
-  it('fail, naming the file, when it does not hold a port', () => {
-    const file = join(dir, 'not-a-port')
-    writeFileSync(file, 'soon\n')
-
-    expect(() => basePort(file)).toThrow(`${file} should hold one port number, such as 3300`)
-  })
-
-  it('give the four dev servers the base and the next three, and the other assistant the fifth', () => {
-    expect(serversAt(3300)).toEqual({
-      all: { url: 'http://localhost:3300', features: 'search,assistant' },
-      searchOnly: { url: 'http://localhost:3301', features: 'search' },
-      assistantOnly: { url: 'http://localhost:3302', features: 'assistant' },
-      otherAssistant: {
-        url: 'http://localhost:3303',
-        features: 'assistant',
-        assistantApiUrl: 'http://localhost:3304/assistant',
-      },
-    })
+    await expect(Promise.all(ports.map(listenOn))).resolves.toHaveLength(3)
   })
 })

@@ -29,6 +29,7 @@ export const ReloadingAConversation: StoryObj<typeof meta> = {
   decorators: [withConversations({ ...fakeAssistantApi({ conversations: [policy] }), conversationId: 'c1' })],
   play: async ({ canvas }) => {
     await waitFor(() => expect(messages(canvas)).toEqual(['search for policy', 'I found 5 documents for "policy".']))
+    await expect(canvas.queryAllByRole('group')).toEqual([])
   },
 }
 

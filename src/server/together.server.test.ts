@@ -340,7 +340,7 @@ describe('the Assistant API with the Together engine', () => {
     const response = await assistantApiQuestion(question('hello'), fails, engine(together.url))
 
     expect(response.status).toBe(500)
-    expect(await response.text()).toBe('Assistant failed: assistant.fails is on in config/dev.yaml')
+    expect(await response.text()).toBe('Assistant failed: the Dev switch assistant.fails is on')
     expect(together.requests).toEqual([])
   })
 

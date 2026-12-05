@@ -153,6 +153,31 @@ describe('useAssistant', () => {
     ])
   })
 
+  it('the Workspace changes mid-reply: shows the results the assistant opened while the Reply is still arriving', async () => {
+    let finish = () => {}
+    const session = renderSession(async function* () {
+      yield { type: 'message.start', id: 'm1' }
+      yield { type: 'text.delta', text: 'I found 1' }
+      yield { type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] }
+      await new Promise<void>((resolve) => (finish = resolve))
+      yield { type: 'text.delta', text: ' document for "policy".' }
+      yield { type: 'message.end' }
+    })
+
+    await act(async () => session.current.ask('search for policy'))
+
+    expect(session.current.workspace).toMatchObject({ query: 'policy', results: [leavePolicy] })
+    expect(session.current.conversation).toEqual([
+      { question: 'search for policy', parts: [said('I found 1')], status: 'replying' },
+    ])
+
+    await act(async () => finish())
+
+    expect(session.current.conversation).toEqual([
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
+    ])
+  })
+
   it('an event for an unknown widget leaves the Workspace unchanged, and the Reply still shows', async () => {
     const session = renderSession(async function* (question) {
       yield { type: 'message.start', id: question }
@@ -524,6 +549,31 @@ describe('the Search widget in the Workspace', () => {
       query: 'report',
       results: [salesReport],
     })
+  })
+
+  it('looking something up leaves the Workspace alone: a Reply with a step keeps the search shown, and holds no Proposal', async () => {
+    // Opens Search for "search for X"; looks "policy" up in a step for "research policy", without touching the Workspace.
+    const ask = vi.fn<Ask>(async function* (question) {
+      yield { type: 'message.start', id: question }
+      if (question === 'search for report')
+        yield { type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query: 'report', results: [salesReport] }
+      if (question === 'research policy') {
+        yield { type: 'step.start', id: 's1', title: 'Searching for "policy"' }
+        yield { type: 'step.end', id: 's1', title: 'Searched for "policy" · 1 document', detail: ['Leave Policy'] }
+      }
+      yield { type: 'text.delta', text: 'Done.' }
+      yield { type: 'message.end' }
+    })
+    const seen = renderWorkspace(ask, editing())
+    await act(async () => seen.assistant.ask('search for report'))
+
+    await act(async () => seen.assistant.ask('research policy'))
+
+    expect(seen.assistant.conversation.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({ type: 'step', title: 'Searched for "policy" · 1 document' }),
+    )
+    expect(seen.search.state).toEqual({ kind: 'results', query: 'report', documents: [salesReport] })
+    expect(seen.assistant.proposal).toBeUndefined()
   })
 
   describe("the assistant's Proposal", () => {

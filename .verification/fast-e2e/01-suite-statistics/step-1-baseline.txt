@@ -1,0 +1,41 @@
+  ✓  120 e2e/searching-indicator.spec.ts:125:1 › opening /search?q=policy shows the server-rendered results, with no "Searching…" once the page loads (2.9s)
+  ✓  121 e2e/searching-indicator.spec.ts:137:1 › with search.slow off, the results show as soon as they arrive (757ms)
+
+  121 passed (2.9m)
+
+Suite statistics
+  Total                  174.3s
+  Before the first spec   10.0s
+
+  Spec files, slowest first
+    searching-indicator.spec.ts          20.9s
+    assistant-steps.spec.ts              19.2s
+    assistant-thinking.spec.ts           18.7s
+    assistant-rename-delete.spec.ts      11.0s
+    search.spec.ts                       10.9s
+    assistant-workspace-search.spec.ts   10.8s
+    assistant-streaming.spec.ts          10.6s
+    assistant-proposes-changes.spec.ts   10.6s
+    assistant.spec.ts                    10.5s
+    assistant-markdown.spec.ts           10.4s
+    assistant-conversations.spec.ts       9.1s
+    assistant-search.spec.ts              8.0s
+    assistant-reopened-timeline.spec.ts   7.3s
+    search-session.spec.ts                3.7s
+    manifest.spec.ts                      0.8s
+    not-found.spec.ts                     0.3s
+
+  Slowest tests
+    8.7s  assistant-thinking.spec.ts          with replies streaming slowly, "think first" shows thinking, a step, text, more thinking and more text, each in the order it came
+    8.7s  assistant-steps.spec.ts             with replies streaming slowly, "research policy" shows text, a step, another step, then more text, each below the one before, as they arrive
+    7.9s  assistant-markdown.spec.ts          with replies streaming slowly, "show me formatting" is formatted as it appears, with no raw markdown symbols at any point
+    4.0s  assistant-thinking.spec.ts          with replies streaming slowly, once the step of "think first" starts the thinking reads "Thought", collapsed
+    3.8s  assistant-steps.spec.ts             with replies streaming slowly, asking "research policy" shows "Searching for "policy"" with a spinner, which turns into what it found
+    3.4s  assistant-workspace-search.spec.ts  changing the box to "report" shows "Searching…", then the results for "report", and the chat does not change
+    3.1s  assistant-streaming.spec.ts         clicking Stop while "hello" streams cancels it: the reply stays where it was, marked "Stopped", and Send is back
+    3.0s  searching-indicator.spec.ts         changing the query with results on screen shows "Searching…" in place of them, until the new results show
+    3.0s  searching-indicator.spec.ts         searching after no matches shows "Searching…" in place of the no-results message, until the results show
+    3.0s  searching-indicator.spec.ts         typing from the prompt shows "Searching…" in place of the prompt, until the results show
+
+
+[exited with code 0]

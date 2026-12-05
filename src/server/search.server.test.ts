@@ -60,6 +60,19 @@ describe('searchAnswer', () => {
     vi.useRealTimers()
   })
 
+  it('takes its pace instead, while search.slow is on with a pace set', async () => {
+    vi.useFakeTimers()
+    let done = false
+    const needs = { documents, switches: { ...allOff, 'search.slow': true }, paces: { event: 1, step: 1, search: 50 } }
+    void searchAnswer('policy', needs).then(() => (done = true))
+
+    await vi.advanceTimersByTimeAsync(49)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(done).toBe(true)
+    vi.useRealTimers()
+  })
+
   it('takes no time while search.slow is off', async () => {
     vi.useFakeTimers()
     let done = false

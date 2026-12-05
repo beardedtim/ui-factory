@@ -23,7 +23,7 @@ user stops the Reply, and gives back the Reply's Events, from `message.start` to
 - **Stop** cancels the request to Ollama: the Engine's request follows the user's, so Ollama stops generating.
 
 `.assistant-fails` fails every request whatever the Engine; `.assistant-slow` and `.assistant-drops` shape only the
-script's Replies. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
+script's Replies. Since layer-ownership 02 these are Dev switches, and since fast-e2e 03 env vars or a test's cookies ([ADR 0009](./0009-dev-switches-by-env-and-request.md)).
 
 ## The Reply's tools
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { resetDevSwitches, setDevSwitch } from './devSwitches'
+import { setDevSwitch } from './devSwitches'
 
 // Rename and delete conversations (assistant ticket 06).
 
@@ -48,8 +48,6 @@ const entry = (page: Page, address: string) =>
     .filter({ has: page.locator(`a[href="${address}"]`) })
 const renameButton = (page: Page, address: string) => entry(page, address).getByRole('button', { name: /^Rename / })
 const deleteButton = (page: Page, address: string) => entry(page, address).getByRole('button', { name: /^Delete / })
-
-test.afterEach(resetDevSwitches)
 
 test.describe('Renaming', () => {
   test('renaming "search for policy" to "Policy review" with Enter shows the new title in History, also after a reload', async ({
@@ -161,7 +159,7 @@ test.describe('Rename or delete fails', () => {
     page,
   }) => {
     const { policy } = await twoConversations(page)
-    setDevSwitch('assistant.fails', true)
+    await setDevSwitch(page, 'assistant.fails', true)
 
     await renameButton(page, policy).click()
     await titleBox(page).fill('Policy review')
@@ -175,7 +173,7 @@ test.describe('Rename or delete fails', () => {
     page,
   }) => {
     const { policy, report } = await twoConversations(page)
-    setDevSwitch('assistant.fails', true)
+    await setDevSwitch(page, 'assistant.fails', true)
 
     await deleteButton(page, report).click()
     await confirmation(page).getByRole('button', { name: 'Delete' }).click()

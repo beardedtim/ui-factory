@@ -6,7 +6,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'storybook-static', 'src/app/routeTree.gen.ts', '.claude/worktrees']),
+  globalIgnores(['dist', 'storybook-static', 'src/app/routeTree.gen.ts', '.claude/worktrees', '.verification']),
   {
     files: ['**/*.{js,mjs,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended],

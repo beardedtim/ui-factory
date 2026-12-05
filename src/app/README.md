@@ -6,8 +6,13 @@ Layer that uses the framework, TanStack Start and Router.
 It puts the server Layer together, once, in one module, `serverLayer.server.ts`: the app's own Assistant API
 (`assistant`), given its Engine (from the `ASSISTANT_ENGINE` setting), the documents, the Dev switches and an
 in-memory Conversation store; the search answer (`search`), given the documents and the Dev switches; and the Manifest
-answer (`manifest`). Each API route passes its request on to `assistant`, and the server functions use only `search`
+answer (`manifest`). The Dev switches are those of the request being answered: the env vars' and the request's own
+cookies' ([ADR 0009](../../.docs/adr/0009-dev-switches-by-env-and-request.md)). Each API route passes its request on to `assistant`, and the server functions use only `search`
 and `manifest`.
+Its settings are the shell's, over those a build took from its mode's env file (`.env.e2e`, `.env.production`); a
+Production build gives the server no Dev switches and no scripted assistant (`unscriptedAssistantApi`), so it must
+have an Engine
+([ADR 0007](../../.docs/adr/0007-env-file-per-build-mode.md)).
 `assistantApiUrl.ts` says where the Assistant API is (the `ASSISTANT_API_URL` setting, or the app's own).
 
 The only Layer that knows Addresses: `addresses.ts` says where each page is (`addresses.test.ts` checks a route answers

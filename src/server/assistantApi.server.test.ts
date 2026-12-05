@@ -229,6 +229,28 @@ describe('assistantApiQuestion', () => {
     ])
   })
 
+  it('with paces set, a slow Reply keeps to them: each Event the event pace after the one before, and a Step ends the step pace after it starts', async () => {
+    const slow = { ...allOff, 'assistant.slow': true }
+    const paces = { event: 10, step: 100, search: 1 }
+    vi.useFakeTimers()
+    const received: AssistantEvent['type'][] = []
+    const api = ownAssistantApi({ documents, switches: () => slow, store, paces })
+    const reading = (async () => {
+      for await (const { type } of assistantEvents((await api.ask(question('research policy'))).body!)) received.push(type)
+    })()
+
+    await vi.advanceTimersByTimeAsync(49)
+    expect(received).toEqual(['conversation.start', 'message.start', 'text.delta', 'text.delta'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(received.at(-1)).toBe('step.start')
+    await vi.advanceTimersByTimeAsync(99)
+    expect(received.at(-1)).toBe('step.start')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(received.at(-1)).toBe('step.end')
+    await vi.runAllTimersAsync()
+    await reading
+  })
+
   it('the stream drops while assistant.drops is on: it ends after part of the Reply, without message.end', async () => {
     const drops = { ...allOff, 'assistant.drops': true }
 

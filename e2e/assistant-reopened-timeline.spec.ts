@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { resetDevSwitches, setDevSwitch } from './devSwitches'
+import { setDevSwitch } from './devSwitches'
 
 // A reopened Conversation shows its timeline (assistant-engine ticket 03).
 
@@ -17,13 +17,6 @@ const part = (page: Page, title: string, turn = 0) =>
 const firstThoughts =
   'The user wants me to think before I answer. I should look up the policies first, then say which matters most.'
 const searched = 'Searched for "policy" · 5 documents'
-const policyTitles = [
-  'Annual Leave Policy',
-  'Remote Working Policy',
-  'Expenses Policy',
-  'Travel Guidelines',
-  'Data Protection Policy',
-]
 
 // The address of a Conversation the API made.
 const conversationUrl = /\/assistant\/[0-9a-f-]{36}$/
@@ -77,8 +70,6 @@ const thinkFirstTimeline = [
   'text: The closest is Annual Leave Policy.',
 ]
 
-test.afterEach(resetDevSwitches)
-
 test.describe('Reopening from History', () => {
   test('after asking "think first", opening another Conversation and then this one from History shows its thinking, steps and text in the same order, thinking reading "Thought" and steps collapsed', async ({
     page,
@@ -130,32 +121,15 @@ test.describe('Reloading the page', () => {
   })
 })
 
-test.describe('Expanding a kept part', () => {
-  test('in a reopened "think first", expanding the first "Thought" and the step shows the same thinking and found titles as when it was live', async ({
-    page,
-  }) => {
-    await open(page)
-    await asked(page, 'think first')
-    await expect(page).toHaveURL(conversationUrl)
-
-    await reload(page)
-    await part(page, 'Thought').first().getByRole('button').click()
-    await part(page, searched).getByRole('button').click()
-
-    await expect(part(page, 'Thought').first()).toContainText(firstThoughts)
-    await expect(part(page, searched).getByRole('listitem')).toHaveText(policyTitles)
-  })
-})
-
 test.describe('A failed step stays failed', () => {
   test('a "research policy" whose search failed still shows its step failed, with the same wording, once reopened', async ({
     page,
   }) => {
     await open(page)
-    setDevSwitch('search.fails', true)
+    await setDevSwitch(page, 'search.fails', true)
     await asked(page, 'research policy')
     await expect(page).toHaveURL(conversationUrl)
-    setDevSwitch('search.fails', false)
+    await setDevSwitch(page, 'search.fails', false)
 
     await reload(page)
 
@@ -166,19 +140,6 @@ test.describe('A failed step stays failed', () => {
   })
 })
 
-test.describe('A plain Reply is unchanged', () => {
-  test('a reopened "hello" shows its text as before, with no thinking or steps', async ({ page }) => {
-    await open(page)
-    await asked(page, 'hello')
-    await expect(page).toHaveURL(conversationUrl)
-
-    await reload(page)
-
-    await expect(reply(page)).toHaveText('I can search the documents for you. Try "search for policy".')
-    await expect(reply(page).getByRole('group')).toHaveCount(0)
-  })
-})
-
 test.describe('Stopped and interrupted Replies are still not kept', () => {
   test('with replies streaming slowly, a "think first" stopped partway does not show once reopened', async ({
     page,
@@ -186,12 +147,12 @@ test.describe('Stopped and interrupted Replies are still not kept', () => {
     await open(page)
     await asked(page, 'hello')
     await expect(page).toHaveURL(conversationUrl)
-    setDevSwitch('assistant.slow', true)
+    await setDevSwitch(page, 'assistant.slow', true)
     await ask(page, 'think first')
     await expect(part(page, 'Thinking…', 1)).toContainText('The user wants', { timeout: 5000 })
     await stop(page).click()
     await expect(reply(page, 1).getByText('Stopped')).toBeVisible()
-    setDevSwitch('assistant.slow', false)
+    await setDevSwitch(page, 'assistant.slow', false)
 
     await reload(page)
 

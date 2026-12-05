@@ -43,6 +43,19 @@ export const ShowsTheResultsForTheQuery: StoryObj<typeof meta> = {
 
     await expect(await canvas.findByText('Sales Report')).toBeVisible()
     await expect(canvas.queryByText('Leave Policy')).toBeNull()
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+  },
+}
+
+export const AsksForAQueryAgainWhenTheBoxIsCleared: StoryObj<typeof meta> = {
+  decorators: [withSearch({ results, query: 'policy' })],
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText('Leave Policy')).toBeVisible()
+
+    await userEvent.clear(canvas.getByRole('searchbox', { name: 'Search' }))
+
+    await expect(await canvas.findByText('Search the documents')).toBeVisible()
+    await expect(canvas.queryAllByRole('listitem')).toHaveLength(0)
   },
 }
 
@@ -72,6 +85,35 @@ export const SaysItIsSearchingInPlaceOfThePrompt: StoryObj<typeof meta> = {
 
     await waitFor(() => expect(status).toHaveTextContent('Searching…'))
     await expect(canvas.queryByText('Search the documents')).toBeNull()
+  },
+}
+
+export const SaysItIsSearchingInPlaceOfNoResults: StoryObj<typeof meta> = {
+  decorators: [withSearch({ results, query: 'zzzz', slow: 'policy' })],
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText('No results for "zzzz"')).toBeVisible()
+
+    const box = canvas.getByRole('searchbox', { name: 'Search' })
+    await userEvent.clear(box)
+    await userEvent.type(box, 'policy')
+
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Searching…'))
+    await expect(canvas.queryByText('No results for "zzzz"')).toBeNull()
+  },
+}
+
+export const ShowsThePromptWhenTheBoxIsClearedWhileSearching: StoryObj<typeof meta> = {
+  decorators: [withSearch({ results, slow: 'report' })],
+  play: async ({ canvas, userEvent }) => {
+    const box = canvas.getByRole('searchbox', { name: 'Search' })
+    const status = canvas.getByRole('status')
+    await userEvent.type(box, 'report')
+    await waitFor(() => expect(status).toHaveTextContent('Searching…'))
+
+    await userEvent.clear(box)
+
+    await expect(await canvas.findByText('Search the documents')).toBeVisible()
+    await expect(status).toBeEmptyDOMElement()
   },
 }
 

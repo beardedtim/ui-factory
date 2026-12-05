@@ -154,7 +154,7 @@ The mock's flag files, in the repo root, make each case easy to see by hand, wit
 every request, `.assistant-slow` sends each Event 300 milliseconds after the one before, and `.assistant-drops` ends the
 stream halfway through the Reply's text, without `message.end`. (It ends the stream rather than breaking the
 connection, since a broken connection can lose the Events just before it; the UI treats both the same.)
-Since layer-ownership 02 these are Dev switches in config/dev.yaml.
+Since layer-ownership 02 these are Dev switches, and since fast-e2e 03 env vars or a test's cookies ([ADR 0009](./0009-dev-switches-by-env-and-request.md)).
 
 ## Edits
 
@@ -175,7 +175,7 @@ memory by its id, with its version, updated by the assistant's searches and the 
 them. It checks the version when its stream reaches the Workspace Event, so an Edit made earlier in the Reply turns its
 search into a Proposal. Its Edit
 searches as `/search` does, so `.search-fails` and `.search-slow` work on it (an empty Query searches nothing), and
-`.assistant-fails` fails it like every other request. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
+`.assistant-fails` fails it like every other request. Since layer-ownership 02 these are Dev switches, and since fast-e2e 03 env vars or a test's cookies ([ADR 0009](./0009-dev-switches-by-env-and-request.md)).
 
 ## Context snapshot
 
@@ -269,7 +269,7 @@ Back does not return to it; what counts is the Conversation on screen when the A
 elsewhere meanwhile stays there.
 
 The mock keeps its Conversations in server memory only, like its Workspaces; a restart forgets them, and keeping them
-for good is the real Assistant API's business. `.assistant-fails` fails its Conversation requests too. Since layer-ownership 02 these are Dev switches in config/dev.yaml.
+for good is the real Assistant API's business. `.assistant-fails` fails its Conversation requests too. Since layer-ownership 02 these are Dev switches, and since fast-e2e 03 env vars or a test's cookies ([ADR 0009](./0009-dev-switches-by-env-and-request.md)).
 
 ## Configuration
 

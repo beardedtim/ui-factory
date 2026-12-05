@@ -1,11 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { resetDevSwitches, setDevSwitch } from './devSwitches'
+import { setDevSwitch } from './devSwitches'
 
 // Conversations you can come back to (assistant ticket 05).
 
 const history = (page: Page) => page.getByRole('complementary', { name: 'History' })
 const historyToggle = (page: Page) => history(page).getByRole('button', { name: 'History' })
-const conversations = (page: Page) => history(page).getByRole('list', { name: 'Conversations' }).getByRole('link')
 const newConversation = (page: Page) => history(page).getByRole('link', { name: 'New conversation' })
 const chat = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const workspace = (page: Page) => page.getByRole('region', { name: 'Workspace' })
@@ -75,8 +74,6 @@ async function expectSearch(page: Page, query: string, titles: string[]) {
 
 const bounds = async (locator: Locator) => (await locator.boundingBox())!
 
-test.afterEach(resetDevSwitches)
-
 test.describe('A new conversation gets its own address', () => {
   test('asking "search for policy" on /assistant moves to /assistant/<id>, and History lists it, titled "search for policy", marked current', async ({
     page,
@@ -85,8 +82,7 @@ test.describe('A new conversation gets its own address', () => {
 
     const address = await start(page, 'search for policy')
 
-    await expect(conversations(page).first()).toHaveText('search for policy')
-    await expect(conversations(page).first()).toHaveAttribute('href', address)
+    await expect(linkTo(page, address)).toHaveText('search for policy')
     await expect(linkTo(page, address)).toHaveAttribute('aria-current', 'page')
     await expect(history(page).locator('[aria-current="page"]')).toHaveCount(1)
     await expect(messages(page)).toHaveText(['search for policy', 'I found 5 documents for "policy".'])
@@ -128,10 +124,10 @@ test.describe('Newest first', () => {
     await newConversation(page).click()
     const report = await start(page, 'search for report')
 
-    await expect(conversations(page).nth(0)).toHaveAttribute('href', report)
-    await expect(conversations(page).nth(1)).toHaveAttribute('href', policy)
-    await expect(conversations(page).nth(0)).toHaveText('search for report')
-    await expect(conversations(page).nth(1)).toHaveText('search for policy')
+    // Its own two, in History's order; other tests' Conversations may come between or above them.
+    const own = history(page).locator(`a[href="${report}"], a[href="${policy}"]`)
+    await expect(own).toHaveText(['search for report', 'search for policy'])
+    expect(await own.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual([report, policy])
   })
 })
 
@@ -196,9 +192,14 @@ test.describe('New conversation', () => {
     page,
   }) => {
     await open(page)
-    await start(page, 'search for policy')
+    const address = await start(page, 'search for policy')
     await expect(workspaceToggle(page)).toHaveAttribute('aria-expanded', 'true')
-    const listed = await conversations(page).allTextContents()
+    // Other tests change History meanwhile, so this test watches its own requests: only a POST, PATCH or DELETE
+    // changes Conversations, and it sends none.
+    const changes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') changes.push(`${request.method()} ${request.url()}`)
+    })
 
     await newConversation(page).click()
 
@@ -209,7 +210,8 @@ test.describe('New conversation', () => {
     await expect(workspace(page)).toContainText('Nothing in the Workspace yet')
     await expect(history(page).locator('[aria-current="page"]')).toHaveCount(0)
     await page.reload()
-    await expect(conversations(page)).toHaveText(listed)
+    await expect(linkTo(page, address)).toHaveText('search for policy')
+    expect(changes).toEqual([])
   })
 })
 
@@ -255,13 +257,13 @@ test.describe('History fails to load', () => {
   test('while the API fails, History says "Couldn\'t load conversations" with Retry; once it is back, Retry and the chat work', async ({
     page,
   }) => {
-    setDevSwitch('assistant.fails', true)
+    await setDevSwitch(page, 'assistant.fails', true)
     await open(page)
 
     await expect(history(page)).toContainText("Couldn't load conversations")
     await expect(box(page)).toBeVisible()
 
-    setDevSwitch('assistant.fails', false)
+    await setDevSwitch(page, 'assistant.fails', false)
     await history(page).getByRole('button', { name: 'Retry' }).click()
 
     await expect(history(page)).not.toContainText("Couldn't load conversations")

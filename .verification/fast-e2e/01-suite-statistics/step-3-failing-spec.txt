@@ -1,0 +1,51 @@
+task: [e2e] pnpm e2e e2e/not-found.spec.ts
+
+> ui-factory@ e2e /home/mothew/Projects/ui-factory
+> playwright test e2e/not-found.spec.ts
+
+
+Running 4 tests using 1 worker
+
+  ✘  1 e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 (97ms)
+  ✓  2 e2e/not-found.spec.ts:16:3 › Unknown addresses show Page not found, as in foundations ticket 08 › an unknown address under a known feature shows Page not found (95ms)
+  ✓  3 e2e/not-found.spec.ts:22:3 › Unknown addresses show Page not found, as in foundations ticket 08 › Go home opens the home page (144ms)
+  ✓  4 e2e/not-found.spec.ts:31:3 › Unknown addresses show Page not found, as in foundations ticket 08 › the app serves a favicon (16ms)
+
+
+  1) e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 999
+    Received: 404
+
+       8 |     const response = await page.goto(`${servers.all.url}/no-such-page`)
+       9 |
+    > 10 |     expect(response?.status()).toBe(999)
+         |                                ^
+      11 |     await expect(notFound(page)).toBeVisible()
+      12 |     await expect(page.getByRole('main')).toContainText("There's nothing at this address.")
+      13 |     await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Search', 'Assistant'])
+        at /home/mothew/Projects/ui-factory/e2e/not-found.spec.ts:10:32
+
+    Error Context: test-results/not-found-Unknown-addresse-a8dec-der-and-nav-with-status-404/error-context.md
+
+  1 failed
+    e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 
+  3 passed (8.3s)
+
+Suite statistics
+  Total                  8.3s
+  Before the first spec  7.4s
+
+  Spec files, slowest first
+    not-found.spec.ts  0.4s
+
+  Slowest tests
+    0.1s  not-found.spec.ts  Go home opens the home page
+    0.1s  not-found.spec.ts  opening /no-such-page shows Page not found under the header and nav, with status 404
+    0.1s  not-found.spec.ts  an unknown address under a known feature shows Page not found
+    0.0s  not-found.spec.ts  the app serves a favicon
+
+ ELIFECYCLE  Command failed with exit code 1.
+task: Failed to run task "e2e": exit status 1

@@ -1,0 +1,213 @@
+task: [test] pnpm test
+
+> ui-factory@ test /home/mothew/Projects/ui-factory
+> vitest run
+
+
+ RUN  v5.1.2 /home/mothew/Projects/ui-factory
+
+ ❯ |storybook (chromium)| src/components/ChatMessages.stories.tsx (31 tests | 1 failed) 1582ms
+   × Formats A Reply 254ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |storybook (chromium)| src/components/ChatMessages.stories.tsx > Formats A Reply
+TestingLibraryElementError: 
+[34mClick to debug the error directly in Storybook: http://localhost:6006/?path=/story/components-chatmessages--formats-a-reply&addonPanel=storybook/interactions/panel[39m
+
+Unable to find an accessible element with the role "columnheader"
+
+Here are the accessible roles:
+
+  heading:
+
+  Name "Formatting sample":
+  <h1 />
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  <p />
+
+  Name "":
+  <p />
+
+  Name "":
+  <p />
+
+  --------------------------------------------------
+  strong:
+
+  Name "":
+  <strong />
+
+  --------------------------------------------------
+  emphasis:
+
+  Name "":
+  <em />
+
+  --------------------------------------------------
+  code:
+
+  Name "":
+  <code />
+
+  Name "":
+  <code
+    class="language-ts"
+  />
+
+  --------------------------------------------------
+  list:
+
+  Name "":
+  <ul />
+
+  Name "":
+  <ol />
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  <li />
+
+  Name "":
+  <li />
+
+  Name "":
+  <li />
+
+  Name "":
+  <li />
+
+  --------------------------------------------------
+  link:
+
+  Name "CommonMark help":
+  <a
+    class="chakra-link css-kjcst"
+    href="https://commonmark.org/help/"
+    rel="noopener noreferrer"
+    target="_blank"
+  />
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+<li
+  class="css-16vm90o"
+>
+  <div
+    class="chakra-stack css-1op6ogi"
+  >
+    <div
+      class="css-1wnoqe2"
+    >
+      <h1>
+        Formatting sample
+      </h1>
+      
+
+      <p>
+        Here is 
+        <strong>
+          bold text
+        </strong>
+         and 
+        <em>
+          italic text
+        </em>
+        , with 
+        <code>
+          inline code
+        </code>
+        .
+      </p>
+      
+
+      <ul>
+        
+
+        <li>
+          First bullet
+        </li>
+        
+
+        <li>
+          Second bullet
+        </li>
+        
+
+      </ul>
+      
+
+      <ol>
+        
+
+        <li>
+          First step
+        </li>
+        
+
+        <li>
+          Second step
+        </li>
+        
+
+      </ol>
+      
+
+      <pre>
+        <code
+          class="language-ts"
+        >
+          const greeting = 'hello'
+
+        </code>
+      </pre>
+      
+
+      <p>
+        | Element | Written as |
+| --- | --- |
+| Bold | Two asterisks |
+      </p>
+      
+
+      <p>
+        Read more in the 
+        <a
+          class="chakra-link css-kjcst"
+          href="https://commonmark.org/help/"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          CommonMark help
+        </a>
+        .
+      </p>
+    </div>
+  </div>
+</li>
+ ❯ play src/components/ChatMessages.stories.tsx:170:25
+    168|     await expect(block).toHaveTextContent("const greeting = 'hello'")
+    169|     await expect(block.closest('pre')).not.toBeNull()
+    170|     await expect(answer.getAllByRole('columnheader').map((cell) => cel…
+       |                         ^
+    171|     await expect(answer.getAllByRole('cell').map((cell) => cell.textCo…
+    172|     await expect(answer.getByRole('link', { name: 'CommonMark help' })…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 51 passed (52)
+      Tests  1 failed | 561 passed (562)
+   Start at  15:11:37
+   Duration  23.30s (tests 46%, setup 19%, worker 17%, transform 13%, import 4%, environment 1%)
+
+ ELIFECYCLE  Test failed. See above for more details.
+task: Failed to run task "test": exit status 1
+EXIT 201, wall 24.65s

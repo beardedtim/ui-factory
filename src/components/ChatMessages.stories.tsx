@@ -181,10 +181,23 @@ export const LinksOpenInANewTab: StoryObj<typeof meta> = {
   args: {
     conversation: [{ question: 'link?', parts: [said('See [the help](https://commonmark.org/help/).')], status: 'answered' }],
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     const link = canvas.getByRole('link', { name: 'the help' })
+    await expect(link).toHaveAttribute('href', 'https://commonmark.org/help/')
     await expect(link).toHaveAttribute('target', '_blank')
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    // The click reaches the browser, which opens the new tab, untouched by the app; the story stops it there, so no
+    // tab opens while the stories run.
+    let leftToTheBrowser = false
+    const stopTheTab = (event: MouseEvent) => {
+      leftToTheBrowser = !event.defaultPrevented
+      event.preventDefault()
+    }
+    window.addEventListener('click', stopTheTab, { once: true })
+
+    await userEvent.click(link)
+
+    await expect(leftToTheBrowser).toBe(true)
   },
 }
 
@@ -393,6 +406,15 @@ export const StoppedMidStepLeavesNoSpinner: StoryObj<typeof meta> = {
 
 const thinking = (text: string): ReplyPart => ({ type: 'thinking', text })
 const thoughts = 'The user wants me to think before I answer.'
+
+export const AReplyWithoutThinkingOrStepsShowsOnlyItsText: StoryObj<typeof meta> = {
+  args: { conversation: [hello] },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    await expect(answer).toHaveTextContent(reply)
+    await expect(within(answer).queryAllByRole('group')).toEqual([])
+  },
+}
 
 export const ThinkingStreamsOpenWithASpinner: StoryObj<typeof meta> = {
   args: { conversation: [{ question: 'think first', parts: [thinking(thoughts)], status: 'replying' }] },

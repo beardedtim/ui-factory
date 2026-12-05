@@ -20,9 +20,15 @@ touches versus main (uncommitted work included), then `task e2e` if app, pages o
 shared or the Guard files (the rules, the tools' config, `package.json`, the repo-root tests) runs every
 `check:<layer>`, then `task e2e` ([ADR 0006](./.docs/adr/0006-layers.md)).
 
-`task e2e` runs the end-to-end suite (`e2e/`) in a real browser against its own `vite dev` servers, on five ports
-from the base port in `e2e/.ports` (3200 if there is none; the file is gitignored). Worktrees with different bases,
-e.g. `echo 3300 > e2e/.ports`, can run it side by side. `task test` does not run it.
+`task e2e` runs the end-to-end suite (`e2e/`) in a real browser against servers started from a fresh e2e build, on
+free ports it picks itself, so worktrees can run it side by side
+([ADR 0008](./.docs/adr/0008-e2e-suite-on-a-fresh-e2e-build.md)). `task test` does not run it.
+
+Dev switches make the app fail or slow down on purpose, to try its error and waiting states by hand: start it with
+their env vars, e.g. `SEARCH_SLOW=1 task dev`. `SEARCH_FAILS`, `SEARCH_SLOW`, `ASSISTANT_FAILS`, `ASSISTANT_SLOW` and
+`ASSISTANT_DROPS` each turn one on; `ASSISTANT_SLOW_EVENT_MS` (300), `ASSISTANT_SLOW_STEP_MS` (1500) and
+`SEARCH_SLOW_MS` (2000) set how slow the slow ones are. The end-to-end suite sets them per test instead
+([ADR 0009](./.docs/adr/0009-dev-switches-by-env-and-request.md)).
 
 The Assistant talks to the Assistant API at `ASSISTANT_API_URL` (default `/api/assistant`, this app's mock
 assistant), e.g. `ASSISTANT_API_URL=http://localhost:4000/assistant task dev`. See

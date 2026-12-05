@@ -1,0 +1,90 @@
+task: [e2e] pnpm e2e e2e/not-found.spec.ts
+
+> ui-factory@ e2e /home/mothew/Projects/ui-factory/.claude/worktrees/agent-a3949cd5599e3c469
+> playwright test e2e/not-found.spec.ts
+
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+Running 4 tests using 1 worker
+
+  ✘  1 e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 (5.1s)
+  ✘  2 e2e/not-found.spec.ts:16:3 › Unknown addresses show Page not found, as in foundations ticket 08 › an unknown address under a known feature shows Page not found (5.1s)
+  ✓  3 e2e/not-found.spec.ts:22:3 › Unknown addresses show Page not found, as in foundations ticket 08 › Go home opens the home page (220ms)
+  ✓  4 e2e/not-found.spec.ts:31:3 › Unknown addresses show Page not found, as in foundations ticket 08 › the app serves a favicon (11ms)
+
+
+  1) e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('main').getByRole('heading', { name: 'Page not found' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('main').getByRole('heading', { name: 'Page not found' }) with timeout 5000ms
+      - waiting for getByRole('main').getByRole('heading', { name: 'Page not found' })
+
+
+       9 |
+      10 |     expect(response?.status()).toBe(404)
+    > 11 |     await expect(notFound(page)).toBeVisible()
+         |                                  ^
+      12 |     await expect(page.getByRole('main')).toContainText("There's nothing at this address.")
+      13 |     await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Search', 'Assistant'])
+      14 |   })
+        at /home/mothew/Projects/ui-factory/.claude/worktrees/agent-a3949cd5599e3c469/e2e/not-found.spec.ts:11:34
+
+    Error Context: test-results/not-found-Unknown-addresse-a8dec-der-and-nav-with-status-404/error-context.md
+
+  2) e2e/not-found.spec.ts:16:3 › Unknown addresses show Page not found, as in foundations ticket 08 › an unknown address under a known feature shows Page not found 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('main').getByRole('heading', { name: 'Page not found' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('main').getByRole('heading', { name: 'Page not found' }) with timeout 5000ms
+      - waiting for getByRole('main').getByRole('heading', { name: 'Page not found' })
+
+
+      17 |     await page.goto(`${servers.searchOnly.url}/search/anything`)
+      18 |
+    > 19 |     await expect(notFound(page)).toBeVisible()
+         |                                  ^
+      20 |   })
+      21 |
+      22 |   test('Go home opens the home page', async ({ page }) => {
+        at /home/mothew/Projects/ui-factory/.claude/worktrees/agent-a3949cd5599e3c469/e2e/not-found.spec.ts:19:34
+
+    Error Context: test-results/not-found-Unknown-addresse-e1e6b-eature-shows-Page-not-found/error-context.md
+
+  2 failed
+    e2e/not-found.spec.ts:7:3 › Unknown addresses show Page not found, as in foundations ticket 08 › opening /no-such-page shows Page not found under the header and nav, with status 404 
+    e2e/not-found.spec.ts:16:3 › Unknown addresses show Page not found, as in foundations ticket 08 › an unknown address under a known feature shows Page not found 
+  2 passed (17.1s)
+
+Suite statistics
+  Total                  17.1s
+  Before the first spec   5.8s
+
+  Spec files, slowest first
+    not-found.spec.ts  10.5s
+
+  Slowest tests
+    5.1s  not-found.spec.ts  opening /no-such-page shows Page not found under the header and nav, with status 404
+    5.1s  not-found.spec.ts  an unknown address under a known feature shows Page not found
+    0.2s  not-found.spec.ts  Go home opens the home page
+    0.0s  not-found.spec.ts  the app serves a favicon
+
+ ELIFECYCLE  Command failed with exit code 1.
+task: Failed to run task "e2e": exit status 1
+EXIT 201

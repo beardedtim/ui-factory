@@ -4,7 +4,7 @@ import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Document, SearchResult } from '../core/search'
-import { SearchSession, useSearch } from './useSearch'
+import { SearchSession, searchQueryOptions, useSearch } from './useSearch'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -25,8 +25,7 @@ type Session = {
   onQueryChange?: (query: string) => void
 }
 
-function renderSession(session: Session) {
-  const queryClient = new QueryClient()
+function renderSession(session: Session, queryClient = new QueryClient()) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <SearchSession {...session}>{children}</SearchSession>
@@ -54,6 +53,32 @@ describe('useSearch', () => {
         documents: [leavePolicy],
       }),
     )
+  })
+
+  it('starts from results the host preloaded, as a server-rendered page does, without "searching"', async () => {
+    const queryClient = new QueryClient()
+    await queryClient.prefetchQuery(searchQueryOptions(fakeSearch(), 'policy'))
+    const search = vi.fn((): Promise<SearchResult> => new Promise(() => {}))
+
+    const session = renderSession({ search, query: 'policy' }, queryClient)
+    await settle()
+
+    expect(session.current.state).toEqual({ kind: 'results', query: 'policy', documents: [leavePolicy] })
+  })
+
+  it('keeps showing a failure the host preloaded, as a server-rendered page does, until Retry', async () => {
+    const queryClient = new QueryClient()
+    await queryClient.prefetchQuery(searchQueryOptions(() => Promise.reject(new Error('Search failed')), 'policy'))
+    const search = fakeSearch()
+
+    const session = renderSession({ search, query: 'policy' }, queryClient)
+    await settle()
+    expect(session.current.state).toEqual({ kind: 'failed', query: 'policy' })
+    expect(search).not.toHaveBeenCalled()
+
+    act(() => session.current.retry())
+    await settle()
+    expect(session.current.state).toEqual({ kind: 'results', query: 'policy', documents: [leavePolicy] })
   })
 
   it('searches after a short pause, and tells the host the new Query', async () => {
