@@ -23,6 +23,5 @@ from the logic, so `/look-and-feel` needs no new boundary, only a smaller set of
 - **`/look-and-feel` building through `make-it-so`** (subagents in worktrees, a review subagent, squash-merge): dropped,
   with `make-it-so` itself. A restyle touches three Layers; its checks, which product cannot edit, and its recorded
   verification are its review.
-- **Hard permissions per mode** (edit rules in `.claude/settings.json`): not yet. The skill text says what each mode may
-  touch, and a check that fails a `/look-and-feel` change outside its Layers is planned
-  (`.tickets/working-modes/02-check-look-and-feel.md`).
+- **Hard permissions per mode** (edit rules in `.claude/settings.json`, or a check that fails a `/look-and-feel`
+  change outside its Layers): not yet. The skill text says what each mode may touch, and the user sees the change.

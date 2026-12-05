@@ -232,6 +232,27 @@ test.describe('Unknown conversation', () => {
   })
 })
 
+test.describe('A conversation fails to load', () => {
+  test('when loading "hello" fails, it says "Couldn\'t load this conversation" with Retry; once loading works, Retry shows it', async ({
+    page,
+  }) => {
+    await open(page)
+    const address = await start(page, 'hello')
+    // Only this Conversation fails to load, so History loads and its Retry is the only one.
+    const loading = `**/api/assistant${address.replace('/assistant', '/conversations')}`
+    await page.route(loading, (route) => route.fulfill({ status: 500 }))
+    await open(page, address)
+
+    await expect(page.getByRole('heading', { name: "Couldn't load this conversation" })).toBeVisible()
+    await expect(chat(page)).toBeHidden()
+
+    await page.unroute(loading)
+    await page.getByRole('button', { name: 'Retry' }).click()
+
+    await expect(messages(page)).toHaveText(['hello', 'I can search the documents for you. Try "search for policy".'])
+  })
+})
+
 test.describe('Collapsing History', () => {
   test('collapsing History gives the chat its space, and the toggle brings History back', async ({ page }) => {
     await open(page)
