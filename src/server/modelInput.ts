@@ -1,5 +1,5 @@
 import type { KeptTurn, OpenWorkspace } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import type { ShownSearch } from './engine'
 import type { ModelMessage, ModelTool } from './askModel'
 // The system prompt's wording, in a file of its own so it can be edited without touching code.

@@ -498,3 +498,133 @@ describe('task boundaries: fakes, and other files for tests and stories only', (
     expect(output).toContain('error widgets may not use this package: src/widgets/SearchResults.tsx →')
   })
 })
+
+describe('task boundaries: a feature folder, each file named for its role', () => {
+  const withSearch = {
+    ...allowedTree,
+    'src/search/search.logic.ts':
+      "export type Screen = { query: string; search: (q: string) => void }\nexport const prompt = (q: string) => (q ? q : 'Search')\n",
+    'src/search/search.logic.test.ts':
+      "import { expect, it } from 'vitest'\nimport { prompt } from './search.logic'\nit('prompts', () => expect(prompt('')).toBe('Search'))\n",
+    'src/search/fakeFind.logic.ts': "export const fakeFind = async (q: string) => [q]\n",
+    'src/search/useSearch.session.ts':
+      "import { useQuery } from '@tanstack/react-query'\nimport { useState } from 'react'\nimport { prompt, type Screen } from './search.logic'\nexport const useSearch = (): Screen => { const [query, search] = useState(prompt('')); useQuery({ queryKey: [query] }); return { query, search } }\n",
+    'src/search/useSearch.session.test.ts':
+      "import { renderHook } from '@testing-library/react'\nimport { it } from 'vitest'\nimport { fakeFind } from './fakeFind.logic'\nimport { useSearch } from './useSearch.session'\nit('searches', () => renderHook(() => [useSearch(), fakeFind('a')]))\n",
+    'src/search/SearchBox.view.tsx':
+      "import { Input } from '@chakra-ui/react'\nexport const SearchBox = ({ query }: { query: string }) => <Input defaultValue={query} />\n",
+    'src/search/SearchView.view.tsx':
+      "import { Stack } from '@chakra-ui/react'\nimport type { Screen } from './search.logic'\nimport { SearchBox } from './SearchBox.view'\nexport const SearchView = ({ query }: Screen) => <Stack><SearchBox query={query} /></Stack>\n",
+    'src/search/SearchView.view.stories.tsx':
+      "import type { Meta } from '@storybook/react-vite'\nimport { SearchView } from './SearchView.view'\nexport default { component: SearchView } satisfies Meta<typeof SearchView>\n",
+    'src/search/SearchPage.page.tsx':
+      "import { Container } from '@chakra-ui/react'\nimport { SearchView } from './SearchView.view'\nimport { useSearch } from './useSearch.session'\nexport const SearchPage = () => <Container><SearchView {...useSearch()} /></Container>\n",
+    'src/search/searchRoute.edge.ts':
+      "import { createFileRoute } from '@tanstack/react-router'\nimport { readFileSync } from 'node:fs'\nimport { plural } from '../shared/plural'\nimport { SearchPage } from './SearchPage.page'\nexport const route = { component: SearchPage, file: readFileSync, at: createFileRoute, n: plural }\n",
+    'src/widgets/SearchResults.tsx':
+      "import { SearchView } from '../search/SearchView.view'\nimport { useSearch } from '../search/useSearch.session'\nexport const SearchResults = () => <SearchView {...useSearch()} />\n",
+  }
+
+  it('passes when each role imports only what it may, and the old Layers import a feature as their rules allow', () => {
+    const { passed, output } = checkBoundaries(withSearch)
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
+  it('fails when a view imports a session, naming the file, the import and what a view may import', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/SearchView.view.tsx':
+        "import { useSearch } from './useSearch.session'\nexport const SearchView = () => <p>{useSearch().query}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a view may not import a session: src/search/SearchView.view.tsx → src/search/useSearch.session.ts')
+    expect(output).toContain('a view may import only views and types from logic')
+  })
+
+  it('fails when a view imports more than types from logic', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/SearchView.view.tsx':
+        "import { prompt } from './search.logic'\nexport const SearchView = () => <p>{prompt('')}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a view may import only types from logic: src/search/SearchView.view.tsx → src/search/search.logic.ts')
+  })
+
+  it('fails when logic uses a package, saying only edge files may', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/search.logic.ts': "import { parse } from 'yaml'\nexport type Screen = { query: string; search: (q: string) => void }\nexport const prompt = (q: string) => parse(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a logic file may not use this package: src/search/search.logic.ts →')
+    expect(output).toContain('Only edge files may use packages, Node built-ins, fetch, the environment or the framework')
+  })
+
+  it('fails when logic uses a Node built-in', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/search.logic.ts': "import { readFileSync } from 'node:fs'\nexport type Screen = { query: string; search: (q: string) => void }\nexport const prompt = (q: string) => readFileSync(q, 'utf8')\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a logic file may not use this package: src/search/search.logic.ts → fs')
+  })
+
+  it('fails when a session uses the framework, saying only edge files may', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/useSearch.session.ts':
+        "import { useNavigate } from '@tanstack/react-router'\nexport const useSearch = () => ({ query: '', search: useNavigate() })\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a session may not use this package: src/search/useSearch.session.ts →')
+    expect(output).toContain('node_modules/@tanstack/react-router/')
+  })
+
+  it('fails when logic imports an old Layer: only edge files may', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/search.logic.ts':
+        "import { plural } from '../shared/plural'\nexport type Screen = { query: string; search: (q: string) => void }\nexport const prompt = (q: string) => plural(1, q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a logic file may not import the old Layers: src/search/search.logic.ts → src/shared/plural.ts')
+  })
+
+  it('fails when a file in a feature folder has no role in its name', () => {
+    const { passed, output } = checkBoundaries({ ...withSearch, 'src/search/helper.ts': 'export const helper = 1\n' })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error has no role: src/search/helper.ts')
+  })
+
+  it('fails when a file that is not a test or story imports a feature\'s fake', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/search/useSearch.session.ts':
+        "import { fakeFind } from './fakeFind.logic'\nexport const useSearch = () => ({ query: '', search: fakeFind })\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error for tests and stories only: src/search/useSearch.session.ts → src/search/fakeFind.logic.ts')
+  })
+
+  it('fails when an old Layer imports a role its rule does not allow from a feature', () => {
+    const { passed, output } = checkBoundaries({
+      ...withSearch,
+      'src/hooks/useSearch.ts':
+        "import { SearchView } from '../search/SearchView.view'\nexport const useSearch = () => SearchView\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error hooks may import only the logic and sessions of a feature: src/hooks/useSearch.ts → src/search/SearchView.view.tsx')
+  })
+})

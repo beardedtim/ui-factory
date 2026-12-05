@@ -1,15 +1,15 @@
 import { getRequest } from '@tanstack/react-start/server'
 import type { Manifest } from '../core/manifest'
-import type { SearchResult } from '../core/search'
+import type { SearchResult } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import { assistantEngine } from './assistantEngine.server'
 import { allOff, devPaces, devSwitches } from '../server/devSwitches.server'
-import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
+import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { fixtureManifest } from '../infrastructure/fixtureManifest'
 import { manifestAnswer } from '../server/manifest.server'
 import type { ReadManifest } from '../server/readManifest'
 import { scriptEngine } from '../server/scriptEngine.server'
-import { searchAnswer } from '../server/search.server'
+import { searchAnswer } from '../search/searchAnswer.logic'
 
 // The server Layer, put together once, with what the app hands it. Routes and server functions use only these.
 
@@ -37,7 +37,8 @@ const paces = devPaces(process.env)
 // assistant's script, which heeds the slow and dropped Reply switches.
 const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces }))
 
-// Where documents are found: the fixture. A real documents API is an Adapter of its own in infrastructure, picked here.
+// Where documents are found: the fixture. A real documents API is an Adapter of its own, an edge file in src/search,
+// picked here.
 const find = fixtureDocuments()
 
 // The app's own Assistant API: its Replies come from the Engine; it finds documents with the Dev switches, and keeps

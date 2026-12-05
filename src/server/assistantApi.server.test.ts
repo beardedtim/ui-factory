@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './assistantApi.server'
 import { readEvents } from '../shared/serverSentEvents'
 import { allOff, type DevSwitches } from './devSwitches.server'
-import { fakeDocuments } from './fakeDocuments'
+import { fakeDocuments } from '../search/fakeDocuments.logic'
 import { scriptEngine } from './scriptEngine.server'
 
 // The documents the tests search: the sample, a copy of the fixture's.

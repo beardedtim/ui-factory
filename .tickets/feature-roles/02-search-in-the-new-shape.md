@@ -106,7 +106,8 @@ Then it fails as it did before
 - Stories have two levels: a view story on a literal Screen, a page story running real Sessions on Fakes.
 - The allow-list stays: a file with no role fails, and only edge files may use `fetch`, the environment, Node or the
   Framework.
-- Search's server answer is logic; its server function, route and document Adapter are edge.
+- Search's server answer is logic; its server function, route and document Adapter are edge. The router reads routes
+  only from `src/app/routes/`, so `search.tsx` there only registers the route options Search's edge file exports.
 - `main` holds both shapes until ticket 07, each under its own rules.
 - Nothing a user sees changes: the end-to-end journeys pass unedited.
 - The decision is recorded in a new ADR when this ticket lands; ticket 07 completes it.

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
 import type { AssistantEvent } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { AssistantChat } from './AssistantChat'
 import { AssistantWorkspace } from './AssistantWorkspace'
 import { fakeAssistantApi } from '../fakes/assistantApi'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../core/search'
-import { findDocumentsContract } from '../server/findDocuments.contract'
-import { fixtureDocuments } from './fixtureDocuments'
+import type { Document } from './search.logic'
+import { findDocumentsContract } from './findDocuments.logic.contract'
+import { fixtureDocuments } from './fixtureDocuments.edge'
 
 findDocumentsContract('the fixture documents', async (documents) => fixtureDocuments(documents))
 

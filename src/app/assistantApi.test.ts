@@ -1,7 +1,7 @@
 import { assistantApiContract } from '../core/assistantApi.contract'
 import { assistantApi } from '../clients/assistantApi'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
-import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
+import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { allOff } from '../server/devSwitches.server'
 import { scriptEngine } from '../server/scriptEngine.server'
 

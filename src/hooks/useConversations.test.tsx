@@ -2,7 +2,7 @@
 import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AssistantApi, ConversationEntry, ConversationRecord, ReplyPart } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { fakeAssistantApi } from '../fakes/assistantApi'
 import { useAssistant } from './useAssistant'
 import { AssistantConversations, CurrentConversation, useCurrentConversation, useHistory } from './useConversations'

@@ -7,7 +7,6 @@ decisions of its own and reads no settings: the app's wiring hands it those
 - `openAiChat.ts`: asks a model through the OpenAI chat format (the server's `AskModel`), for Ollama, under its `/v1`,
   and Together, with the settings the wiring gives it.
 - `fakeOpenAiChat.ts`: a stand-in for an API that speaks that format, for tests only.
-- `fixtureDocuments.ts`: finds documents (the server's `FindDocuments`) in the fixture, matching title and snippet.
 - `fixtureManifest.ts`: reads the Manifest (the server's `ReadManifest`) from `manifest.json`, on every call.
 
 A new outside system is a new Adapter here, and choosing it in the app's wiring: no other Layer changes.

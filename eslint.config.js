@@ -7,6 +7,8 @@ import tseslint from 'typescript-eslint'
 
 const serverIsGiven =
   "The server is given what it needs by the app's wiring: it reaches the network, files and settings only through an Adapter in infrastructure (ADR 0006)."
+const onlyEdgeReachesOutside =
+  'Only edge files may use fetch, the environment, a Node built-in, a package or the framework (ADR 0012): give this file what it needs.'
 const onlyWiringReadsSettings = "Only the app's wiring reads settings: it hands an Adapter the ones it needs (ADR 0006)."
 
 export default defineConfig([
@@ -19,7 +21,7 @@ export default defineConfig([
   storybook.configs['flat/recommended'],
   {
     // Only the app knows Addresses (layer-ownership ticket 06): no string in a widget or page starts with "/".
-    files: ['src/widgets/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}'],
+    files: ['src/widgets/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}', 'src/search/**/*.{view,page}.tsx'],
     ignores: ['**/*.stories.tsx', 'src/widgets/with*.tsx'],
     rules: {
       'no-restricted-syntax': [
@@ -39,6 +41,18 @@ export default defineConfig([
       'no-restricted-properties': [
         'error',
         ...['fetch', 'process'].map((property) => ({ object: 'globalThis', property, message: serverIsGiven })),
+      ],
+    },
+  },
+  {
+    // In a feature folder, only edge files reach outside (ADR 0012): no network and no settings, tests included.
+    files: ['src/search/**/*.{ts,tsx}'],
+    ignores: ['**/*.edge.{ts,tsx}', '**/*.edge.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': ['error', ...['fetch', 'process'].map((name) => ({ name, message: onlyEdgeReachesOutside }))],
+      'no-restricted-properties': [
+        'error',
+        ...['fetch', 'process'].map((property) => ({ object: 'globalThis', property, message: onlyEdgeReachesOutside })),
       ],
     },
   },

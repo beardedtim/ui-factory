@@ -3,10 +3,10 @@ import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ask, AssistantEvent, ConversationRecord, EditWorkspace, ReplyPart } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { fakeAssistantApi } from '../fakes/assistantApi'
 import { AssistantSession, useAssistant, WorkspaceSearchSession } from './useAssistant'
-import { useSearch } from './useSearch'
+import type { SearchScreen } from '../search/search.logic'
 
 // A part of a Reply that is text.
 const said = (text: string): ReplyPart => ({ type: 'text', text })
@@ -362,16 +362,15 @@ describe('the Search widget in the Workspace', () => {
 
   // The Assistant session, and the Search session of its Workspace once the assistant opens Search.
   function renderWorkspace(ask: Ask, editWorkspace: EditWorkspace) {
-    const seen = {} as { assistant: ReturnType<typeof useAssistant>; search: ReturnType<typeof useSearch> }
-    const SearchProbe = () => {
-      seen.search = useSearch()
-      return null
-    }
+    const seen = {} as { assistant: ReturnType<typeof useAssistant>; search: SearchScreen }
     const AssistantProbe = () => {
       seen.assistant = useAssistant()
       return (
         <WorkspaceSearchSession>
-          <SearchProbe />
+          {(screen) => {
+            seen.search = screen
+            return null
+          }}
         </WorkspaceSearchSession>
       )
     }

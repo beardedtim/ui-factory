@@ -1,5 +1,5 @@
 import type { AssistantApi, AssistantEvent, ConversationRecord, KeptTurn, OpenWorkspace } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 
 type FakeAssistantApi = {
   // The Reply to every Question; "Done." by default.

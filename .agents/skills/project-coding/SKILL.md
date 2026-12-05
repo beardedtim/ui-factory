@@ -46,3 +46,5 @@ its own port.
 - You could delete any layer you touched, rewrite it, and the existing tests would tell you whether the
   rewrite is correct.
 - Every server you started for the work, Storybook included, is stopped.
+- You reviewed the finished unit of work with the code-review skill (or a review skill, where code-review is
+  missing), and fixed or reported each finding.

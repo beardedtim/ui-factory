@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { setDevSwitch } from './devSwitches'
 
 // Search's user journeys. How search looks at each moment (the searching indicator, the wait after typing, the
-// results, no results and failed states) is checked by the stories and hook tests of DocumentSearch and useSearch.
+// results, no results and failed states) is checked by the Search view and page stories and the useSearch session
+// tests, in src/search.
 
 // The fixture documents whose title or snippet contains "policy" / "report", ignoring case, in order.
 const policyTitles = [

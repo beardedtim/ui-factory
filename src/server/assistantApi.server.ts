@@ -8,14 +8,14 @@ import type {
   WorkspaceProposal,
   WorkspaceUpdate,
 } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { eventStream } from '../shared/serverSentEvents'
 import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
 import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine'
 import type { ModelMessage } from './askModel'
 import type { ModelTurn } from './modelInput'
-import type { FindDocuments } from './findDocuments'
-import { documentsFor, searchAnswer } from './search.server'
+import type { FindDocuments } from '../search/findDocuments.logic'
+import { documentsFor, searchAnswer } from '../search/searchAnswer.logic'
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
 // an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.

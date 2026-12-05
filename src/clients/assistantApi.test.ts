@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AssistantEvent, OpenWorkspace } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { assistantApi } from './assistantApi'
 import { eventStream } from '../shared/serverSentEvents'
 

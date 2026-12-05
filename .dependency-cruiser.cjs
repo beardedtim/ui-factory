@@ -1,13 +1,15 @@
-// Layer boundaries, checked by `task boundaries` (ADR 0006).
-// An allow-list: every file under src/ is in exactly one Layer, and a Layer may import only from its own folder, the
-// Layers it lists, and the packages it lists. Anything else fails, a new folder or package included.
+// Boundaries, checked by `task boundaries` (ADR 0006, ADR 0012).
+// An allow-list: every file under src/ is in exactly one Layer, or in a feature folder with its role in its name. A
+// Layer may import only from its own folder, the Layers it lists, the roles of a feature it lists, and the packages it
+// lists; a role likewise. Anything else fails, a new folder or package included.
 const { builtinModules } = require('node:module')
 
 // The framework, TanStack Start and Router: only the app may use it.
 const framework = ['@tanstack/react-start', '@tanstack/react-router', '@tanstack/react-router-ssr-query']
 
 // Each Layer: the Layers it may import (`typesFrom`: only `import type` from those), the packages it may use ('node:*'
-// for every Node built-in), and the packages its tests and stories may use as well. Optional: its `folder` (by default
+// for every Node built-in), and the packages its tests and stories may use as well. Optional: the roles it may import
+// from a feature folder (`fromFeatures`, by default only logic), its `folder` (by default
 // src/<name>/), its other files that only tests and stories use (`testFiles`, matched at the end of the path), or
 // `forTestsOnly` if every file of it is one, and a `note` for its errors. Only tests and stories may
 // import those files; any Layer's tests and stories may import a Layer that is `forTestsOnly`.
@@ -55,6 +57,7 @@ const layers = {
   hooks: {
     imports: ['features', 'shared'],
     typesFrom: ['core'],
+    fromFeatures: ['logic', 'session'],
     packages: ['react', '@tanstack/react-query'],
     tests: ['vitest', '@testing-library/react'],
   },
@@ -67,6 +70,7 @@ const layers = {
   widgets: {
     imports: ['hooks', 'components', 'shared'],
     typesFrom: ['core'],
+    fromFeatures: ['logic', 'session', 'view'],
     packages: ['react', '@chakra-ui/react'],
     tests: ['@storybook/react-vite', 'storybook', '@tanstack/react-query'],
     testFiles: ['\\bwith[A-Z]\\w*\\.tsx'], // its Storybook decorators
@@ -79,6 +83,7 @@ const layers = {
   },
   app: {
     imports: ['core', 'features', 'clients', 'server', 'infrastructure', 'hooks', 'components', 'widgets', 'pages', 'shared'],
+    fromFeatures: ['logic', 'session', 'view', 'page', 'edge'],
     packages: ['react', '@chakra-ui/react', '@tanstack/react-query', ...framework],
     tests: ['vitest'],
   },
@@ -93,6 +98,48 @@ const layers = {
 
 // Files that only tests and stories use, in every Layer: they may use the Layer's test packages too.
 const testFiles = ['\\.test\\.tsx?', '\\.stories\\.tsx?']
+
+// The features in the new shape (ADR 0012): one folder each under src/, every file's role in its name, before its
+// extension and before `.test`, `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`).
+const features = ['search']
+
+const storybook = ['@storybook/react-vite', 'storybook']
+const onlyEdge = 'Only edge files may use packages, Node built-ins, fetch, the environment or the framework.'
+
+// Each role but edge: the roles it may import from any feature, its own always (`typesFrom`: only `import type` from
+// those), the packages it may use, and the packages its tests and stories may use as well. An edge file may import
+// anything. Every other role imports nothing from the old Layers.
+const roles = {
+  logic: { imports: [], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
+  session: {
+    imports: ['logic'],
+    packages: ['react', '@tanstack/react-query'],
+    tests: ['vitest', '@testing-library/react'],
+    note: `A hook that gives a live Screen, reaching the outside only through what the provider at the top hands it. ${onlyEdge}`,
+  },
+  view: {
+    imports: [],
+    typesFrom: ['logic'],
+    packages: ['react', '@chakra-ui/react'],
+    tests: storybook,
+    note: `Takes a Screen as props, and may keep state about the look with useState, nothing else. ${onlyEdge}`,
+  },
+  page: {
+    imports: ['view', 'session'],
+    typesFrom: ['logic'],
+    packages: ['react', '@chakra-ui/react'],
+    tests: storybook,
+    note: `Calls Sessions and arranges Views. ${onlyEdge}`,
+  },
+}
+const roleNames = [...Object.keys(roles), 'edge']
+
+const inFeature = `^src/(${features.join('|')})/`
+const roleFile = (role) => `${inFeature}[^/]+\\.${role}(\\.(test|stories|contract))?\\.tsx?$`
+// A feature's tests, stories and Contract tests, and its fakes (`fakeDocuments.logic.ts`).
+const featureTestFiles = `${inFeature}([^/]+\\.(test|stories|contract)\\.tsx?|fake[A-Z][^/]*)$`
+const plural = { logic: 'logic', session: 'sessions', view: 'views', page: 'pages', edge: 'edge files' }
+const a = (role) => (role === 'logic' ? 'a logic file' : role === 'edge' ? 'an edge file' : `a ${role}`)
 
 const names = Object.keys(layers)
 const inFolder = (name) => `^${layers[name].folder ?? `src/${name}/`}`
@@ -154,16 +201,73 @@ const rulesFor = (name, layer) => {
   ]
 }
 
+// What an old Layer may import from a feature folder: only the roles it lists.
+const featureImports = (name, { fromFeatures = ['logic'] }) =>
+  fromFeatures.length === roleNames.length
+    ? []
+    : [
+        {
+          name: `${name} may import only the ${list(fromFeatures.map((role) => plural[role]))} of a feature`,
+          comment: `The old Layers may import from a feature folder only the roles their rule lists (ADR 0012): ${name}, the ${list(fromFeatures.map((role) => plural[role]))}.`,
+          severity: 'error',
+          from: { path: inFolder(name) },
+          to: { path: inFeature, pathNot: fromFeatures.map(roleFile) },
+        },
+      ]
+
+const describeRole = (role, { imports, typesFrom = [], packages, tests, note }) => {
+  const ours = [...[role, ...imports].map((other) => plural[other]), ...typesFrom.map((other) => `types from ${other}`)]
+  return [
+    `${a(role)} may import only ${list(ours)},`,
+    packages.length ? `and use only the packages ${packages.join(', ')}` : 'and use no packages and no Node built-ins',
+    `(in tests and stories also ${tests.join(', ')}).`,
+    note,
+  ].join(' ')
+}
+
+const rulesForRole = (role, spec) => {
+  const rule = (r) => ({ ...r, severity: 'error', comment: describeRole(role, spec), from: r.from ?? { path: roleFile(role) } })
+  const { imports, typesFrom = [], packages, tests } = spec
+  const others = roleNames.filter((other) => other !== role && !imports.includes(other))
+  const mayUse = (from, allowed) =>
+    rule({ name: `${a(role)} may not use this package`, from, to: { pathNot: ['^src/', ...allowed.map(packagePattern)] } })
+  return [
+    ...others.map((other) =>
+      typesFrom.includes(other)
+        ? {
+            name: `${a(role)} may import only types from ${other}`,
+            to: { path: roleFile(other), pathNot: featureTestFiles, dependencyTypesNot: ['type-only'] },
+          }
+        : { name: `${a(role)} may not import ${a(other)}`, to: { path: roleFile(other) } },
+    ),
+    { name: `${a(role)} may not import the old Layers`, to: { path: '^src/', pathNot: inFeature } },
+  ]
+    .map(rule)
+    .concat([
+      mayUse({ path: roleFile(role), pathNot: featureTestFiles }, packages),
+      mayUse({ path: roleFile(role) }, [...packages, ...tests]),
+    ])
+}
+
+// A file in a feature folder with no role in its name; like belongsToNoLayer, matching every module, used or not.
+const hasNoRole = [{ numberOfDependentsLessThan: 1 }, { numberOfDependentsMoreThan: 0 }].map((count) => ({
+  name: 'has no role',
+  comment: `Every file in a feature folder has its role in its name (ADR 0012): ${roleNames.join(', ')}, as in SearchView.view.tsx or search.logic.test.ts.`,
+  severity: 'error',
+  module: { path: inFeature, pathNot: roleNames.map(roleFile), ...count },
+  from: {},
+}))
+
 const onlyAppUsesFramework = {
   name: 'only the app may use the framework',
   comment: `Only the app may use TanStack Start and Router (${framework.join(', ')}): every other Layer is plain code.`,
   severity: 'error',
-  from: { path: '^src/', pathNot: inFolder('app') },
+  from: { path: '^src/', pathNot: [inFolder('app'), inFeature] },
   to: { path: framework.map(packagePattern) },
 }
 
 // Rules on a module count its dependents; together these two match every module, used or not.
-const inNoLayer = { path: '^src/', pathNot: names.map(inFolder) }
+const inNoLayer = { path: '^src/', pathNot: [...names.map(inFolder), inFeature] }
 const belongsToNoLayer = [{ numberOfDependentsLessThan: 1 }, { numberOfDependentsMoreThan: 0 }].map((count) => ({
   name: 'belongs to no Layer',
   comment: `Every file under src/ is in one Layer: ${names.join(', ')}. Add a Layer here, or move the file into one.`,
@@ -176,8 +280,8 @@ const onlyTestsMayImport = {
   name: 'for tests and stories only',
   comment: 'Only tests and stories may import the fakes, the Storybook decorators, and the other files for tests and stories.',
   severity: 'error',
-  from: { pathNot: [...names.map(testFilesIn), '^model-comparison/.*\\.test\\.ts$'] },
-  to: { path: names.map(testFilesIn) },
+  from: { pathNot: [...names.map(testFilesIn), featureTestFiles, '^model-comparison/.*\\.test\\.ts$'] },
+  to: { path: [...names.map(testFilesIn), featureTestFiles] },
 }
 
 // The end-to-end suite (e2e/) is its own owned area: it tests the app as a user meets it, through a browser and HTTP.
@@ -196,7 +300,7 @@ const comparisonUsesOnlyEngines = {
   comment: 'the model comparison may import only the server and infrastructure from the app (src/): it drives an Engine directly.',
   severity: 'error',
   from: { path: '^model-comparison/' },
-  to: { path: '^src/', pathNot: [inFolder('server'), inFolder('infrastructure')] },
+  to: { path: '^src/', pathNot: [inFolder('server'), inFolder('infrastructure'), inFeature] },
 }
 
 module.exports = {
@@ -205,6 +309,9 @@ module.exports = {
     onlyTestsMayImport,
     onlyAppUsesFramework,
     ...Object.entries(layers).flatMap(([name, layer]) => rulesFor(name, layer)),
+    ...Object.entries(layers).flatMap(([name, layer]) => featureImports(name, layer)),
+    ...hasNoRole,
+    ...Object.entries(roles).flatMap(([role, spec]) => rulesForRole(role, spec)),
     e2eImportsNoApp,
     comparisonUsesOnlyEngines,
   ],

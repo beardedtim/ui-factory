@@ -17,7 +17,7 @@ const results = (page: Page) => workspace(page).getByRole('listitem')
 // The address of a Conversation the API made.
 const conversationUrl = /\/assistant\/[0-9a-f-]{36}$/
 
-// What the fixture documents hold for these Queries (src/infrastructure/fixtureDocuments.ts), in order.
+// What the fixture documents hold for these Queries (src/search/fixtureDocuments.edge.ts), in order.
 const policyTitles = [
   'Annual Leave Policy',
   'Remote Working Policy',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent, Workspace } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import { appliedEdit, receiveProposal, updateWorkspace } from './workspace'
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }

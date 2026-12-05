@@ -1,5 +1,5 @@
 import type { AssistantEvent, OpenWorkspace, Widget, WorkspaceProposal, WorkspaceUpdate } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import type { ModelMessage } from './askModel'
 import type { ModelTurn } from './modelInput'
 

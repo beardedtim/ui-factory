@@ -1,6 +1,6 @@
 # features
 
-Pure feature logic, built on core: the Conversation, the Workspace and the Search state. No framework, no network and
+Pure feature logic, built on core: the Conversation and the Workspace. No framework, no network and
 no I/O, so plain tests prove it.
 
 - May import: core, shared.

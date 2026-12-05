@@ -3,8 +3,8 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Document, SearchResult } from '../core/search'
-import { SearchSession, searchQueryOptions, useSearch } from './useSearch'
+import type { Document, SearchResult } from './search.logic'
+import { SearchOutside, searchQueryOptions, useSearch } from './useSearch.session'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -25,13 +25,13 @@ type Session = {
   onQueryChange?: (query: string) => void
 }
 
-function renderSession(session: Session, queryClient = new QueryClient()) {
+function renderSession({ search, ...options }: Session, queryClient = new QueryClient()) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <SearchSession {...session}>{children}</SearchSession>
+      <SearchOutside searchDocuments={search}>{children}</SearchOutside>
     </QueryClientProvider>
   )
-  return renderHook(() => useSearch(), { wrapper }).result
+  return renderHook(() => useSearch(options), { wrapper }).result
 }
 
 // Lets what is running settle: the search and the session's update.
@@ -288,17 +288,17 @@ describe('two Search sessions on one screen', () => {
   it('each keeps its own Query and results', async () => {
     const sessions: Record<string, ReturnType<typeof useSearch>> = {}
     const Shows = ({ name }: { name: string }) => {
-      sessions[name] = useSearch()
+      sessions[name] = useSearch({ query: 'policy' })
       return null
     }
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <SearchSession search={fakeSearch()} query="policy">
+        <SearchOutside searchDocuments={fakeSearch()}>
           <Shows name="left" />
-        </SearchSession>
-        <SearchSession search={fakeSearch()} query="policy">
+        </SearchOutside>
+        <SearchOutside searchDocuments={fakeSearch()}>
           <Shows name="right" />
-        </SearchSession>
+        </SearchOutside>
       </QueryClientProvider>,
     )
     await vi.waitFor(() => expect(sessions.right.state.kind).toBe('results'))

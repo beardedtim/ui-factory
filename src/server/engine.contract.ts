@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent } from '../core/assistant'
-import type { Document } from '../core/search'
+import type { Document } from '../search/search.logic'
 import type { Engine, EngineEvent, ReplyTools } from './engine'
 
 // What a test asks an Engine to do with one Question: answer it without a tool, look the Query up, or show Search for

@@ -11,7 +11,7 @@ import type {
   Proposal,
   Workspace,
 } from '../core/assistant'
-import type { SearchResult } from '../core/search'
+import type { SearchResult, SearchScreen } from '../search/search.logic'
 import {
   ask as addQuestion,
   canAsk,
@@ -24,7 +24,7 @@ import {
   streamEnded,
 } from '../features/conversation'
 import { appliedEdit, receiveProposal, updateWorkspace } from '../features/workspace'
-import { SearchSession, searchQueryOptions } from './useSearch'
+import { SearchOutside, searchQueryOptions, useSearch } from '../search/useSearch.session'
 
 // What widgets get from an Assistant session: its Conversation, its Reply shown as it arrives, its Workspace as the
 // assistant last sent it (the user's own edits do not change it), `ask(question)`, which sends nothing for an empty
@@ -181,11 +181,11 @@ export function useAssistant(): Assistant {
   return useSession()
 }
 
-// The Search session of the Search widget in the Workspace, for useSearch below it; nothing while no Search widget is
-// open. It starts afresh each time the assistant sends the Widget, from the assistant's Query and results, without
-// searching again. Each Query the user types after that goes to the Assistant API, which searches, keeps it as the
-// Widget's state, and answers with the results.
-export function WorkspaceSearchSession({ children }: { children: ReactNode }) {
+// The Search session of the Search widget in the Workspace, its Search Screen handed to `children`; nothing while no
+// Search widget is open. It starts afresh each time the assistant sends the Widget, from the assistant's Query and
+// results, without searching again. Each Query the user types after that goes to the Assistant API, which searches,
+// keeps it as the Widget's state, and answers with the results.
+export function WorkspaceSearchSession({ children }: { children: (screen: SearchScreen) => ReactNode }) {
   const { sent, search } = useSession()
   if (sent.widget?.widget !== 'search') return null
   return (
@@ -202,7 +202,7 @@ function SentSearch({
 }: {
   widget: OpenWorkspace
   search: WorkspaceSearch['search']
-  children: ReactNode
+  children: (screen: SearchScreen) => ReactNode
 }) {
   const search = (next: string) => searchWorkspace(id, next)
   // A cache of its own, so its results never mix with another Search session's, starting with the assistant's results.
@@ -214,18 +214,32 @@ function SentSearch({
   })
   return (
     <QueryClientProvider client={cache}>
-      <SearchSession
-        search={search}
-        query={query}
-        // An empty Query runs no search, so the API hears of it once the user settles on it.
-        onQueryChange={(next) => {
-          if (next === '') search('').catch(() => {})
-        }}
-      >
-        {children}
-      </SearchSession>
+      <SearchOutside searchDocuments={search}>
+        <SentSearchScreen query={query} search={search}>
+          {children}
+        </SentSearchScreen>
+      </SearchOutside>
     </QueryClientProvider>
   )
+}
+
+function SentSearchScreen({
+  query,
+  search,
+  children,
+}: {
+  query: string
+  search: (query: string) => Promise<SearchResult>
+  children: (screen: SearchScreen) => ReactNode
+}) {
+  const screen = useSearch({
+    query,
+    // An empty Query runs no search, so the API hears of it once the user settles on it.
+    onQueryChange: (next) => {
+      if (next === '') search('').catch(() => {})
+    },
+  })
+  return children(screen)
 }
 
 function useSession() {

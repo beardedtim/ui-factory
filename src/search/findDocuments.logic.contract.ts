@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../core/search'
-import type { FindDocuments } from './findDocuments'
+import type { Document } from './search.logic'
+import type { FindDocuments } from './findDocuments.logic'
 
-// The contract of finding documents (findDocuments.ts), for every Adapter that finds them, and the fake, to run in its
+// The contract of finding documents (findDocuments.logic.ts), for every Adapter that finds them, and the fake, to run in its
 // own tests: `findDocumentsContract('the fake documents', async (documents) => fakeDocuments(documents))`. `holding`
 // gives the implementation, over a stand-in for its outside system that holds these documents.
 export function findDocumentsContract(implementation: string, holding: (documents: Document[]) => Promise<FindDocuments>) {

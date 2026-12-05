@@ -1,7 +1,7 @@
-import type { Document } from '../core/search'
-import type { FindDocuments } from './findDocuments'
+import type { Document } from './search.logic'
+import type { FindDocuments } from './findDocuments.logic'
 
-// A fake of finding documents (findDocuments.ts), for tests: it finds, in these documents or the sample, those whose
+// A fake of finding documents (findDocuments.logic.ts), for tests: it finds, in these documents or the sample, those whose
 // title or snippet contains the Query, ignoring case, in order. An empty Query finds nothing.
 export const fakeDocuments =
   (documents: Document[] = sampleDocuments): FindDocuments =>
@@ -11,7 +11,7 @@ export const fakeDocuments =
     return documents.filter(({ title, snippet }) => `${title}\n${snippet}`.toLowerCase().includes(wanted))
   }
 
-// The documents the server's tests search: a copy of the fixture's, so the tests do not depend on the Adapter the app
+// The documents the tests search: a copy of the fixture's, so the tests do not depend on the Adapter the app
 // picks.
 export const sampleDocuments: Document[] = [
   { id: '1', title: 'Annual Leave Policy', type: 'Policy', snippet: 'How many days off you get each year and how to book them.' },

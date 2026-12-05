@@ -28,15 +28,15 @@ settings, such as the slow switches' short paces, from the build.
 ## Every Action Has a Journey
 
 A restyle that drops a wire, such as a Delete button that no longer deletes, fails the suite, because some journey
-clicks every action the hooks offer. Journeys find things by role and name, so a restyle that keeps the words passes
+clicks every action the hooks and Sessions offer. Journeys find things by role and name, so a restyle that keeps the words passes
 untouched. Each row was checked by making the widget's handler do nothing and running the suite: the spec named failed.
-A new action in `src/hooks` gets a row and a journey.
+A new action in `src/hooks`, or on a feature's Screen, gets a row and a journey.
 
 | Action (hook)                                   | Widget                  | Journey that performs it                                                                    |
 | ----------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `search` (`useSearch`), on the Search page      | `DocumentSearch`        | `search.spec.ts`: searching from the home page finds the documents                          |
-| `search` (`useSearch`), in the Workspace        | `DocumentSearch`        | `assistant-workspace-search.spec.ts`: changing the box to "report" shows its results        |
-| `retry` (`useSearch`)                           | `DocumentSearch`        | `search.spec.ts` and `assistant-workspace-search.spec.ts`: a search that fails, then Retry  |
+| `search` (`useSearch`), on the Search page      | `SearchView`            | `search.spec.ts`: searching from the home page finds the documents                          |
+| `search` (`useSearch`), in the Workspace        | `SearchView`            | `assistant-workspace-search.spec.ts`: changing the box to "report" shows its results        |
+| `retry` (`useSearch`)                           | `SearchView`            | `search.spec.ts` and `assistant-workspace-search.spec.ts`: a search that fails, then Retry  |
 | `ask` (`useAssistant`)                          | `AssistantChat`         | `assistant.spec.ts`: typing "hello" and pressing Enter (and nearly every assistant journey) |
 | `stop` (`useAssistant`)                         | `AssistantChat`         | `assistant-reopened-timeline.spec.ts`: a "think first" stopped partway                      |
 | `retry` (`useAssistant`)                        | `AssistantChat`         | `assistant.spec.ts`: once the API works again, Retry asks "hello" again                     |

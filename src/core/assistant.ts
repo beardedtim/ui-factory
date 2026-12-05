@@ -1,4 +1,4 @@
-import type { Document } from './search'
+import type { Document } from '../search/search.logic'
 
 // What the Assistant API sends back for a Question, one Event at a time (see .docs/adr/0001-assistant-api.md).
 export type AssistantEvent =

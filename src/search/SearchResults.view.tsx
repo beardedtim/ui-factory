@@ -1,5 +1,5 @@
 import { Badge, Card, Stack, Text } from '@chakra-ui/react'
-import type { Document } from '../core/search'
+import type { Document } from './search.logic'
 
 export function SearchResults({ documents }: { documents: Document[] }) {
   return (

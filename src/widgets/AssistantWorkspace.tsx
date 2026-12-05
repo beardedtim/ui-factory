@@ -2,7 +2,7 @@ import { Heading, Stack, Text } from '@chakra-ui/react'
 import { useEffect, useEffectEvent } from 'react'
 import { ProposalNotice } from '../components/ProposalNotice'
 import { useAssistant, WorkspaceSearchSession } from '../hooks/useAssistant'
-import { DocumentSearch } from './DocumentSearch'
+import { SearchView } from '../search/SearchView.view'
 
 // The Workspace of its Assistant session: the Widget the assistant opened, which the user can change too, or that
 // there is nothing in it yet. The assistant's open Proposal, if any, is pinned above the Widget, to apply or dismiss.
@@ -24,9 +24,7 @@ export function AssistantWorkspace({ onChange }: { onChange: () => void }) {
           The assistant wants to change this search to &quot;{proposal.query}&quot;
         </ProposalNotice>
       )}
-      <WorkspaceSearchSession>
-        <DocumentSearch />
-      </WorkspaceSearchSession>
+      <WorkspaceSearchSession>{(screen) => <SearchView {...screen} />}</WorkspaceSearchSession>
     </Stack>
   )
 }

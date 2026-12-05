@@ -1,15 +1,17 @@
-import type { Document, SearchResult } from '../core/search'
-import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
-import type { FindDocuments } from './findDocuments'
+import type { FindDocuments } from './findDocuments.logic'
+import type { Document, SearchResult } from './search.logic'
+
+// The Dev switches a search heeds, as they are for this request.
+export type SearchSwitches = { 'search.fails': boolean; 'search.slow': boolean }
 
 // What a search is given by the app: how to find documents, the Dev switches as they are for this request, and how
-// slow `search.slow` makes it (by default 2 seconds).
-export type SearchNeeds = { find: FindDocuments; switches: DevSwitches; paces?: Paces }
+// slow `search.slow` makes it, in milliseconds (by default 2 seconds).
+export type SearchNeeds = { find: FindDocuments; switches: SearchSwitches; paces?: { search: number } }
 
 // The search answer, as /search gets it: the documents found for the Query. It takes its pace while the Dev switch
 // `search.slow` is on, so a running search can be seen by hand, and fails while `search.fails` is on.
 export async function searchAnswer(query: string, needs: SearchNeeds): Promise<SearchResult> {
-  await slowDown(needs.switches, needs.paces ?? devPaces({}))
+  await slowDown(needs.switches, needs.paces?.search ?? 2000)
   return { query, documents: await documentsFor(query, needs) }
 }
 
@@ -21,6 +23,6 @@ export async function documentsFor(query: string, { find, switches }: Omit<Searc
 }
 
 // Takes the search's pace while the Dev switch `search.slow` is on.
-async function slowDown(switches: DevSwitches, paces: Paces): Promise<void> {
-  if (switches['search.slow']) await new Promise((resolve) => setTimeout(resolve, paces.search))
+async function slowDown(switches: SearchSwitches, pace: number): Promise<void> {
+  if (switches['search.slow']) await new Promise((resolve) => setTimeout(resolve, pace))
 }

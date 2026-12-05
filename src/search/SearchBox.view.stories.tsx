@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn } from 'storybook/test'
-import { SearchBox } from './SearchBox'
+import { SearchBox } from './SearchBox.view'
 
 const meta = { component: SearchBox } satisfies Meta<typeof SearchBox>
 export default meta

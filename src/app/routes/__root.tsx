@@ -8,6 +8,8 @@ import { getManifest } from '../serverFunctions'
 import { AddressesProvider } from '../../hooks/useAddresses'
 import { ManifestProvider } from '../../hooks/useManifest'
 import { NotFoundPage } from '../../pages/NotFoundPage'
+import { searchDocuments } from '../../search/searchDocuments.edge'
+import { SearchOutside } from '../../search/useSearch.session'
 import { AvailableFeaturesNav } from '../../widgets/AvailableFeaturesNav'
 import { addresses } from '../addresses'
 
@@ -54,13 +56,15 @@ function AppShell() {
   return (
     <ManifestProvider manifest={manifest}>
       <AddressesProvider addresses={addresses}>
-        {/* At least the window's height, so a page can fill what the header leaves. */}
-        <Flex direction="column" minHeight="100dvh">
-          <AppHeader title="UI Factory">
-            <AvailableFeaturesNav />
-          </AppHeader>
-          <Outlet />
-        </Flex>
+        <SearchOutside searchDocuments={searchDocuments}>
+          {/* At least the window's height, so a page can fill what the header leaves. */}
+          <Flex direction="column" minHeight="100dvh">
+            <AppHeader title="UI Factory">
+              <AvailableFeaturesNav />
+            </AppHeader>
+            <Outlet />
+          </Flex>
+        </SearchOutside>
       </AddressesProvider>
     </ManifestProvider>
   )

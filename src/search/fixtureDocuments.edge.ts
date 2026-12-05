@@ -1,7 +1,7 @@
-import type { Document } from '../core/search'
-import type { FindDocuments } from '../server/findDocuments'
+import type { Document } from './search.logic'
+import type { FindDocuments } from './findDocuments.logic'
 
-// Finds documents in the fixture (the server's `FindDocuments`), or in these documents: those whose title or snippet
+// Finds documents in the fixture (Search's `FindDocuments`), or in these documents: those whose title or snippet
 // contains the Query, ignoring case, in the fixture's order. An empty Query finds nothing. A real documents API would be
 // an Adapter of its own beside this one, doing its own search.
 export const fixtureDocuments =

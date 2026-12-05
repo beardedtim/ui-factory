@@ -18,6 +18,11 @@ What a **Search session** tells the user: the prompt, results, no results, or th
 a search is running.
 _Avoid_: search status, view state
 
+**Screen**:
+What a feature offers a person in one place: its state, such as the **Search state**, and the actions a person can
+take on it, such as search and retry, each described in words.
+_Avoid_: view model, props, view (a View draws a **Screen**)
+
 ## Assistant
 
 **Assistant**:

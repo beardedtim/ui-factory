@@ -4,7 +4,7 @@ import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } fro
 import type { ModelTurn } from '../src/server/modelInput'
 import { modelEngine } from '../src/server/modelEngine.server'
 import { scriptEngine } from '../src/server/scriptEngine.server'
-import { fixtureDocuments } from '../src/infrastructure/fixtureDocuments'
+import { fixtureDocuments } from '../src/search/fixtureDocuments.edge'
 import { openAiChat } from '../src/infrastructure/openAiChat'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,

@@ -1,7 +1,7 @@
 # server
 
 The app's own Assistant API (`ownAssistantApi` in `assistantApi.server.ts`: its Conversations, Workspaces and HTTP
-answers), the search answer (`searchAnswer`) and the Manifest answer (`manifestAnswer`). The app hands each what it
+answers) and the Manifest answer (`manifestAnswer`). The app hands each what it
 needs: the Assistant API gets its Engine, how to find documents, the Dev switches and its Conversation store, so there
 is no module-level state, and a test passes in whatever it likes. The app's store is in memory, so a restart forgets the
 Conversations.
@@ -18,9 +18,9 @@ The Engines write the Replies, apart from the Assistant API, which gets every Re
   it in tests.
 
 What the server asks of the outside, it writes in its own words, each with its Contract test beside it, and an
-Adapter in infrastructure does it: asking a model (`askModel.ts`), finding the documents for a Query
-(`findDocuments.ts`; `fakeDocuments.ts` stands in for it in tests, over a copy of the fixture documents), and reading
-the Manifest (`readManifest.ts`). Failing and slowing a search on a Dev switch stays here, and so do the Dev switches.
+Adapter in infrastructure does it: asking a model (`askModel.ts`), and reading the Manifest (`readManifest.ts`).
+The search answer, and finding documents, are Search's (`src/search/`, ADR 0012): the Assistant API uses them. The Dev
+switches stay here.
 
 - May import: core, shared.
 - Packages: none, and no Node built-in (its tests: Vitest). It reaches nothing outside: no network and no

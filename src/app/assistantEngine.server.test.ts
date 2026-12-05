@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
-import { fixtureDocuments } from '../infrastructure/fixtureDocuments'
+import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from '../infrastructure/fakeOpenAiChat'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import type { Engine } from '../server/engine'

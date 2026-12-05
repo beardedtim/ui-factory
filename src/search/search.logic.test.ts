@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Document } from '../core/search'
-import { searchState } from './searchState'
+import type { Document } from './search.logic'
+import { searchState } from './search.logic'
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 

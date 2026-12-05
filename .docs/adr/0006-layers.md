@@ -1,5 +1,8 @@
 # The Layer is the unit of ownership, and the boundaries check is an allow-list
 
+> Partly superseded by [ADR 0012](./0012-features-by-folder-files-by-role.md): Search is a feature folder whose files
+> carry roles, and the Layers below no longer hold any Search code. The rest stands until the old Layers are gone.
+
 The code is split into Layers: one Layer is one folder under `src/`, owned by one person or team, across every feature.
 Owned means:
 

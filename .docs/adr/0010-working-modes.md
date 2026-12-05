@@ -1,5 +1,8 @@
 # Two Working modes: one for the person who reads the code, one for the person who uses the product
 
+> Amended by [ADR 0012](./0012-features-by-folder-files-by-role.md): in a feature folder, `/look-and-feel` may change
+> the views and pages and their stories (`*.view.*`, `*.page.*`), and uses the Sessions as they are.
+
 There was one way to work: every change started from a ticket in user-facing words, was built by subagents in
 worktrees with a review subagent, and ended in recorded verification. That suited someone who never reads the code, and
 was ceremony for someone who reads every diff. Now the user picks a Working mode, a skill that owns its whole process:
