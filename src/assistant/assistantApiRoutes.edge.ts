@@ -1,4 +1,4 @@
-import { assistant } from '../app/serverLayer.server'
+import { assistant } from '../shell/wiring.server.edge'
 
 // The HTTP routes of the app's own Assistant API, at the default Assistant API base URL (/api/assistant): each passes
 // its request on to the API the app's wiring put together. The router reads routes only from

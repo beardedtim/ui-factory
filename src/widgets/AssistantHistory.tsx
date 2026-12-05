@@ -1,7 +1,7 @@
 import { Button, Stack } from '@chakra-ui/react'
 import { HistoryList } from '../components/HistoryList'
-import { InAppLink } from '../components/InAppLink'
-import { useAddresses } from '../hooks/useAddresses'
+import { InAppLink } from '../shell/InAppLink.view'
+import { useAddresses } from '../shell/outside.session'
 import { useHistory } from '../hooks/useConversations'
 
 // The Assistant's History: a toggle that expands or collapses it and, while it is expanded, a link to start a new

@@ -1,6 +1,6 @@
 import { Box, Button, Dialog, HStack, IconButton, Input, Portal, Stack, Text } from '@chakra-ui/react'
 import { useState, type KeyboardEvent } from 'react'
-import { InAppLink } from './InAppLink'
+import { InAppLink } from '../shell/InAppLink.view'
 
 // One Conversation in History: its title, its address, and whether it is the one on screen.
 export type HistoryLink = { id: string; title: string; href: string; current: boolean }

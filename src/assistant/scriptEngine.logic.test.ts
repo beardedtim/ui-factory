@@ -1,4 +1,4 @@
-import { allOff } from '../server/devSwitches.server'
+import { allOff } from '../shell/devSwitches.logic'
 import { engineContract } from './engine.logic.contract'
 import { scriptEngine } from './scriptEngine.logic'
 

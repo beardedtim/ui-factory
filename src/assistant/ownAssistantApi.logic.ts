@@ -10,7 +10,7 @@ import type {
 } from '../core/assistant'
 import type { Document } from '../search/search.logic'
 import { eventStream } from './serverSentEvents.logic'
-import { devPaces, type DevSwitches, type Paces } from '../server/devSwitches.server'
+import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'
 import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine.logic'
 import type { ModelMessage } from './askModel.logic'
 import type { ModelTurn } from './modelInput.logic'

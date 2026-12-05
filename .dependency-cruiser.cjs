@@ -64,6 +64,7 @@ const layers = {
   components: {
     imports: ['shared'],
     typesFrom: ['core'],
+    fromFeatures: ['logic', 'view'],
     packages: ['react', '@chakra-ui/react', 'react-markdown', 'remark-gfm', 'remend'],
     tests: ['@storybook/react-vite', 'storybook'],
   },
@@ -102,7 +103,7 @@ const testFiles = ['\\.test\\.tsx?', '\\.stories\\.tsx?']
 // The features in the new shape (ADR 0012): one folder each under src/, every file's role in its name, before its
 // extension and before `.test`, `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`). A text file
 // that code reads, such as the Assistant's system prompt, carries its role too (`assistantSystemPrompt.logic.md`).
-const features = ['search', 'assistant']
+const features = ['search', 'assistant', 'shell']
 
 const storybook = ['@storybook/react-vite', 'storybook']
 const onlyEdge = 'Only edge files may use packages, Node built-ins, fetch, the environment or the framework.'
@@ -110,10 +111,10 @@ const onlyEdge = 'Only edge files may use packages, Node built-ins, fetch, the e
 // Each role but edge: the roles it may import from any feature, its own always (`typesFrom`: only `import type` from
 // those), the packages it may use, and the packages its tests and stories may use as well. An edge file may import
 // anything. Every other role imports nothing from the old Layers, but those it lists (`oldLayers`) until they are gone:
-// logic may import core, where the Assistant's types wait for feature-roles ticket 05, and the server, where the Dev
-// switches wait for ticket 03. Both keep the logic rule: no package and no Node built-in.
+// logic may import core, where the Assistant's types wait for feature-roles ticket 05. It keeps the logic rule: no
+// package and no Node built-in.
 const roles = {
-  logic: { imports: [], oldLayers: ['core', 'server'], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
+  logic: { imports: [], oldLayers: ['core'], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
   session: {
     imports: ['logic'],
     packages: ['react', '@tanstack/react-query'],

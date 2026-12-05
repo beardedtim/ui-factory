@@ -1,8 +1,11 @@
 # A feature is one folder, and each file's role is in its name
 
 A feature's code lives in one folder under `src/` (Search is `src/search/`, the Assistant `src/assistant/`), so a
-reader follows it top to bottom without a map. Every file there carries one of five roles in its name, before its extension and before `.test`,
-`.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`). The role says what the file may import:
+reader follows it top to bottom without a map. What belongs to no feature, the shell, is one more such folder
+(`src/shell/`): the header, the nav, the home page, the Manifest, the Addresses, the Dev switches, the router, the
+routes and the server's wiring. Every file in a feature folder carries one of five roles in its name, before its
+extension and before `.test`, `.stories` or `.contract` (`SearchView.view.tsx`, `search.logic.test.ts`). The role says
+what the file may import:
 
 | Role | What it is | May import |
 | --- | --- | --- |
@@ -14,8 +17,9 @@ reader follows it top to bottom without a map. Every file there carries one of f
 
 A role may always import the same role, in its own feature or another. A **Screen** is a feature's state plus the
 actions a person can take on it, each described in words beside its type (`searchActions`), so an assistant can later
-read them. A Session reaches the outside only through what one provider at the top hands it (`SearchOutside`): the
-real things in the app, Fakes in stories and tests. A Session takes per-page settings, such as the starting Query and
+read them. A Session reaches the outside only through what one provider at the top hands it (the shell's `Outside`,
+which holds the Manifest, the Addresses and what Search searches with): the real things in the app, where the root
+route fills it, Fakes in stories and tests. A Session takes per-page settings, such as the starting Query and
 a callback when it changes, as options: the route hands them to the page as props, and the Session never learns of
 the URL. Stories have two levels: a view story on a literal Screen, and a page story running real Sessions on Fakes,
 under the one Storybook decorator (`.storybook/withOutside.tsx`), which reads what the Fakes hold from the story's
@@ -27,6 +31,16 @@ framework. `task lint` fails `fetch` or `process` outside edge files. A text fil
 other (`assistantSystemPrompt.logic.md`). The feature folders are listed in
 `.dependency-cruiser.cjs` and `eslint.config.js`.
 
+## The routes are plain data in the shell
+
+A route file named for its Address (`routes/search.tsx`) cannot carry a role, and a folder of them would be the one
+place the rules need an exception. So the shell lists the routes itself (`src/shell/routes.edge.ts`): which edge
+file answers at each Address, as the router's virtual file route config, written as plain data. `vite.config.ts`
+names that file to the router's generator, which writes the route tree beside it (`routeTree.gen.edge.ts`). A
+feature's route is an edge file in its own folder (`src/search/searchRoute.edge.tsx`). In the shell, only the
+server's wiring reads settings and chooses Adapters (`wiring.server.edge.ts`, which keeps `.server` in its name:
+the framework's import protection denies such files to the browser's code).
+
 ## Why roles, not Layers
 
 A Layer cut every feature into eleven folders, so reading one feature meant a map. The roles keep what the Layers
@@ -37,19 +51,20 @@ across every feature: whoever owns the views owns the look of every feature.
 
 `main` holds both shapes until the old Layers are gone (feature-roles ticket 07, which completes this ADR and replaces
 0006). Each shape keeps its own rules. An old Layer may import from a feature folder only the roles its entry lists
-(`fromFeatures`, by default logic; hooks also sessions, widgets also views, the app everything). The other way, only
-edge files may import an old Layer, but for logic, which may import core, where the Assistant's types wait for ticket
-05, and the server, where the Dev switches wait for ticket 03: neither may use a package or a Node built-in. The Assistant's server side
-is in its folder (the Assistant API's answers, the Engines, the model's input and the Conversation store as logic; the
-Adapter that asks a model, the choice of Engine from the settings and the HTTP routes as edge), and its screens are
-still in the old Layers. An API route's handlers are an edge file too (`assistantApiRoutes.edge.ts`), and the file under
-`src/app/routes/` only registers them. The router reads
-routes only from `src/app/routes/`, so a feature's route options are an edge file, and the file there only registers
-them: `createFileRoute('/search')(searchRoute)`.
+(`fromFeatures`, by default logic; hooks also sessions, components also views, widgets both, the app everything). The
+other way, only edge files may import an old Layer, but for logic, which may import core, where the Assistant's types
+wait for ticket 05, and may use no package or Node built-in there either. The Assistant's server side is in its folder
+(the Assistant API's answers, the Engines, the model's input and the Conversation store as logic; the Adapter that
+asks a model, the choice of Engine from the settings and the HTTP routes as edge), and its screens are still in the
+old Layers. Its routes are still named for their Addresses in `src/app/routes/`, each file there only registering
+what an edge file exports (`assistantApiRoutes.edge.ts`); the shell's routes take in every route file there as it
+is, until the Assistant's screens move.
 
 ## Considered options
 
-- **Virtual file routes**, to put the route file itself in the feature folder: a new dependency and a hand-kept route
-  tree, for one line.
+- **Route files named for their Addresses, registering a feature's route options** (`src/app/routes/search.tsx`:
+  `createFileRoute('/search')(searchRoute)`): how Search first moved. Dropped when the shell moved, as the root route
+  and the routes folder could carry no role. The virtual file route config needs no new dependency when written as
+  plain data, and the hand-kept route tree is a line per route.
 - **The role in a folder** (`search/view/SearchView.tsx`): a feature with few files gains a folder per role; in the
   name, the role shows wherever the file is mentioned, an import or an error.

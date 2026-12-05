@@ -91,7 +91,7 @@ describe('the Together key', () => {
   it('a key left in .env.local is inert: the dev server loads no .env file into its process.env', async () => {
     // A copy of this project's root, but with its own .env files, so as never to touch this checkout's. Vite runs from
     // the copy, as the dev server would: TanStack's route generator writes the route tree under the working folder, so
-    // run from this checkout it would rewrite src/app/routeTree.gen.ts with an import pointing into the copy.
+    // run from this checkout it would rewrite src/shell/routeTree.gen.edge.ts with an import pointing into the copy.
     root = mkdtempSync(join(tmpdir(), 'env-files-'))
     cpSync(join(repo, 'src'), join(root, 'src'), { recursive: true })
     for (const file of ['.env', '.env.local', '.env.development.local'])

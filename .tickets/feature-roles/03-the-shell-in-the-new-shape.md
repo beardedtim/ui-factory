@@ -66,3 +66,13 @@ Then the Dev switches, the scripted assistant and the required Engine behave as 
   build modes (ADR 0007) are unchanged.
 - The Manifest and the Addresses reach pages as Sessions or props like anything else.
 - Nothing a user sees changes: the end-to-end journeys pass unedited.
+- Settled while building: the shell is `src/shell/`. The routes are plain data there (`routes.edge.ts`, the router's
+  virtual file route config), so every route file is an edge file wherever it lives and Search's route file is its
+  own; the Assistant's routes stay in `src/app/routes/`, taken in as they are, until tickets 04 and 05
+  ([ADR 0012](../../.docs/adr/0012-features-by-folder-files-by-role.md)).
+- The one provider is `Outside` (`outside.session.tsx`): the Manifest, the Addresses and Search's search. The nav
+  and the cards are Views fed by one Session (`useFeatureLinks`), in two pages: `AppShell` and `HomePage`. The
+  `withAddresses` and `withManifest` decorators are gone: the one decorator fills `Outside` with Fakes.
+- `src/app` keeps only the Assistant's routes and API address; `src/server`, `src/infrastructure` and `src/shared`
+  are gone (their Layer rules stay until ticket 07, with the tests that prove them), and `src/core`, `src/hooks`,
+  `src/components`, `src/widgets` and `src/pages` hold only what the Assistant still uses.

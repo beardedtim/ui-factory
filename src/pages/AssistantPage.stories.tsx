@@ -3,14 +3,12 @@ import { expect, waitFor, within } from 'storybook/test'
 import type { AssistantEvent, ConversationRecord } from '../core/assistant'
 import type { Document } from '../search/search.logic'
 import { fakeAssistantApi } from '../fakes/assistantApi'
-import { withAddresses } from '../widgets/withAddresses'
 import { withConversations } from '../widgets/withAssistant'
 import { AssistantPage } from './AssistantPage'
 
 const meta = {
   component: AssistantPage,
   parameters: { layout: 'fullscreen' },
-  decorators: [withAddresses],
 } satisfies Meta<typeof AssistantPage>
 export default meta
 

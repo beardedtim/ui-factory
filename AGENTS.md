@@ -6,8 +6,9 @@ line of it.
 ## Where Things Are
 
 - `src/`: the app, split into Layers (`app`, `pages`, `widgets`, `components`, `hooks`, `features`, `clients`,
-  `server`, `core`, `shared`, `fakes`), and feature folders whose files carry a role in their name (`src/search/`:
-  logic, session, view, page, edge). What may import what is in ADRs 0006 and 0012, and `task check` enforces it.
+  `server`, `core`, `shared`, `fakes`), and feature folders whose files carry a role in their name (`src/search/`, and
+  `src/shell/` for what belongs to no feature: logic, session, view, page, edge). What may import what is in ADRs 0006
+  and 0012, and `task check` enforces it.
 - `e2e/`: the end-to-end journeys.
 - `.docs/GLOSSARY.md`: the words we use. Name things with them.
 - `.docs/adr/`: why things are the way they are.

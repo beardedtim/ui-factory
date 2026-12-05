@@ -191,12 +191,12 @@ _Avoid_: module, tier, package
 
 **Framework**:
 TanStack Start and Router: the routes, the server functions and the server's HTTP handlers. Only the app **Layer**
-uses it; every other **Layer** is plain code.
+and a feature folder's edge files use it; everything else is plain code.
 _Avoid_: platform, runtime
 
 **Address**:
-Where a page is in the app, such as `/search` or a **Conversation**'s `/assistant/<id>`. Only the app **Layer** knows
-them; it hands them to widgets and pages.
+Where a page is in the app, such as `/search` or a **Conversation**'s `/assistant/<id>`. Only the shell's edge files
+know them; the one provider hands them to Sessions, widgets and pages.
 _Avoid_: URL, path, route (for the address itself)
 
 **Owned area**:

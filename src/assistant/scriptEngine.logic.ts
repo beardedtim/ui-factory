@@ -1,5 +1,5 @@
 import type { AssistantEvent } from '../core/assistant'
-import { devPaces, type DevSwitches, type Paces } from '../server/devSwitches.server'
+import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'
 import { counted, type Engine, type ReplyTools, type ShownSearch, type WorkspaceSnapshot } from './engine.logic'
 
 // The mock assistant's script. It is not an LLM: it is only there to prove the Assistant API.

@@ -11,7 +11,7 @@ they can check without reading code.
 ## What You May Change
 
 - **Change** `src/components`, `src/widgets`, `src/pages` and their stories, and in a feature folder such as
-  `src/search/`, its views and pages (`*.view.tsx`, `*.page.tsx`) and their stories.
+  `src/search/` or `src/shell/`, its views and pages (`*.view.tsx`, `*.page.tsx`) and their stories.
 - **Use as they are** the `hooks` and a feature's Sessions, the types from `core` and from logic, and the Fakes in
   stories.
 - **Keep state about the look** in `useState` or `useReducer`: open or closed, the selected tab, a draft in an

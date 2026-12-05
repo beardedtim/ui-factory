@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { getAssistantApiUrl } from '../serverFunctions'
+import { getAssistantApiUrl } from '../../shell/serverFunctions.edge'
 import { assistantApi } from '../../clients/assistantApi'
 import { AssistantConversations } from '../../hooks/useConversations'
 import { AssistantPage } from '../../pages/AssistantPage'
-import { requireFeature } from '../requireFeature'
+import { requireFeature } from '../../shell/requireFeature.edge'
 
 // The Assistant: `/assistant` is a new Conversation, `/assistant/<id>` the Conversation with that id. One route for
 // both, so the page stays on screen when the first Question of a new Conversation moves it to its own address.

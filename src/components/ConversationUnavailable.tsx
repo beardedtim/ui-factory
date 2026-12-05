@@ -1,5 +1,5 @@
 import { Button, Heading, Stack, Text } from '@chakra-ui/react'
-import { InAppLink } from './InAppLink'
+import { InAppLink } from '../shell/InAppLink.view'
 
 // What shows instead of a Conversation that is not on screen: that it is loading; that there is no Conversation at
 // this address, with a link to start a new one (`newHref`, which calls `onNew`); or that it failed to load, with Retry.

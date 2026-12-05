@@ -3,13 +3,11 @@ import { expect, fn, waitFor, within } from 'storybook/test'
 import type { ConversationRecord } from '../core/assistant'
 import { AssistantHistory } from './AssistantHistory'
 import { fakeAssistantApi } from '../fakes/assistantApi'
-import { withAddresses } from './withAddresses'
 import { withConversations } from './withAssistant'
 
 const meta = {
   component: AssistantHistory,
   args: { expanded: true, onToggle: fn() },
-  decorators: [withAddresses],
 } satisfies Meta<typeof AssistantHistory>
 export default meta
 

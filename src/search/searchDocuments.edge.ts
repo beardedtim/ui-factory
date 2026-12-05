@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { search } from '../app/serverLayer.server'
+import { search } from '../shell/wiring.server.edge'
 import type { SearchDocuments } from './search.logic'
 
 // The search answer as a server function: it runs on the server, and the browser calls it over the network.

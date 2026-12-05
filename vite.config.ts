@@ -45,5 +45,21 @@ export default defineConfig({
   // in .env.local must not reach the server. Only `task dev:together` loads the Together key, from .env.together
   // (.docs/adr/0005-together-engine.md); only a build reads an env file, its mode's (buildSettings).
   envDir: false,
-  plugins: [withoutEnvFiles(tanstackStart({ srcDirectory: 'src/app' })), viteReact(), buildSettings()],
+  plugins: [
+    withoutEnvFiles(
+      // The Framework's files are the shell's edge files: its router, its routes (as plain data, so every route file
+      // carries its role wherever it lives) and the route tree the generator writes from them.
+      tanstackStart({
+        srcDirectory: 'src/shell',
+        router: {
+          entry: 'router.edge.tsx',
+          routesDirectory: '.',
+          virtualRouteConfig: 'src/shell/routes.edge.ts',
+          generatedRouteTree: 'routeTree.gen.edge.ts',
+        },
+      }),
+    ),
+    viteReact(),
+    buildSettings(),
+  ],
 })

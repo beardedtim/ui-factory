@@ -12,7 +12,7 @@ Engine's settings and secrets. `task start` (`vite preview`) serves the last bui
 A plugin in `vite.config.ts` (`buildSettings`) reads `.env.<mode>` from the project root, at build time only, and builds
 its settings into the server's code, never the browser's, as `import.meta.env.BUILD_SETTINGS`. Not `.env`, `.env.local`
 or `.env.<mode>.local`, which Vite's own env loading would add: a key left there must not reach a build, as ADR 0005
-says of the dev server. When the server starts, the app (`src/app/serverLayer.server.ts`) puts those settings under the
+says of the dev server. When the server starts, the shell's wiring (`src/shell/wiring.server.edge.ts`) puts those settings under the
 shell's: a setting given at start wins, so the e2e build's servers can still be told their features and Assistant API.
 The built server, `dist/server`, holds the production settings, secrets included; `dist/` is gitignored.
 

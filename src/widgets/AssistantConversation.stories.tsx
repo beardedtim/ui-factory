@@ -4,14 +4,12 @@ import type { ConversationRecord } from '../core/assistant'
 import { AssistantChat } from './AssistantChat'
 import { AssistantConversation } from './AssistantConversation'
 import { fakeAssistantApi } from '../fakes/assistantApi'
-import { withAddresses } from './withAddresses'
 import { withConversations } from './withAssistant'
 
 // The Conversation at the address, with its chat in it.
 const meta = {
   component: AssistantConversation,
   args: { children: <AssistantChat /> },
-  decorators: [withAddresses],
 } satisfies Meta<typeof AssistantConversation>
 export default meta
 

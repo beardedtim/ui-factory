@@ -632,9 +632,9 @@ describe('task boundaries: a feature folder, each file named for its role', () =
 describe('task boundaries: the Assistant\'s folder, while the old Layers stand', () => {
   const withAssistant = {
     ...allowedTree,
-    'src/server/devSwitches.ts': "export const allOff = { 'assistant.slow': false }\n",
+    'src/shell/devSwitches.logic.ts': "export const allOff = { 'assistant.slow': false }\n",
     'src/assistant/engine.logic.ts':
-      "import { normalise, type Query } from '../core/search'\nimport { allOff } from '../server/devSwitches'\nimport prompt from './systemPrompt.logic.md?raw'\nexport const reply = (q: Query) => [normalise(q), prompt, allOff]\n",
+      "import { normalise, type Query } from '../core/search'\nimport { allOff } from '../shell/devSwitches.logic'\nimport prompt from './systemPrompt.logic.md?raw'\nexport const reply = (q: Query) => [normalise(q), prompt, allOff]\n",
     'src/assistant/systemPrompt.logic.md': 'You are the assistant.\n',
     'src/assistant/openAiChat.edge.ts':
       "import { createServer } from 'node:http'\nimport { reply } from './engine.logic'\nexport const openAiChat = () => [createServer, reply]\n",
@@ -644,7 +644,7 @@ describe('task boundaries: the Assistant\'s folder, while the old Layers stand',
       "import { expect, it } from 'vitest'\nimport { compared } from './comparison'\nit('compares', () => expect(compared('a')).toBeDefined())\n",
   }
 
-  it('passes when its logic imports core and the server, which keep the logic rule, and reads a text file named for its role', () => {
+  it('passes when its logic imports core, which keeps the logic rule, and the shell\'s logic, and reads a text file named for its role', () => {
     const { passed, output } = checkBoundaries(withAssistant)
 
     expect(output).toContain('no dependency violations found')
@@ -662,15 +662,15 @@ describe('task boundaries: the Assistant\'s folder, while the old Layers stand',
     expect(output).toContain('Only edge files may use packages, Node built-ins, fetch, the environment or the framework')
   })
 
-  it('fails when its logic imports an old Layer but core and the server', () => {
+  it('fails when its logic imports an old Layer but core, the server included', () => {
     const { passed, output } = checkBoundaries({
       ...withAssistant,
-      'src/assistant/engine.logic.ts': "import { search } from '../features/search'\nexport const reply = (q: string) => search(q)\n",
+      'src/assistant/engine.logic.ts': "import { searchOnServer } from '../server/search'\nexport const reply = (q: string) => searchOnServer(q)\n",
     })
 
     expect(passed).toBe(false)
-    expect(output).toContain('error a logic file may not import the old Layers: src/assistant/engine.logic.ts → src/features/search.ts')
-    expect(output).toContain('a logic file may import only logic, the old core Layer, and the old server Layer')
+    expect(output).toContain('error a logic file may not import the old Layers: src/assistant/engine.logic.ts → src/server/search.ts')
+    expect(output).toContain('a logic file may import only logic and the old core Layer')
   })
 
   it('fails when the text file its logic reads has no role in its name', () => {
@@ -718,5 +718,43 @@ describe('task lint: in a feature folder, only edge files reach outside', () => 
 
     expect(output).toBe('')
     expect(passed).toBe(true)
+  })
+})
+
+describe('task boundaries: the shell is a feature folder too', () => {
+  const withShell = {
+    ...allowedTree,
+    'src/shell/InAppLink.view.tsx':
+      "import { Link } from '@chakra-ui/react'\nexport const InAppLink = ({ href }: { href: string }) => <Link href={href} />\n",
+    'src/shell/useAddresses.session.ts': "import { use } from 'react'\nexport const useAddresses = () => use\n",
+    'src/components/Results.tsx':
+      "import { InAppLink } from '../shell/InAppLink.view'\nexport const Results = ({ items }: { items: string[] }) => <InAppLink href={items[0]} />\n",
+  }
+
+  it('passes when a component shows a view of the shell', () => {
+    const { passed, output } = checkBoundaries(withShell)
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
+  it('fails when a component imports a session of the shell', () => {
+    const { passed, output } = checkBoundaries({
+      ...withShell,
+      'src/components/Results.tsx':
+        "import { useAddresses } from '../shell/useAddresses.session'\nexport const Results = () => <p>{String(useAddresses)}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain(
+      'error components may import only the logic and views of a feature: src/components/Results.tsx → src/shell/useAddresses.session.ts',
+    )
+  })
+
+  it('fails when a file in the shell has no role in its name', () => {
+    const { passed, output } = checkBoundaries({ ...withShell, 'src/shell/helper.ts': 'export const helper = 1\n' })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error has no role: src/shell/helper.ts')
   })
 })

@@ -2,7 +2,7 @@ import { assistantApiContract } from '../core/assistantApi.contract'
 import { assistantApi } from '../clients/assistantApi'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
-import { allOff } from '../server/devSwitches.server'
+import { allOff } from '../shell/devSwitches.logic'
 import { scriptEngine } from './scriptEngine.logic'
 
 // A network where the app's own Assistant API answers every request, as its routes pass them on: put together as the

@@ -1,7 +1,7 @@
 import { Box } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
 import { ConversationUnavailable } from '../components/ConversationUnavailable'
-import { useAddresses } from '../hooks/useAddresses'
+import { useAddresses } from '../shell/outside.session'
 import { CurrentConversation, useCurrentConversation, useHistory } from '../hooks/useConversations'
 
 // The Conversation at the address: `children` (its chat and Workspace) once it is open, starting afresh for each

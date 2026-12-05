@@ -3,7 +3,7 @@ import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
 import type { Document } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { readEvents } from './serverSentEvents.logic'
-import { allOff, type DevSwitches } from '../server/devSwitches.server'
+import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
 import { scriptEngine } from './scriptEngine.logic'
 

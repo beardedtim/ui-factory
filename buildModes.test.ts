@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { devPaces } from './src/server/devSwitches.server'
+import { devPaces } from './src/shell/devSwitches.logic'
 
 const repo = import.meta.dirname
 

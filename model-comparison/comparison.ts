@@ -1,5 +1,5 @@
 import type { ModelMessage } from '../src/assistant/askModel.logic'
-import { allOff } from '../src/server/devSwitches.server'
+import { allOff } from '../src/shell/devSwitches.logic'
 import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from '../src/assistant/engine.logic'
 import type { ModelTurn } from '../src/assistant/modelInput.logic'
 import { modelEngine } from '../src/assistant/modelEngine.logic'
