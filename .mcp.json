@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "storybook": {
+      "type": "http",
+      "url": "http://localhost:6006/mcp"
+    },
+    "chakra-ui": {
+      "type": "stdio",
+      "command": "pnpm",
+      "args": [
+        "dlx",
+        "@chakra-ui/react-mcp"
+      ],
+      "env": {}
+    }
+  }
+}
