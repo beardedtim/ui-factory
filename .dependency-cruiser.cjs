@@ -5,7 +5,7 @@ const mayImport = {
   core: [], // nothing of ours, and no React
   features: ['core'],
   hooks: ['features'],
-  components: [], // Chakra only
+  components: [], // Chakra, and react-markdown with remark-gfm and remend to format a Reply
   widgets: ['hooks', 'components'],
   pages: ['widgets'],
   app: ['core', 'features', 'hooks', 'components', 'widgets', 'pages'],

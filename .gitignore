@@ -175,3 +175,8 @@ __screenshots__/
 # Playwright end-to-end output (task e2e)
 test-results/
 playwright-report/
+# Makes every Question to the mock assistant fail / stream its Reply slowly / break its stream halfway in dev (see
+# src/features/assistant.server.ts)
+.assistant-fails
+.assistant-slow
+.assistant-drops

@@ -10,17 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as AssistantChar123IdChar125RouteImport } from './routes/assistant.{-$id}'
+import { Route as ApiAssistantConversationsRouteImport } from './routes/api/assistant/conversations'
+import { Route as ApiAssistantQuestionsRouteImport } from './routes/api/assistant/questions'
+import { Route as ApiAssistantConversationsIdRouteImport } from './routes/api/assistant/conversations.$id'
+import { Route as ApiAssistantWorkspacesIdRouteImport } from './routes/api/assistant/workspaces.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AssistantRoute = AssistantRouteImport.update({
-  id: '/assistant',
-  path: '/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -28,35 +27,101 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssistantChar123IdChar125Route =
+  AssistantChar123IdChar125RouteImport.update({
+    id: '/assistant/{-$id}',
+    path: '/assistant/{-$id}',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAssistantConversationsRoute =
+  ApiAssistantConversationsRouteImport.update({
+    id: '/api/assistant/conversations',
+    path: '/api/assistant/conversations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAssistantQuestionsRoute = ApiAssistantQuestionsRouteImport.update({
+  id: '/api/assistant/questions',
+  path: '/api/assistant/questions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAssistantConversationsIdRoute =
+  ApiAssistantConversationsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => ApiAssistantConversationsRoute,
+  } as any)
+const ApiAssistantWorkspacesIdRoute =
+  ApiAssistantWorkspacesIdRouteImport.update({
+    id: '/api/assistant/workspaces/$id',
+    path: '/api/assistant/workspaces/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/assistant': typeof AssistantRoute
   '/search': typeof SearchRoute
+  '/assistant/{-$id}': typeof AssistantChar123IdChar125Route
+  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
+  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
+  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsIdRoute
+  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/assistant': typeof AssistantRoute
   '/search': typeof SearchRoute
+  '/assistant/{-$id}': typeof AssistantChar123IdChar125Route
+  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
+  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
+  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsIdRoute
+  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/assistant': typeof AssistantRoute
   '/search': typeof SearchRoute
+  '/assistant/{-$id}': typeof AssistantChar123IdChar125Route
+  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
+  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
+  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsIdRoute
+  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/assistant' | '/search'
+  fullPaths:
+    | '/'
+    | '/search'
+    | '/assistant/{-$id}'
+    | '/api/assistant/conversations'
+    | '/api/assistant/questions'
+    | '/api/assistant/conversations/$id'
+    | '/api/assistant/workspaces/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/assistant' | '/search'
-  id: '__root__' | '/' | '/assistant' | '/search'
+  to:
+    | '/'
+    | '/search'
+    | '/assistant/{-$id}'
+    | '/api/assistant/conversations'
+    | '/api/assistant/questions'
+    | '/api/assistant/conversations/$id'
+    | '/api/assistant/workspaces/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/search'
+    | '/assistant/{-$id}'
+    | '/api/assistant/conversations'
+    | '/api/assistant/questions'
+    | '/api/assistant/conversations/$id'
+    | '/api/assistant/workspaces/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AssistantRoute: typeof AssistantRoute
   SearchRoute: typeof SearchRoute
+  AssistantChar123IdChar125Route: typeof AssistantChar123IdChar125Route
+  ApiAssistantConversationsRoute: typeof ApiAssistantConversationsRouteWithChildren
+  ApiAssistantQuestionsRoute: typeof ApiAssistantQuestionsRoute
+  ApiAssistantWorkspacesIdRoute: typeof ApiAssistantWorkspacesIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,13 +133,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/assistant': {
-      id: '/assistant'
-      path: '/assistant'
-      fullPath: '/assistant'
-      preLoaderRoute: typeof AssistantRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -82,13 +140,65 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assistant/{-$id}': {
+      id: '/assistant/{-$id}'
+      path: '/assistant/{-$id}'
+      fullPath: '/assistant/{-$id}'
+      preLoaderRoute: typeof AssistantChar123IdChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/assistant/conversations': {
+      id: '/api/assistant/conversations'
+      path: '/api/assistant/conversations'
+      fullPath: '/api/assistant/conversations'
+      preLoaderRoute: typeof ApiAssistantConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/assistant/questions': {
+      id: '/api/assistant/questions'
+      path: '/api/assistant/questions'
+      fullPath: '/api/assistant/questions'
+      preLoaderRoute: typeof ApiAssistantQuestionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/assistant/conversations/$id': {
+      id: '/api/assistant/conversations/$id'
+      path: '/$id'
+      fullPath: '/api/assistant/conversations/$id'
+      preLoaderRoute: typeof ApiAssistantConversationsIdRouteImport
+      parentRoute: typeof ApiAssistantConversationsRoute
+    }
+    '/api/assistant/workspaces/$id': {
+      id: '/api/assistant/workspaces/$id'
+      path: '/api/assistant/workspaces/$id'
+      fullPath: '/api/assistant/workspaces/$id'
+      preLoaderRoute: typeof ApiAssistantWorkspacesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface ApiAssistantConversationsRouteChildren {
+  ApiAssistantConversationsIdRoute: typeof ApiAssistantConversationsIdRoute
+}
+
+const ApiAssistantConversationsRouteChildren: ApiAssistantConversationsRouteChildren =
+  {
+    ApiAssistantConversationsIdRoute: ApiAssistantConversationsIdRoute,
+  }
+
+const ApiAssistantConversationsRouteWithChildren =
+  ApiAssistantConversationsRoute._addFileChildren(
+    ApiAssistantConversationsRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AssistantRoute: AssistantRoute,
   SearchRoute: SearchRoute,
+  AssistantChar123IdChar125Route: AssistantChar123IdChar125Route,
+  ApiAssistantConversationsRoute: ApiAssistantConversationsRouteWithChildren,
+  ApiAssistantQuestionsRoute: ApiAssistantQuestionsRoute,
+  ApiAssistantWorkspacesIdRoute: ApiAssistantWorkspacesIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

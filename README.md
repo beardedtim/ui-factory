@@ -19,6 +19,10 @@ whether a change is OK: lint, boundaries and the repo-root tests, then `check:<l
 touches versus main (uncommitted work included), then `task e2e` if the app or pages layer is touched.
 
 `task e2e` runs the end-to-end suite (`e2e/`) in a real browser against its own `vite dev` servers on ports
-3200-3202; `task test` does not run it.
+3200-3203, and a stand-in for another assistant on port 3204; `task test` does not run it.
+
+The Assistant talks to the Assistant API at `ASSISTANT_API_URL` (default `/api/assistant`, this app's mock
+assistant), e.g. `ASSISTANT_API_URL=http://localhost:4000/assistant task dev`. See
+[the ADR](./.docs/adr/0001-assistant-api.md) for the Events it must send.
 
 Code lives in one folder per layer under `src/`; each folder's README says what belongs there.

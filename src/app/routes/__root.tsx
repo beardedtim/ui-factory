@@ -1,4 +1,4 @@
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
+import { ChakraProvider, defaultSystem, Flex } from '@chakra-ui/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
@@ -51,10 +51,13 @@ function AppShell() {
   const { manifest } = Route.useRouteContext()
   return (
     <ManifestProvider manifest={manifest}>
-      <AppHeader title="UI Factory">
-        <AvailableFeaturesNav />
-      </AppHeader>
-      <Outlet />
+      {/* At least the window's height, so a page can fill what the header leaves. */}
+      <Flex direction="column" minHeight="100dvh">
+        <AppHeader title="UI Factory">
+          <AvailableFeaturesNav />
+        </AppHeader>
+        <Outlet />
+      </Flex>
     </ManifestProvider>
   )
 }
