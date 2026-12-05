@@ -24,9 +24,25 @@ skill). When code is hard to test, simplify the code.
 Simple, verified code can be replaced. Any _layer_ can be thrown away and rewritten behind the same interface
 without touching any other layer. Code is cheap; the interfaces and the tests that drive them are what we keep.
 
+## Tools
+
+Look an API up before writing against it. Each Layer has its own source:
+
+- `components`, `widgets`, `pages`: the Storybook MCP, for the components and stories we already have, and the
+  Chakra MCP, for Chakra v3's components and props.
+- `app`: the Chakra MCP, and TanStack's skills for Router and Start, which ship with the installed packages:
+  `pnpm exec intent list`, then `pnpm exec intent load <package>#<skill>` for each one that matches.
+
+A running Storybook serves the Storybook MCP. Before you edit a story, or a file a story covers, start one in the
+background with `pnpm storybook`. It runs on `$STORYBOOK_PORT` (6006 when unset), the port `.mcp.json` points the
+MCP at, so each unit of work gets its own Storybook when its session starts with its own free port
+(`STORYBOOK_PORT=6107 claude`). When that port is already taken, ask the user for a free one: the MCP reaches only
+its own port.
+
 ## Done When
 
 - Every module you touched reads as a statement of what it does.
 - Every layer is reached only through its interface, and its tests drive only that interface.
 - You could delete any layer you touched, rewrite it, and the existing tests would tell you whether the
   rewrite is correct.
+- Every server you started for the work, Storybook included, is stopped.
