@@ -18,7 +18,9 @@ questions you can ask _now_ without guessing at answers you haven't heard yet. A
 round, then wait for the answers. Format a round like so:
 
 ```
-❓ **Q1** - **<question title>**: <question body, including any choices>
+❓ **Q1** - **<question title>**:
+
+<question body, including any choices>
 
 ➡️ <your recommended answer>
 
