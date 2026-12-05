@@ -1,0 +1,67 @@
+---
+name: testing
+description: How we test - red first, then the minimum code to go green, then verification a reviewer can follow. Use when writing, fixing, or reviewing tests, implementing a ticket test-first, or recording verification.
+---
+
+# Testing
+
+We test to gain _confidence_ that the software delivers its _user value_. A test earns its place only if it
+would fail when that value is missing.
+
+## The Loop
+
+Work in vertical slices: one behaviour, one test, the minimum code, repeat. Each test is a _tracer bullet_:
+let what it teaches you aim the next one.
+
+1. **Red.** Write one test for the next scenario in the ticket's User Stories, named after that scenario, with
+   its `Given`, `When`, and `Then` as the test's arrange, act, and assert. Run it and watch it fail.
+   Done when: it fails _because the behaviour is missing_, and the failure message says so. A failure from a
+   typo, import, or setup error is not red yet.
+2. **Green.** Write the least code that makes it pass.
+   Done when: this test and every existing test pass.
+3. **Repeat** until every scenario on the ticket has a green test.
+
+Refactoring sits outside the loop. It belongs to review, with the tests as its safety net.
+
+Run tests through the scripts in `package.json`.
+
+## Good Tests
+
+Test the _interface_, not the _implementation_. Drive the code the way a user or caller does, and assert on
+what they observe: text on screen, a returned value, an emitted event.
+
+```ts
+// Implementation-coupled: breaks on refactor, passes even if nothing renders
+vi.mock('@api/')
+it('calls the API', () => {
+  render(<UserPage />)
+  expect(api.getUser).toHaveBeenCalled()
+})
+
+// User value: survives refactor, fails only when the user can't see their name
+it('shows the user name', async () => {
+  const api = fakeApi({ user: { name: 'Ada' } })
+  render(<UserPage api={api} />)
+  expect(await screen.findByText('Ada')).toBeVisible()
+})
+```
+
+- **Fakes go at seams.** Pass a fake through the code's public interface (props, constructor, parameter).
+  If the only way to test is to mock one of our own modules, the code is missing a seam: fix the design
+  (see the project-coding skill), then test.
+- **Expected values come from outside the code**: a literal, a worked example, the ticket. An assertion that
+  recomputes the answer the way the code does passes by construction.
+- **Names are specifications** of user value: `shows the user name`, read alongside the `describe`, should
+  tell a reader what the software does.
+- **Tests are declarative**: arrange, act, assert, with no branches or loops inside a test.
+
+## Verification
+
+Tests prove each slice; verification proves the ticket. Store it in `.verification/<epic>/<issue>/`:
+
+- `MANUAL_TEST_STEPS.md`: numbered steps a human or agent follows to see the user value, each with its
+  expected result.
+- A Playwright recording of every change visible in the browser.
+
+Done when: a reviewer who has never seen the code can follow the steps, without asking you anything, and see
+every expected result.
