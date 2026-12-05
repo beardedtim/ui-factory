@@ -4,11 +4,14 @@ import type { Document } from '../core/search'
 import { readEvents } from '../shared/serverSentEvents'
 import type { Asked, ModelSaid } from './askModel'
 import type { ModelScript } from './askModel.contract'
-import { inMemoryStore, ownAssistantApi, type Engine } from './assistantApi.server'
+import { inMemoryStore, ownAssistantApi } from './assistantApi.server'
 import { allOff, type DevSwitches } from './devSwitches.server'
 import { documents } from './documents'
 import { fakeModel, type FakeAnswer } from './fakeModel'
-import { modelEngine } from './modelReply.server'
+import type { Engine } from './engine'
+import { engineContract } from './engine.contract'
+import { modelEngine } from './modelEngine.server'
+import { scriptEngine } from './scriptEngine.server'
 
 // The app's own Assistant API, as the app puts it together, over the fixture documents, with these Dev switches and
 // this Engine, with a fresh store for each test.
@@ -19,7 +22,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-const api = (switches: DevSwitches, engine?: Engine) =>
+const api = (switches: DevSwitches, engine: Engine = scriptEngine({ switches: () => switches })) =>
   ownAssistantApi({ engine, documents, switches: () => switches, store })
 const assistantApiQuestion = (request: Request, switches: DevSwitches, engine?: Engine) =>
   api(switches, engine).ask(request)
@@ -75,6 +78,19 @@ const turnsOf = async (id: string) => (await assistantApiConversation(id, allOff
 
 // The names of the tools the model was offered.
 const offered = ({ tools }: Asked) => tools?.map(({ name }) => name)
+
+// A model that answers, or calls search_documents or show_search with the Query and then answers.
+engineContract('the model Engine, with a fake model', (task) => ({
+  engine: modelEngine(
+    task.does === 'answers'
+      ? fakeModel(says(text('Hello.'))).ask
+      : fakeModel(
+          says(call('call_1', task.does === 'looks up' ? 'search_documents' : 'show_search', task.query)),
+          says(text('Done.')),
+        ).ask,
+  ),
+  question: 'Help me.',
+}))
 
 const travelGuidelines = JSON.stringify([
   { title: 'Travel Guidelines', type: 'Guide', snippet: 'Booking trains and hotels in line with the travel policy.' },

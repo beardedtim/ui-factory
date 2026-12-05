@@ -4,12 +4,19 @@ The app's own Assistant API (`ownAssistantApi` in `assistantApi.server.ts`: its 
 answers), the search answer (`searchAnswer`) and the Manifest answer (`readManifest`). The app hands each what it
 needs: the Assistant API gets its Engine, the documents, the Dev switches and its Conversation store, so there is no
 module-level state, and a test passes in whatever it likes. The app's store is in memory, so a restart forgets the
-Conversations. Without an Engine, the mock assistant's script writes the Replies; `unscriptedAssistantApi` makes the
-Assistant API without the script, for a build that must have none of it.
+Conversations.
 
-The model Engine (`modelEngine` in `modelReply.server.ts`), with the model input, the system prompt and the tools, asks
-a model through `AskModel`, written in the server's own words in `askModel.ts`, with its Contract test beside it
-(`askModel.contract.ts`): an Adapter in infrastructure does the asking, and `fakeModel.ts` stands in for it in tests.
+The Engines write the Replies, apart from the Assistant API, which gets every Reply through the `Engine` interface in
+`engine.ts`, with the tools of the Reply (`replyTools`). Every Engine runs the Engine Contract test beside it
+(`engine.contract.ts`). There are two:
+
+- The scripted Engine (`scriptEngine` in `scriptEngine.server.ts`), the mock assistant's script, the only Engine the
+  slow and dropped Reply switches affect.
+- The model Engine (`modelEngine` in `modelEngine.server.ts`), with the model input, the system prompt and the tools,
+  which asks a model through `AskModel`, written in the server's own words in `askModel.ts`, with its Contract test
+  beside it (`askModel.contract.ts`): an Adapter in infrastructure does the asking, and `fakeModel.ts` stands in for
+  it in tests.
+
 The fixture documents, the Manifest fixture and the Dev switches live here too, until their own Adapters exist.
 
 - May import: core, shared.

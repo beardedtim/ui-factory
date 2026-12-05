@@ -106,7 +106,9 @@ _Avoid_: backend, LLM API, chat endpoint
 
 **Engine**:
 What writes the assistant's **Replies** behind the app's own **Assistant API**, from the **Question**, the **Turns**
-before it and the **Context snapshot**: its script, or a real model, which may make **Lookups** and show a search.
+before it and the **Context snapshot**, making **Lookups** and showing a search only with the tools it is given: the
+scripted Engine (the mock assistant's script, and the default), or the model Engine, which asks a real model. Every
+Engine keeps one Contract.
 _Avoid_: backend, provider, LLM
 
 **Conversation store**:
@@ -142,7 +144,7 @@ _Avoid_: test build, staging build
 
 **Production build**:
 The build for a real deployment, with the settings in the gitignored `.env.production`: it has no **Dev switches** and
-no scripted assistant, so it must have an **Engine**.
+no scripted **Engine**, so it must name another.
 _Avoid_: release build, prod build
 
 ## Working

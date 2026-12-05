@@ -9,8 +9,8 @@ kept, so the choice can be made again when the models or the machine change: `ta
 
 ## How the comparison works
 
-Each model answers the kept Questions, `model-comparison/questions.json`, through the app's own Assistant API with the
-Ollama Engine, as the app asks them: the same system prompt, model input, tools and Conversations. The Questions are
+Each model answers the kept Questions, `model-comparison/questions.json`, through the model Engine, driven directly,
+asking Ollama as the app does: the same system prompt, model input, tools and Conversations. The Questions are
 asked 3 rounds over, in new Conversations, one model loaded at a time (loading is not timed), and unloaded after.
 
 | Question | Right tool | Right answer |

@@ -3,11 +3,17 @@ import { assistantApi } from '../clients/assistantApi'
 import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import { allOff } from '../server/devSwitches.server'
 import { documents } from '../server/documents'
+import { scriptEngine } from '../server/scriptEngine.server'
 
 // A network where the app's own Assistant API answers every request, as its routes pass them on: put together as the
 // app does it, but with every Dev switch off and a store of its own.
 const toApp = (): typeof fetch => {
-  const app = ownAssistantApi({ documents, switches: () => allOff, store: inMemoryStore() })
+  const app = ownAssistantApi({
+    engine: scriptEngine({ switches: () => allOff }),
+    documents,
+    switches: () => allOff,
+    store: inMemoryStore(),
+  })
   return async (url, init) => {
     const request = new Request(new URL(String(url), 'http://app'), init)
     const { pathname } = new URL(request.url)

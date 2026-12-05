@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AssistantEvent } from '../core/assistant'
-import type { Engine, EngineEvent, ReplyTools } from './assistantApi.server'
+import type { Engine, EngineEvent, ReplyTools } from './engine'
 import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel'
 import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput'
 

@@ -1,11 +1,12 @@
 import { getRequest } from '@tanstack/react-start/server'
 import type { Manifest } from '../core/manifest'
 import type { SearchResult } from '../core/search'
-import { inMemoryStore, ownAssistantApi, unscriptedAssistantApi } from '../server/assistantApi.server'
+import { inMemoryStore, ownAssistantApi } from '../server/assistantApi.server'
 import { assistantEngine } from './assistantEngine.server'
 import { allOff, devPaces, devSwitches } from '../server/devSwitches.server'
 import { documents } from '../server/documents'
 import { readManifest } from '../server/manifest.server'
+import { scriptEngine } from '../server/scriptEngine.server'
 import { searchAnswer } from '../server/search.server'
 
 // The server Layer, put together once, with what the app hands it. Routes and server functions use only these.
@@ -30,12 +31,13 @@ function requiredEngine() {
 const switches = production ? () => allOff : () => devSwitches(process.env, getRequest())
 const paces = devPaces(process.env)
 
-// The app's own Assistant API: its Replies come from the Engine, or, but in a production build, from the mock
-// assistant's script if ASSISTANT_ENGINE names none; it searches the fixture documents with the Dev switches, and
-// keeps Conversations in memory, so a restart forgets them.
-export const assistant = production
-  ? unscriptedAssistantApi({ engine: requiredEngine(), documents, switches, paces, store: inMemoryStore() })
-  : ownAssistantApi({ engine: assistantEngine(), documents, switches, paces, store: inMemoryStore() })
+// The Engine that writes the Replies: the one ASSISTANT_ENGINE names, or, but in a production build, the mock
+// assistant's script, which heeds the slow and dropped Reply switches.
+const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces }))
+
+// The app's own Assistant API: its Replies come from the Engine; it searches the fixture documents with the Dev
+// switches, and keeps Conversations in memory, so a restart forgets them.
+export const assistant = ownAssistantApi({ engine, documents, switches, paces, store: inMemoryStore() })
 
 // The search answer over the fixture documents, with the Dev switches of the request.
 export const search = (query: string): Promise<SearchResult> =>

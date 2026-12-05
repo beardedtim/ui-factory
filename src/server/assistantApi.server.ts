@@ -12,57 +12,10 @@ import type {
 import type { Document } from '../core/search'
 import { eventStream } from '../shared/serverSentEvents'
 import { devPaces, type DevSwitches, type Paces } from './devSwitches.server'
+import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine'
 import type { ModelMessage } from './askModel'
 import type { ModelTurn } from './modelInput'
 import { findDocuments, searchAnswer } from './search.server'
-
-// The mock assistant's script. It is not an LLM: it is only there to prove the Assistant API.
-// "search for X" or "find X", in any case, opens Search with the Query X, searching the same documents as /search.
-const searchQuestion = /^(?:search\s+for|find)\s+(.+)$/i
-// "research X", in any case, looks X up in the same documents as /search, in steps the Reply shows, and answers from
-// what it found, leaving the Workspace alone.
-const researchQuestion = /^research\s+(.+)$/i
-// "think first", in any case, thinks, looks up "policy" in a step, says what it found, thinks again, and answers, so
-// Thinking can be seen before and between the other parts of a Reply.
-const thinkFirstQuestion = /^think\s+first$/i
-// "what am I looking at?", in any case, says what the Workspace shows, from the snapshot that comes with the Question.
-const lookingAtQuestion = /^what\s+am\s+i\s+looking\s+at\??$/i
-
-// What the mock assistant says to a Question it does not recognise.
-const defaultReply = 'I can search the documents for you. Try "search for policy".'
-
-// Replies in markdown, so the formatting can be tried by hand. "show me formatting", in any case, gives a sample of
-// every element a Reply formats; "show me html" gives raw HTML with a script tag, which must show as text and never run.
-// Each Reply is kept as its lines, joined only when it is said, so a build without the script has none of them.
-const scriptedReplies: Record<string, string[]> = {
-  'show me formatting': [
-    '# Formatting sample',
-    '',
-    'Here is **bold text** and *italic text*, with `inline code`.',
-    '',
-    '- First bullet',
-    '- Second bullet',
-    '',
-    '1. First step',
-    '2. Second step',
-    '',
-    '```ts',
-    "const greeting = 'hello'",
-    '```',
-    '',
-    '| Element | Written as |',
-    '| --- | --- |',
-    '| Bold | Two asterisks |',
-    '| Code | Backticks |',
-    '',
-    'Read more in the [CommonMark help](https://commonmark.org/help/).',
-  ],
-  'show me html': ['Here is some HTML: <b>bold</b><script>alert(1)</script>'],
-}
-
-// What a Workspace snapshot looks like on the wire: nothing until the assistant opens a Widget, then the Workspace's
-// id, the version the user saw, and the Widget's whole state.
-type WorkspaceSnapshot = Partial<OpenWorkspace>
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
 // an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.
@@ -79,12 +32,11 @@ export type ConversationStore = {
 // A Conversation store in memory only, so a restart forgets it.
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
-// What the app's own Assistant API is given by the app: the Engine that writes its Replies (without one, the mock
-// assistant's script writes them), the documents it searches, the Dev switches of the request being answered, how slow
-// the slow switches make it (by default 300 milliseconds per Event, 1.5 seconds per Step, 2 seconds per search), and
-// where it keeps Conversations.
+// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the documents it searches,
+// the Dev switches of the request being answered, how slow the slow search switch makes it (by default 2 seconds per
+// search), and where it keeps Conversations.
 export type AssistantApiNeeds = {
-  engine?: Engine
+  engine: Engine
   documents: Document[]
   switches: () => DevSwitches
   paces?: Paces
@@ -96,16 +48,8 @@ export type AssistantApiNeeds = {
 // client offers the UI on the other side of HTTP.
 export type OwnAssistantApi = ReturnType<typeof ownAssistantApi>
 
-export const ownAssistantApi = (needs: AssistantApiNeeds) =>
-  assistantApi(needs, needs.engine ? engineReply(needs.engine) : scriptedReply)
-
-// The app's own Assistant API without the mock assistant's script, so a build that uses only this has none of it: its
-// Replies always come from the Engine, which it must be given.
-export const unscriptedAssistantApi = (needs: AssistantApiNeeds & { engine: Engine }): OwnAssistantApi =>
-  assistantApi(needs, engineReply(needs.engine))
-
-const assistantApi = (needs: AssistantApiNeeds, reply: Replier) => ({
-  ask: (request: Request) => question(request, needs, reply),
+export const ownAssistantApi = (needs: AssistantApiNeeds) => ({
+  ask: (request: Request) => question(request, needs),
   listConversations: () => conversationList(needs),
   getConversation: (conversationId: string) => conversation(conversationId, needs),
   renameConversation: (request: Request, conversationId: string) => rename(request, conversationId, needs),
@@ -135,131 +79,45 @@ const assistantFailed = () => new Response('Assistant failed: the Dev switch ass
 // The Assistant API's answer to `POST <Assistant API>/questions` with
 // `{ "question": string, "conversation"?: id, "workspace"?: snapshot }`: a stream of the Reply's Events. A Question
 // without a Conversation makes a new one, which the stream announces first; one in a Conversation it never made is
-// refused. Each Question whose Reply is sent whole is kept as a Turn of its Conversation, with the Reply's Timeline.
-// While a Dev switch is on, every request fails (`assistant.fails`), each Event comes the Event pace (300 milliseconds
-// by default) after the one before and a Step ends the Step pace (1.5 seconds) after it starts (`assistant.slow`), or
-// the stream ends halfway through the Reply's text, without message.end (`assistant.drops`), so each can be tried by
-// hand. A lookup fails while `search.fails` is on, as on /search.
-// With an Engine, the Engine writes the Reply instead of the script, from the Question, the Conversation's Turns
-// before it and the Workspace snapshot, with the tools the API gives it for the Reply, and the slow and drops switches
-// do not apply; if it fails before the Reply begins, the request fails, naming
-// the cause, which the server log names too, unless the user stopped it.
-async function question(request: Request, needs: AssistantApiNeeds, reply: Replier): Promise<Response> {
+// refused. The Engine writes the Reply, from the Question, the Conversation's Turns before it and the Workspace
+// snapshot, with the tools the API gives it for the Reply. Each Question whose Reply is sent whole is kept as a Turn of
+// its Conversation, with the Reply's Timeline. If the Engine fails before the Reply begins, the request fails, naming
+// the cause, which the server log names too, unless the user stopped it. Every request fails while the Dev switch
+// `assistant.fails` is on, and a lookup fails while `search.fails` is on, as on /search. (The request, not only its
+// signal, is held while the Reply is sent: a request's signal stops following the user's once nothing holds the
+// request.)
+async function question(request: Request, needs: AssistantApiNeeds): Promise<Response> {
   const kept = forRequest(needs)
   const { switches, store } = kept
   if (switches['assistant.fails']) return assistantFailed()
-  const { question, conversation: conversationId, workspace = {} } = await request.json().catch(() => ({}))
-  if (typeof question !== 'string' || !question.trim()) return new Response('Ask a question', { status: 400 })
+  const { question: asked, conversation: conversationId, workspace = {} } = await request.json().catch(() => ({}))
+  if (typeof asked !== 'string' || !asked.trim()) return new Response('Ask a question', { status: 400 })
   if (conversationId !== undefined && !store.conversations.has(conversationId))
     return new Response('No such Conversation', { status: 404 })
-  const conversation = store.conversations.get(conversationId) ?? newConversation(question.trim())
+  const question = asked.trim()
+  const conversation = store.conversations.get(conversationId) ?? newConversation(question)
   const started = conversationId === undefined ? announced(conversation, store) : []
-  return reply({ question: question.trim(), workspace, conversation, kept, started, request })
-}
-
-// What writes the Reply to a Question, once the Assistant API took it: the Engine, or the mock assistant's script. It
-// is given the Question, the Workspace snapshot it carries, its Conversation, what this request uses, the Events to
-// send before the Reply's, and the request, whose signal aborts when the user stops the Reply. (The request, not only
-// its signal: a request's signal stops following the user's once nothing holds the request.)
-type Replier = (reply: {
-  question: string
-  workspace: WorkspaceSnapshot
-  conversation: KeptConversation
-  kept: RequestNeeds
-  started: Iterable<AssistantEvent>
-  request: Request
-}) => Promise<Response> | Response
-
-// The Engine writes the Reply, keeping the Turn when the Reply ends.
-const engineReply =
-  (engine: Engine): Replier =>
-  async ({ question, workspace, conversation, kept, started, request }) => {
-    try {
-      const reply = await engine({
-        question,
-        turns: conversation.turns,
-        workspace,
-        tools: replyTools(workspace, conversation, kept),
-        signal: request.signal,
-      })
-      const keep = (turn: ModelTurn) => conversation.turns.push(turn)
-      return eventResponse(keeping(question, keep, inOrder(started, reply, request.signal)))
-    } catch (error) {
-      const cause = `Assistant failed: ${error instanceof Error ? error.message : String(error)}`
-      if (!request.signal.aborted) console.error(cause)
-      return new Response(cause, { status: 500 })
-    }
-  }
-
-// The mock assistant's script writes the Reply, keeping the Turn when the Reply ends.
-const scriptedReply: Replier = ({ question, workspace, conversation, kept, started }) => {
-  const { switches, paces, find } = kept
-  const drops = switches['assistant.drops']
-  const researched = researchQuestion.exec(question)?.[1]
-  const reply = researched
-    ? research(researched, { drops, find })
-    : thinkFirstQuestion.test(question)
-      ? thinkFirst(find)
-      : replyEvents({ ...answer(question, workspace, conversation, kept), drops })
-  const keep = (turn: ModelTurn) => conversation.turns.push(turn)
-  return eventResponse(keeping(question, keep, paced(switches['assistant.slow'] && paces, started, reply)))
-}
-
-// What writes the assistant's Replies in place of the script, such as a model: given a Question, the Turns before it
-// in its Conversation, each with the messages the Engine kept for it, the Workspace snapshot the Question carries, the
-// tools of this Reply, and a signal that aborts when the user stops the Reply, it gives the Reply's Events as they are
-// made, and, before message.end, the messages to keep with the Turn. It throws if it cannot begin the Reply.
-export type Engine = (reply: {
-  question: string
-  turns: readonly ModelTurn[]
-  workspace: WorkspaceSnapshot
-  tools: ReplyTools
-  signal: AbortSignal
-}) => Promise<AsyncIterable<EngineEvent>>
-
-// What an Engine sends: the Reply's Events, and the model's own messages for the Turn, which the API keeps with it,
-// privately, to give back to the Engine with the Turns after it; they never reach the UI.
-export type EngineEvent = AssistantEvent | { type: 'model.messages'; messages: ModelMessage[] }
-
-// What an Engine can do in a Reply, as the script does: look a Query up, as a Step, without changing the Workspace,
-// giving back what it found, or nothing if the search failed; or show Search for a Query in the Workspace, giving back
-// what happened.
-export type ReplyTools = {
-  lookUp: (query: string) => Generator<AssistantEvent, Document[] | undefined>
-  showSearch: (query: string) => Generator<AssistantEvent, ShownSearch>
-}
-
-// What happened when the assistant showed a search: it was shown in the Workspace, offered as a Proposal, refused
-// because it already showed one in this Reply, or the search failed.
-export type ShownSearch =
-  | { outcome: 'shown' | 'proposed' | 'already shown'; search: { query: string; results: Document[] } }
-  | { outcome: 'failed' }
-
-// The tools of one Reply to a Question carrying this Workspace snapshot. A search is shown in the Workspace as the
-// script's "search for X" shows it, at most once per Reply: a second is refused, and the Workspace keeps the first.
-function replyTools(
-  workspace: WorkspaceSnapshot,
-  conversation: KeptConversation,
-  { find, store }: RequestNeeds,
-): ReplyTools {
-  let shown: Widget | undefined
-  return {
-    lookUp: (query) => searchStep(query, find),
-    *showSearch(query) {
-      if (shown) return { outcome: 'already shown', search: shown }
-      let found: Widget
-      try {
-        found = search(query, find)
-      } catch {
-        return { outcome: 'failed' }
-      }
-      shown = found
-      const event = searchShown(found, workspace, conversation, store)
-      yield event
-      return { outcome: event.type === 'workspace.update' ? 'shown' : 'proposed', search: found }
-    },
+  try {
+    const reply = await needs.engine({
+      question,
+      turns: conversation.turns,
+      workspace,
+      tools: toolsFor(workspace, conversation, kept),
+      signal: request.signal,
+    })
+    const keep = (turn: ModelTurn) => conversation.turns.push(turn)
+    return eventResponse(keeping(question, keep, inOrder(started, reply, request.signal)))
+  } catch (error) {
+    const cause = `Assistant failed: ${error instanceof Error ? error.message : String(error)}`
+    if (!request.signal.aborted) console.error(cause)
+    return new Response(cause, { status: 500 })
   }
 }
+
+// The tools of one Reply to a Question carrying this Workspace snapshot: they search the documents with the Dev
+// switches of the request, and show a search in the Workspace the Question carries, or else its Conversation's.
+const toolsFor = (workspace: WorkspaceSnapshot, conversation: KeptConversation, { find, store }: RequestNeeds) =>
+  replyTools({ find, show: (found) => searchShown(found, workspace, conversation, store) })
 
 // A response that streams these Events to the UI.
 const eventResponse = (events: AsyncIterable<AssistantEvent>) =>
@@ -368,34 +226,6 @@ async function workspaceEdit(request: Request, workspaceId: string, needs: Assis
   }
 }
 
-// What the mock assistant says to a Question, and does once it reaches its Workspace Event, if any: its search opens
-// Search in the Workspace the Question carries, or else its Conversation's, or in a new Workspace if there is none. If
-// the user changed that Workspace since the version the Question carries, it keeps the user's state and proposes its
-// search instead.
-type Script = { text: string; workspace?: () => AssistantEvent }
-
-function answer(
-  question: string,
-  workspace: WorkspaceSnapshot,
-  conversation: KeptConversation,
-  { find, store }: RequestNeeds,
-): Script {
-  const say = (text: string, workspaceEvent?: () => AssistantEvent): Script => ({ text, workspace: workspaceEvent })
-  if (lookingAtQuestion.test(question)) return say(lookingAt(workspace))
-  const scripted = scriptedReplies[question.toLowerCase()]
-  if (scripted) return say(scripted.join('\n'))
-  const query = searchQuestion.exec(question)?.[1]
-  if (!query) return say(defaultReply)
-  const found = search(query, find)
-  const count = found.results.length
-  return say(
-    count === 0
-      ? `I found no documents for "${query}".`
-      : `I found ${count} ${count === 1 ? 'document' : 'documents'} for "${query}".`,
-    () => searchShown(found, workspace, conversation, store),
-  )
-}
-
 // The assistant shows this search in the Workspace the Question carries, or else its Conversation's, or in a new
 // Workspace if there is none: the Workspace changes, or, if the user changed it since the version the Question
 // carries, it keeps the user's state and the search is proposed instead.
@@ -417,103 +247,11 @@ const changedSince = (id: string, version: number | undefined, { workspaces }: C
   return kept !== undefined && kept.version !== version
 }
 
-// What the user is looking at, from the Workspace snapshot that came with their Question.
-function lookingAt({ widget, query, results = [] }: WorkspaceSnapshot): string {
-  if (widget !== 'search') return defaultReply
-  if (!query) return "You're not searching for anything yet."
-  if (results.length === 0) return `You're looking at no results for "${query}".`
-  return `You're looking at ${results.length} ${results.length === 1 ? 'result' : 'results'} for "${query}".`
-}
-
-// The Search widget for the Query, searching the same documents as /search. An empty Query searches nothing.
-const search = (query: string, find: Find): Widget => ({ widget: 'search', query, results: query ? find(query) : [] })
-
 // Keeps the Widget as the Workspace's with this id, in its next version, and gives the Workspace back.
 const keep = (id: string, widget: Widget, { workspaces }: ConversationStore): OpenWorkspace => {
   const workspace = { id, version: (workspaces.get(id)?.version ?? 0) + 1, ...widget }
   workspaces.set(id, workspace)
   return workspace
-}
-
-// How many words each text.delta of the mock assistant's Replies carries.
-const wordsPerDelta = 3
-
-// The Reply's Events, made as they are sent: its text a few words at a time, with its Workspace Event, if any, after
-// the first words. A Reply that drops ends the stream halfway through its text.
-function* replyEvents({ text, workspace, drops }: Script & { drops: boolean }): Generator<AssistantEvent> {
-  const pieces = inPieces(text)
-  const sent = drops ? pieces.slice(0, Math.ceil(pieces.length / 2)) : pieces
-  yield { type: 'message.start', id: randomUUID() }
-  for (const [index, piece] of sent.entries()) {
-    yield { type: 'text.delta', text: piece }
-    if (index === 0 && workspace) yield workspace()
-  }
-  // The stream ends here, without message.end. (Throwing would break the connection instead, but the server may not
-  // have sent the Events before it yet.)
-  if (drops) return
-  yield { type: 'message.end' }
-}
-
-// The text, a few words at a time.
-function inPieces(text: string): string[] {
-  const words = text.match(/\S+\s*/g) ?? []
-  return Array.from({ length: Math.ceil(words.length / wordsPerDelta) }, (_, index) =>
-    words.slice(index * wordsPerDelta, (index + 1) * wordsPerDelta).join(''),
-  )
-}
-
-// The Reply to "research X", made as it is sent: it says it will look, searches the documents for the Query in one
-// Step, and, if it found any, reads the first in a second, then answers from what it found, each Step worded for the
-// UI to show as it is. A failed search fails its Step, and the Reply carries on to say so. A Reply that drops ends the
-// stream while its first Step runs.
-function* research(
-  query: string,
-  { drops, find }: { drops: boolean; find: Find },
-): Generator<AssistantEvent> {
-  yield { type: 'message.start', id: randomUUID() }
-  yield* say('Let me look that up.')
-  if (drops) {
-    yield { type: 'step.start', id: randomUUID(), title: `Searching for "${query}"` }
-    return
-  }
-  const found = yield* searchStep(query, find)
-  if (!found) yield* say(`I could not look up "${query}": the search failed.`)
-  else {
-    const [closest] = found
-    if (!closest) yield* say(`I found no documents about "${query}".`)
-    else {
-      const reading = randomUUID()
-      yield { type: 'step.start', id: reading, title: `Reading "${closest.title}"` }
-      yield { type: 'step.end', id: reading, title: `Read "${closest.title}"`, detail: [closest.snippet] }
-      yield* say(
-        `I found ${counted(found)} about "${query}". The closest is **${closest.title}**, which says: "${closest.snippet}"`,
-      )
-    }
-  }
-  yield { type: 'message.end' }
-}
-
-// The Reply to "think first", made as it is sent: Thinking, a Step that searches for "policy", text saying what it
-// found, more Thinking, and more text, so every place Thinking can take in a Reply shows.
-function* thinkFirst(find: Find): Generator<AssistantEvent> {
-  yield { type: 'message.start', id: randomUUID() }
-  yield* think(
-    'The user wants me to think before I answer. I should look up the policies first, then say which matters most.',
-  )
-  const found = yield* searchStep('policy', find)
-  const [closest] = found ?? []
-  if (!found || !closest) yield* say('I could not find any policies.')
-  else {
-    yield* say(`I found ${counted(found)} about "policy".`)
-    yield* think(`Which of them is closest? ${closest.title} comes first, so I will name that one.`)
-    yield* say(`The closest is **${closest.title}**.`)
-  }
-  yield { type: 'message.end' }
-}
-
-// Says text in the Reply, a few words per text.delta.
-function* say(text: string): Generator<AssistantEvent> {
-  for (const piece of inPieces(text)) yield { type: 'text.delta', text: piece }
 }
 
 // The Events of a Reply, from whichever engine made them, passed on as they are sent, with its Turn kept by `keep` as
@@ -568,49 +306,4 @@ function written(timeline: KeptTimeline, type: 'text' | 'thinking', text: string
   return last?.type === type
     ? [...timeline.slice(0, -1), { part: { type, text: last.text + text } }]
     : [...timeline, { part: { type, text } }]
-}
-
-// Thinks in the Reply, a few words per thinking.delta.
-function* think(text: string): Generator<AssistantEvent> {
-  for (const piece of inPieces(text)) yield { type: 'thinking.delta', text: piece }
-}
-
-// A Step that searches the documents for the Query, worded for the UI to show as it is: it ends with how many it
-// found and their titles, or failed. Gives back the documents it found, or nothing if the search failed.
-function* searchStep(query: string, find: Find): Generator<AssistantEvent, Document[] | undefined> {
-  const id = randomUUID()
-  yield { type: 'step.start', id, title: `Searching for "${query}"` }
-  const found = lookUp(query, find)
-  if (!found) yield { type: 'step.end', id, title: `Search for "${query}" failed`, failed: true }
-  else
-    yield {
-      type: 'step.end',
-      id,
-      title: `Searched for "${query}" · ${counted(found)}`,
-      detail: found.map(({ title }) => title),
-    }
-  return found
-}
-
-// How many documents these are, in words: "no documents", "1 document", "5 documents".
-const counted = (documents: Document[]): string =>
-  documents.length === 0 ? 'no documents' : documents.length === 1 ? '1 document' : `${documents.length} documents`
-
-// The documents that match the Query, the same as /search finds, or nothing if the search failed.
-function lookUp(query: string, find: Find): Document[] | undefined {
-  try {
-    return find(query)
-  } catch {
-    return undefined
-  }
-}
-
-// These Events, one after the other, each made only when its turn comes, and, while `assistant.slow` is on, sent the
-// Event pace after the one before; the end of a Step the Step pace after it, so the Step can be seen running.
-async function* paced(slow: Paces | false, ...parts: Iterable<AssistantEvent>[]): AsyncGenerator<AssistantEvent> {
-  for (const events of parts)
-    for (const event of events) {
-      if (slow) await new Promise((resolve) => setTimeout(resolve, event.type === 'step.end' ? slow.step : slow.event))
-      yield event
-    }
 }

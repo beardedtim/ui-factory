@@ -5,14 +5,16 @@ import { inMemoryStore, ownAssistantApi } from './assistantApi.server'
 import { readEvents } from '../shared/serverSentEvents'
 import { allOff, type DevSwitches } from './devSwitches.server'
 import { documents } from './documents'
+import { scriptEngine } from './scriptEngine.server'
 
-// The app's own Assistant API, as the app puts it together, over the fixture documents, with these Dev switches,
-// with a fresh store for each test.
+// The app's own Assistant API, as the app puts it together, with the scripted Engine, over the fixture documents, with
+// these Dev switches, with a fresh store for each test.
 let store = inMemoryStore()
 beforeEach(() => {
   store = inMemoryStore()
 })
-const api = (switches: DevSwitches) => ownAssistantApi({ documents, switches: () => switches, store })
+const api = (switches: DevSwitches) =>
+  ownAssistantApi({ engine: scriptEngine({ switches: () => switches }), documents, switches: () => switches, store })
 const assistantApiQuestion = (request: Request, switches: DevSwitches) => api(switches).ask(request)
 const assistantApiConversations = (switches: DevSwitches) => api(switches).listConversations()
 const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
@@ -160,6 +162,14 @@ describe('assistantApiQuestion', () => {
     expect(replyText(events)).toBe('I found 1 document for "brand".')
   })
 
+  it('says the search failed while search.fails is on, and leaves the Workspace alone', async () => {
+    const events = await eventsOf(await assistantApiQuestion(question('search for policy'), { ...allOff, 'search.fails': true }))
+
+    expect(replyText(events)).toBe('I could not search for "policy": the search failed.')
+    expect(events.map(({ type }) => type)).not.toContain('workspace.update')
+    expect(events.at(-1)).toEqual({ type: 'message.end' })
+  })
+
   it('says it found no documents when nothing matches', async () => {
     const events = await eventsOf(await assistantApiQuestion(question('search for zzzz'), allOff))
 
@@ -201,7 +211,7 @@ describe('assistantApiQuestion', () => {
     expect(response.status).toBe(500)
   })
 
-  it('replies stream slowly while assistant.slow is on: each Event comes 300 milliseconds after the one before', async () => {
+  it('replies stream slowly while assistant.slow is on: the Conversation is announced at once, then each Event of the Reply comes 300 milliseconds after the one before', async () => {
     const slow = { ...allOff, 'assistant.slow': true }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
@@ -211,11 +221,11 @@ describe('assistantApiQuestion', () => {
     })()
 
     await vi.advanceTimersByTimeAsync(299)
-    expect(received).toEqual([])
-    await vi.advanceTimersByTimeAsync(1)
     expect(received).toEqual(['conversation.start'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(received).toEqual(['conversation.start', 'message.start'])
     await vi.advanceTimersByTimeAsync(600)
-    expect(received).toEqual(['conversation.start', 'message.start', 'text.delta'])
+    expect(received).toEqual(['conversation.start', 'message.start', 'text.delta', 'text.delta'])
     await vi.advanceTimersByTimeAsync(1200)
     await reading
     expect(received).toEqual([
@@ -234,12 +244,12 @@ describe('assistantApiQuestion', () => {
     const paces = { event: 10, step: 100, search: 1 }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
-    const api = ownAssistantApi({ documents, switches: () => slow, store, paces })
+    const api = ownAssistantApi({ engine: scriptEngine({ switches: () => slow, paces }), documents, switches: () => slow, store, paces })
     const reading = (async () => {
       for await (const { type } of assistantEvents((await api.ask(question('research policy'))).body!)) received.push(type)
     })()
 
-    await vi.advanceTimersByTimeAsync(49)
+    await vi.advanceTimersByTimeAsync(39)
     expect(received).toEqual(['conversation.start', 'message.start', 'text.delta', 'text.delta'])
     await vi.advanceTimersByTimeAsync(1)
     expect(received.at(-1)).toBe('step.start')
@@ -334,8 +344,8 @@ describe('assistantApiQuestion, when the user changed the Workspace while it was
     vi.useFakeTimers()
     const replying = eventsOf(await assistantApiQuestion(question('search for report', policy), slow))
 
-    // The Reply has begun, but the Workspace Event is not sent yet.
-    await vi.advanceTimersByTimeAsync(600)
+    // The Reply has begun, but the assistant has not shown its search yet.
+    await vi.advanceTimersByTimeAsync(100)
     await editTo(policy.id, 'audit')
     await vi.advanceTimersByTimeAsync(3000)
     const events = await replying
@@ -865,8 +875,8 @@ describe('assistantApiQuestion, looking something up', () => {
       for await (const { type } of assistantEvents(response.body!)) received.push(type)
     })()
 
-    // conversation.start, message.start and two text.deltas, then the step starts.
-    await vi.advanceTimersByTimeAsync(1500)
+    // conversation.start at once, message.start and two text.deltas, then the step starts.
+    await vi.advanceTimersByTimeAsync(1200)
     expect(received.at(-1)).toBe('step.start')
     await vi.advanceTimersByTimeAsync(1499)
     expect(received.at(-1)).toBe('step.start')
@@ -978,22 +988,24 @@ describe('assistantApiQuestion, thinking first', () => {
 })
 
 describe('the app\'s own Assistant API, given what it needs', () => {
+  const script = scriptEngine({ switches: () => allOff })
+
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
-    const given = ownAssistantApi({ documents, switches: () => allOff, store: kept })
+    const given = ownAssistantApi({ engine: script, documents, switches: () => allOff, store: kept })
     const [start] = await eventsOf(await given.ask(question('hello')))
     const id = start?.type === 'conversation.start' ? start.id : ''
 
     expect(given.getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ documents, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ documents, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
+    expect(ownAssistantApi({ engine: script, documents, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
+    expect(ownAssistantApi({ engine: script, documents, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
       404,
     )
   })
 
   it('searches the documents it is given', async () => {
     const onlyOne: Document = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
-    const given = ownAssistantApi({ documents: [onlyOne], switches: () => allOff, store: inMemoryStore() })
+    const given = ownAssistantApi({ engine: script, documents: [onlyOne], switches: () => allOff, store: inMemoryStore() })
 
     const events = await eventsOf(await given.ask(question('search for policy')))
 
@@ -1002,7 +1014,7 @@ describe('the app\'s own Assistant API, given what it needs', () => {
 
   it('reads the Dev switches on each request', async () => {
     let switches = allOff
-    const given = ownAssistantApi({ documents, switches: () => switches, store: inMemoryStore() })
+    const given = ownAssistantApi({ engine: script, documents, switches: () => switches, store: inMemoryStore() })
 
     switches = { ...allOff, 'assistant.fails': true }
 

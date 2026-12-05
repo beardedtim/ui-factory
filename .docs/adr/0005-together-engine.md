@@ -16,7 +16,7 @@ It asks Together's OpenAI-compatible streaming chat completions (`TOGETHER_URL`,
 Together serverless, at $0.15 / $0.50 per 1M input / output tokens, which calls tools and always reasons. Its reasoning
 streams as Thinking, read from `reasoning_content` or `reasoning`, since Together's docs do not say which Flash sends.
 
-It shares with Ollama everything but its settings: the model Engine (`src/server/modelReply.server.ts`), with the model
+It shares with Ollama everything but its settings: the model Engine (`src/server/modelEngine.server.ts`), with the model
 input, system prompt and tools, the tool loop with its 8-Step limit, and Stop, and the one Adapter that asks either
 model in the OpenAI chat format ([ADR 0011](./0011-one-adapter-asks-a-model.md)).
 

@@ -22,8 +22,8 @@ A production build is `import.meta.env.MODE === 'production'`, a constant the bu
 
 - **No Dev switches**: the app gives the server every switch off, always, so the code that reads the Dev switches
   is not in the build. No env var at start, nor any request, can turn a switch on.
-- **No scripted assistant**: the app makes its Assistant API with `unscriptedAssistantApi`, which always has the Engine
-  write the Replies, so the mock assistant's script is not in the build. The build fails unless `.env.production` sets
+- **No scripted assistant**: the app gives its Assistant API only the Engine `ASSISTANT_ENGINE` names, never the
+  scripted Engine, so the mock assistant's script is not in the build. The build fails unless `.env.production` sets
   `ASSISTANT_ENGINE` (`An Engine must be set: ...`), and the server fails at its first request to the assistant,
   logging the same, if the shell takes the Engine away at start.
 

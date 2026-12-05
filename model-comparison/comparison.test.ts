@@ -134,7 +134,7 @@ describe('the comparison runs', () => {
       expect.objectContaining({
         rightTool: false,
         right: false,
-        failed: 'Assistant failed: Ollama refused model "test-model": 404 Not Found: model \'test-model\' not found',
+        failed: 'Ollama refused model "test-model": 404 Not Found: model \'test-model\' not found',
       }),
     ])
   })

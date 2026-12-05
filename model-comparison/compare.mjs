@@ -1,5 +1,5 @@
 // Compares models in Ollama on this machine as the assistant's model: each answers the kept Questions
-// (questions.json) through the app's own Assistant API and the model Engine, asking Ollama, round after round, one
+// (questions.json) through the model Engine, driven directly, asking Ollama, round after round, one
 // model at a time, and the results print as markdown tables, as in .docs/adr/0004-default-model.md. Needs Ollama
 // running at OLLAMA_URL (default http://localhost:11434) with the models pulled. Run from the repo root:
 //   task compare-models                           every candidate below, 3 rounds

@@ -176,7 +176,7 @@ const onlyTestsMayImport = {
   name: 'for tests and stories only',
   comment: 'Only tests and stories may import the fakes, the Storybook decorators, and the other files for tests and stories.',
   severity: 'error',
-  from: { pathNot: names.map(testFilesIn) },
+  from: { pathNot: [...names.map(testFilesIn), '^model-comparison/.*\\.test\\.ts$'] },
   to: { path: names.map(testFilesIn) },
 }
 
@@ -189,6 +189,16 @@ const e2eImportsNoApp = {
   to: { path: '^src/' },
 }
 
+// The model comparison (model-comparison/) drives an Engine directly, so it may use only the server, where the Engines
+// are, and infrastructure, where the Adapter that asks a model is.
+const comparisonUsesOnlyEngines = {
+  name: 'the model comparison may import only the server and infrastructure',
+  comment: 'the model comparison may import only the server and infrastructure from the app (src/): it drives an Engine directly.',
+  severity: 'error',
+  from: { path: '^model-comparison/' },
+  to: { path: '^src/', pathNot: [inFolder('server'), inFolder('infrastructure')] },
+}
+
 module.exports = {
   forbidden: [
     ...belongsToNoLayer,
@@ -196,6 +206,7 @@ module.exports = {
     onlyAppUsesFramework,
     ...Object.entries(layers).flatMap(([name, layer]) => rulesFor(name, layer)),
     e2eImportsNoApp,
+    comparisonUsesOnlyEngines,
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

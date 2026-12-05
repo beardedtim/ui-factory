@@ -9,7 +9,7 @@
     "e2e": "playwright test",
     "lint": "tsc --noEmit && eslint .",
     "storybook": "storybook dev -p 6006",
-    "boundaries": "depcruise src e2e --output-type err-long"
+    "boundaries": "depcruise src e2e model-comparison --output-type err-long"
   },
   "packageManager": "pnpm@10.28.0",
   "pnpm": {

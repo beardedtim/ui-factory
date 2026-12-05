@@ -1,16 +1,11 @@
-import type { AssistantEvent, OpenWorkspace } from '../src/core/assistant'
-import {
-  inMemoryStore,
-  ownAssistantApi,
-  type ConversationStore,
-  type Engine,
-  type EngineEvent,
-} from '../src/server/assistantApi.server'
-import { readAssistantEvents } from '../src/clients/assistantEvents'
+import type { ModelMessage } from '../src/server/askModel'
 import { allOff } from '../src/server/devSwitches.server'
 import { documents } from '../src/server/documents'
-import type { ModelMessage } from '../src/server/askModel'
-import { modelEngine } from '../src/server/modelReply.server'
+import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from '../src/server/engine'
+import type { ModelTurn } from '../src/server/modelInput'
+import { modelEngine } from '../src/server/modelEngine.server'
+import { scriptEngine } from '../src/server/scriptEngine.server'
+import { findDocuments } from '../src/server/search.server'
 import { openAiChat } from '../src/infrastructure/openAiChat'
 
 // One Question of the kept set, with its rules: the tools the model should use to answer it, none if it needs none,
@@ -40,9 +35,10 @@ export type Answer = {
 // How one model answered the kept Questions, round after round.
 export type Comparison = { model: string; answers: Answer[] }
 
-// Asks the model in Ollama, at this address, each Conversation's Questions through the app's own Assistant API with
-// the model Engine, asking Ollama through the OpenAI chat Adapter, as the app does, and scores each answer; then again, in new Conversations, for each round. A Reply
-// still going after `longest` milliseconds (2 minutes, unless it says otherwise) is stopped, as the user would.
+// Asks the model in Ollama, at this address, each Conversation's Questions, driving the model Engine directly, asking
+// Ollama through the OpenAI chat Adapter, as the app does, and scores each answer; then again, in new Conversations,
+// for each round. A scripted Question is answered by the scripted Engine. A Reply still going after `longest`
+// milliseconds (2 minutes, unless it says otherwise) is stopped, as the user would.
 export async function comparedModel({
   url,
   model,
@@ -59,14 +55,18 @@ export async function comparedModel({
   onAnswer?: (answer: Answer, round: number) => void
 }): Promise<Comparison> {
   const engine = modelEngine(openAiChat({ name: 'Ollama', url: `${url.replace(/\/+$/, '')}/v1`, model }))
-  const store = inMemoryStore()
+  // No Dev switch changes what the comparison sees, even one left on in the switches file.
+  const script = scriptEngine({ switches: () => allOff })
   const answers: Answer[] = []
   for (let round = 1; round <= rounds; round++)
     for (const conversation of conversations) {
-      let asked: Asked = {}
+      let asked: Asked = { turns: [], workspace: {} }
       for (const question of conversation) {
-        const reply = await replyTo(question.question, asked, longest, question.scripted ? undefined : engine, store)
-        asked = { conversation: reply.conversation ?? asked.conversation, workspace: reply.workspace ?? asked.workspace }
+        const reply = await replyTo(question.question, asked, longest, question.scripted ? script : engine)
+        asked = {
+          turns: reply.failed === undefined ? [...asked.turns, reply.turn] : asked.turns,
+          workspace: reply.workspace ?? asked.workspace,
+        }
         if (question.scripted) continue
         const answer = scored(question, reply)
         answers.push(answer)
@@ -76,11 +76,13 @@ export async function comparedModel({
   return { model, answers }
 }
 
-// Where a Question is asked: its Conversation, if it has one yet, and the Workspace it carries.
-type Asked = { conversation?: string; workspace?: OpenWorkspace }
+// Where a Question is asked: after these Turns of its Conversation, with the Workspace as they left it.
+type Asked = { turns: ModelTurn[]; workspace: WorkspaceSnapshot }
 
 // What a Question's Reply did, as the comparison saw it.
-type Reply = Asked & {
+type Reply = {
+  turn: ModelTurn
+  workspace?: WorkspaceSnapshot
   text: string
   calls: string[][]
   firstWords?: number
@@ -89,49 +91,41 @@ type Reply = Asked & {
   failed?: string
 }
 
-// The Reply to this Question, asked in this Conversation with this Workspace, from the Engine, or the script without
-// one, stopped if it takes longer than `longest` milliseconds: its text, the tools the model called, the Workspace it
-// leaves, and how long it took, or why it failed.
-async function replyTo(
-  question: string,
-  { conversation, workspace }: Asked,
-  longest: number,
-  engine: Engine | undefined,
-  store: ConversationStore,
-): Promise<Reply> {
-  let messages: ModelMessage[] = []
-  const watched: Engine | undefined = engine && (async (reply) => kept(await engine(reply), (said) => (messages = said)))
+// The Reply to this Question, asked after these Turns with this Workspace, from the Engine, stopped if it takes longer
+// than `longest` milliseconds: its Turn, its text, the tools the model called, the Workspace it leaves, and how long it
+// took, or why it failed. The Engine's tools search the fixture documents, and show a search in the Workspace.
+async function replyTo(question: string, { turns, workspace }: Asked, longest: number, engine: Engine): Promise<Reply> {
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), longest)
   const sent = performance.now()
   const since = () => performance.now() - sent
-  const events: { event: AssistantEvent; at: number }[] = []
+  const events: { event: EngineEvent; at: number }[] = []
+  const find = (query: string) => findDocuments(query, { documents, switches: allOff }).documents
+  let version = workspace.version ?? 0
+  const tools = replyTools({
+    find,
+    show: (found) => ({ type: 'workspace.update', id: 'compared', version: (version += 1), ...found }),
+  })
   let failed: string | undefined
   try {
-    const request = new Request('http://localhost/api/assistant/questions', {
-      method: 'POST',
-      body: JSON.stringify({ question, conversation, workspace }),
-      signal: stop.signal,
-    })
-    // No Dev switch changes what the comparison sees, even one left on in the switches file.
-    const api = ownAssistantApi({ engine: watched, documents, switches: () => allOff, store })
-    const response = await api.ask(request)
-    if (!response.ok) failed = await response.text()
-    else for await (const event of readAssistantEvents(response.body!)) events.push({ event, at: since() })
-    if (!failed && !events.some(({ event }) => event.type === 'message.end')) failed = 'The Reply did not end'
+    for await (const event of await engine({ question, turns, workspace, tools, signal: stop.signal }))
+      events.push({ event, at: since() })
+    if (!events.some(({ event }) => event.type === 'message.end')) failed = 'The Reply did not end'
   } catch (error) {
     failed = error instanceof Error ? error.message : String(error)
   } finally {
     clearTimeout(timer)
   }
   if (stop.signal.aborted) failed = `Stopped: no Reply after ${(longest / 1000).toFixed(1)} s`
+  const text = events.map(({ event }) => (event.type === 'text.delta' ? event.text : '')).join('')
+  const messages = events.flatMap(({ event }) => (event.type === 'model.messages' ? event.messages : []))
   return {
-    conversation: events.flatMap(({ event }) => (event.type === 'conversation.start' ? [event.id] : [])).at(0),
+    turn: { question, parts: [{ type: 'text', text }], ...(messages.length > 0 && { messages }) },
     workspace: events
-      .flatMap(({ event: { type, ...shown } }) => (type === 'workspace.update' ? [shown as OpenWorkspace] : []))
+      .flatMap(({ event: { type, ...shown } }) => (type === 'workspace.update' ? [shown as WorkspaceSnapshot] : []))
       .at(-1),
-    text: events.map(({ event }) => (event.type === 'text.delta' ? event.text : '')).join(''),
-    calls: messages.flatMap((message) =>
+    text,
+    calls: messages.flatMap((message: ModelMessage) =>
       message.role === 'assistant'
         ? (message.toolCalls ?? []).map(({ name, arguments: args }) => [name, JSON.stringify(args.query ?? args)])
         : [],
@@ -142,17 +136,9 @@ async function replyTo(
   }
 }
 
-// The Engine's Events, passed on, with the model's own messages for the Turn given to `keep` as they pass.
-async function* kept(events: AsyncIterable<EngineEvent>, keep: (messages: ModelMessage[]) => void) {
-  for await (const event of events) {
-    if (event.type === 'model.messages') keep(event.messages)
-    yield event
-  }
-}
-
 // When a Reply's first words came, and how fast it streamed: the characters of Thinking and text that came after the
 // first of each stretch the model wrote without a tool between, per second of those stretches.
-function timing(events: { event: AssistantEvent; at: number }[]): { firstWords?: number; streaming?: number } {
+function timing(events: { event: EngineEvent; at: number }[]): { firstWords?: number; streaming?: number } {
   const written = (type: string) => type === 'text.delta' || type === 'thinking.delta'
   const tool = (type: string) => type === 'step.start' || type.startsWith('workspace.')
   const stretches: { at: number; length: number }[][] = [[]]

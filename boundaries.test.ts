@@ -64,6 +64,11 @@ const allowedTree = {
   'e2e/search.spec.ts':
     "import { expect, test } from '@playwright/test'\nimport { home } from './urls'\ntest('searches', async ({ page }) => { await page.goto(home); await expect(page).toHaveTitle('x') })\n",
   'e2e/urls.ts': "export const home = '/'\n",
+  'src/infrastructure/fakeChat.ts': "export const fakeChat = () => 'Hello.'\n",
+  'model-comparison/comparison.ts':
+    "import { searchOnServer } from '../src/server/search'\nexport const compared = (q: string) => searchOnServer(q)\n",
+  'model-comparison/comparison.test.ts':
+    "import { expect, it } from 'vitest'\nimport { fakeChat } from '../src/infrastructure/fakeChat'\nimport { compared } from './comparison'\nit('compares', () => expect(compared(fakeChat())).toBeDefined())\n",
 }
 
 describe('task boundaries', () => {
@@ -386,6 +391,20 @@ describe('task boundaries', () => {
     expect(passed).toBe(false)
     expect(output).toContain('error the end-to-end suite may not import the app: e2e/search.spec.ts → src/core/search.ts')
     expect(output).toContain('the end-to-end suite may import nothing from the app')
+  })
+
+  it('fails when the model comparison imports from the app but the server and infrastructure, saying it drives an Engine directly', () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'model-comparison/comparison.ts':
+        "import type { Query } from '../src/core/search'\nimport { searchOnServer } from '../src/server/search'\nexport const compared = (q: Query) => searchOnServer(q)\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain(
+      'error the model comparison may import only the server and infrastructure: model-comparison/comparison.ts → src/core/search.ts',
+    )
+    expect(output).toContain('it drives an Engine directly')
   })
 })
 
