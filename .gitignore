@@ -158,3 +158,14 @@ vite.config.ts.timestamp-*
 
 # Agentic Local/Temp Output
 .scratch/
+# UI Factory generated and build output
+.tanstack/
+storybook-static/
+__screenshots__/
+*storybook.log
+
+# Agent worktrees
+.claude/worktrees/
+
+# Makes every search fail in dev (see src/features/search.server.ts)
+.search-fails

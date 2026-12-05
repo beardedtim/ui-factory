@@ -48,9 +48,10 @@ Then it fails and says pages may import only widgets
   - core: nothing of ours, and no React
   - features: core
   - hooks: features, and types from core
-  - components: nothing of ours (Chakra only)
-  - widgets: hooks, components
-  - pages: widgets
+  - components: types from core (Chakra only otherwise)
+  - widgets: hooks, components, and types from core
+  - pages: widgets, and types from core
   - app: anything
-- Every layer may import from inside its own folder.
+- Every layer may import from inside its own folder, and may `import type` from core (core is the shared
+  domain vocabulary). Value imports from core are allowed only where listed.
 - Components are pure presentation: they take props only.

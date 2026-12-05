@@ -58,3 +58,4 @@ Then the components layer counts as touched
   stories for components and widgets.
 - Layers are mapped from the path prefix (`src/<layer>/`).
 - `task check` is the single command that says whether a change is OK. Future CI calls it.
+- `task check` also always runs the repo-root tooling tests (the boundaries and check tests), whatever changed.

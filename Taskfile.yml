@@ -1,0 +1,67 @@
+version: '3'
+
+tasks:
+  dev:
+    desc: Start the app at http://localhost:3000
+    cmd: pnpm dev
+
+  test:
+    desc: Run the Vitest tests and the Storybook stories
+    cmd: pnpm test
+
+  lint:
+    desc: Type-check and lint the code
+    cmd: pnpm lint
+
+  boundaries:
+    desc: Check that each layer imports only what it is allowed to (rules in .dependency-cruiser.cjs)
+    cmd: pnpm boundaries
+
+  check:
+    desc: Say whether a change is OK (lint, boundaries, then each touched layer)
+    vars:
+      # Where this branch left main; fails the task if there is no main
+      BASE:
+        sh: git merge-base main HEAD
+      # Layers with a file changed since BASE, committed or not (src/<layer>/... → <layer>)
+      TOUCHED:
+        sh: |
+          { git -c core.quotePath=false diff --name-only --no-renames {{.BASE}}
+            git -c core.quotePath=false ls-files --others --exclude-standard; } \
+            | sed -n 's|^src/\([^/]*\)/.*|\1|p' | sort -u
+    cmds:
+      - task: lint
+      - task: boundaries
+      - pnpm vitest run --project unit --exclude 'src/**'
+      - cmd: "echo '{{if .TOUCHED}}Touched layers: {{.TOUCHED | catLines | trim}}{{else}}No layers touched{{end}}'"
+        silent: true
+      - for: { var: TOUCHED }
+        task: check:{{.ITEM}}
+
+  check:core:
+    desc: Check the core layer (its Vitest tests)
+    cmd: pnpm vitest run --project unit --passWithNoTests src/core
+
+  check:features:
+    desc: Check the features layer (its Vitest tests)
+    cmd: pnpm vitest run --project unit --passWithNoTests src/features
+
+  check:hooks:
+    desc: Check the hooks layer (its Vitest tests)
+    cmd: pnpm vitest run --project unit --passWithNoTests src/hooks
+
+  check:components:
+    desc: Check the components layer (its Storybook stories)
+    cmd: pnpm vitest run --project storybook --passWithNoTests src/components
+
+  check:widgets:
+    desc: Check the widgets layer (its Storybook stories)
+    cmd: pnpm vitest run --project storybook --passWithNoTests src/widgets
+
+  check:pages:
+    desc: Check the pages layer (its Vitest tests and stories)
+    cmd: pnpm vitest run --passWithNoTests src/pages
+
+  check:app:
+    desc: Check the app layer (its Vitest tests and stories)
+    cmd: pnpm vitest run --passWithNoTests src/app
