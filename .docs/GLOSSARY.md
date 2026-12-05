@@ -44,10 +44,32 @@ What the user sends the assistant: plain text.
 _Avoid_: prompt, user message, query (a **Query** is what a **Search session** searches for)
 
 **Reply**:
-What the assistant answers a **Question** with, formatted (headings, lists, code, tables, links), and shown as it is
-written. The user may stop it, which leaves it _stopped_ where it was; one whose stream breaks before it is complete is
-_interrupted_, and the user may ask the **Question** again.
+What the assistant answers a **Question** with: a **Timeline** of formatted text (headings, lists, code, tables,
+links), **Steps** and **Thinking**, shown as it is written. The user may stop it, which leaves it _stopped_ where it
+was; one whose stream breaks before it is complete is _interrupted_, and the user may ask the **Question** again.
 _Avoid_: response, answer, assistant message
+
+**Timeline**:
+The parts of a **Reply**, its text, its **Steps** and its **Thinking**, in the order they happened.
+_Avoid_: transcript, message parts
+
+**Step**:
+One thing the assistant does to answer, such as a lookup, shown in the **Reply**'s **Timeline** as one line, worded by
+the **Assistant API**: running, done with what it found, or failed. The user can look inside a done **Step** to see
+what it found.
+_Avoid_: tool call, action, activity
+
+**Lookup**:
+The assistant searching the documents for itself, to answer from what it finds: a **Step** in the **Reply**, which never
+changes the **Workspace**. Showing a search is the other way the assistant searches: it opens Search in the
+**Workspace**, for the user to see, at most once per **Reply**.
+_Avoid_: tool call, retrieval, search (for a **Lookup**)
+
+**Thinking**:
+What the assistant thinks before and between the other parts of its **Reply**, shown in the **Timeline** as plain text
+while it is written, then folded away as "Thought" for the user to open and read again. A **Reply** may have none, or
+several. Not the wait before a **Reply** begins, when the chat says only that the assistant is thinking.
+_Avoid_: reasoning, chain of thought
 
 **Workspace**:
 The panel beside the chat where the assistant shows what it is working on, in one **Widget**, which the user can
@@ -78,10 +100,16 @@ _Avoid_: context, workspace state (for what a **Question** carries)
 
 **Assistant API**:
 The one HTTP API the **Assistant** talks to, at a configured base URL: it takes a **Question** and sends the **Reply**
-back as **Events**. By default it is the app's own scripted mock assistant.
+back as **Events**. By default it is the app's own, which keeps the **Conversations** and whose **Engine** writes the
+**Replies**.
 _Avoid_: backend, LLM API, chat endpoint
 
+**Engine**:
+What writes the assistant's **Replies** behind the app's own **Assistant API**, from the **Question**, the **Turns**
+before it and the **Context snapshot**: its script, or a real model, which may make **Lookups** and show a search.
+_Avoid_: backend, provider, LLM
+
 **Event**:
-One message in the stream the **Assistant API** sends back for a **Question**, such as more text for the **Reply** or
-the new state of the **Widget** in the **Workspace**.
+One message in the stream the **Assistant API** sends back for a **Question**, such as more text or **Thinking** for the
+**Reply**, a **Step** starting or ending, or the new state of the **Widget** in the **Workspace**.
 _Avoid_: chunk, token, message

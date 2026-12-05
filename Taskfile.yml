@@ -13,6 +13,10 @@ tasks:
     desc: Run the end-to-end suite in a browser (starts its own dev servers; specs in e2e/)
     cmd: pnpm e2e
 
+  compare-models:
+    desc: Compare the models in Ollama as the assistant's model (needs Ollama; `-- model ...` for only those; ROUNDS=1 for fewer)
+    cmd: node model-comparison/compare.mjs {{.CLI_ARGS}}
+
   lint:
     desc: Type-check and lint the code
     cmd: pnpm lint

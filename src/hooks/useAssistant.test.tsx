@@ -2,10 +2,13 @@
 import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ask, AssistantEvent, EditWorkspace } from '../core/assistant'
+import type { Ask, AssistantEvent, EditWorkspace, ReplyPart } from '../core/assistant'
 import type { Document } from '../core/search'
 import { AssistantSession, useAssistant, WorkspaceSearchSession } from './useAssistant'
 import { useSearch } from './useSearch'
+
+// A part of a Reply that is text.
+const said = (text: string): ReplyPart => ({ type: 'text', text })
 
 const reply = 'I can search the documents for you. Try "search for policy".'
 
@@ -59,10 +62,10 @@ describe('useAssistant', () => {
     const session = renderSession(ask)
 
     act(() => session.current.ask('hello'))
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply: '', status: 'thinking' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [], status: 'waiting' }])
 
     await act(async () => answer())
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply, status: 'answered' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
     expect(ask.mock.calls).toEqual([['hello', undefined, undefined, expect.any(AbortSignal)]])
   })
 
@@ -94,8 +97,8 @@ describe('useAssistant', () => {
     await act(async () => session.current.ask('hi again'))
 
     expect(session.current.conversation).toEqual([
-      { question: 'hello', reply, status: 'answered' },
-      { question: 'hi again', reply, status: 'answered' },
+      { question: 'hello', parts: [said(reply)], status: 'answered' },
+      { question: 'hi again', parts: [said(reply)], status: 'answered' },
     ])
   })
 
@@ -107,10 +110,10 @@ describe('useAssistant', () => {
     const session = renderSession(ask)
 
     await act(async () => session.current.ask('hello'))
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply: '', status: 'failed' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [], status: 'failed' }])
 
     await act(async () => session.current.retry())
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply, status: 'answered' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
     expect(ask.mock.calls).toEqual([
       ['hello', undefined, undefined, expect.any(AbortSignal)],
       ['hello', undefined, undefined, expect.any(AbortSignal)],
@@ -130,10 +133,10 @@ describe('useAssistant', () => {
     act(() => session.current.ask('hi again'))
 
     await act(async () => closeFirst())
-    expect(session.current.conversation.at(-1)).toEqual({ question: 'hi again', reply: '', status: 'thinking' })
+    expect(session.current.conversation.at(-1)).toEqual({ question: 'hi again', parts: [], status: 'waiting' })
 
     await act(async () => next.answer())
-    expect(session.current.conversation.at(-1)).toEqual({ question: 'hi again', reply, status: 'answered' })
+    expect(session.current.conversation.at(-1)).toEqual({ question: 'hi again', parts: [said(reply)], status: 'answered' })
   })
 
   it('starts with nothing in the Workspace', () => {
@@ -158,7 +161,7 @@ describe('useAssistant', () => {
       results: [leavePolicy],
     })
     expect(session.current.conversation).toEqual([
-      { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
   })
 
@@ -177,7 +180,7 @@ describe('useAssistant', () => {
     await act(async () => session.current.ask('show a chart'))
 
     expect(session.current.workspace).toBe(before)
-    expect(session.current.conversation.at(-1)).toEqual({ question: 'show a chart', reply: 'Done.', status: 'answered' })
+    expect(session.current.conversation.at(-1)).toEqual({ question: 'show a chart', parts: [said('Done.')], status: 'answered' })
   })
 
   it('a new conversation gets its own address: the first question goes in no Conversation, and the session tells of the one the API made', async () => {
@@ -202,8 +205,8 @@ describe('useAssistant', () => {
       ['hi again', undefined, 'c1', expect.any(AbortSignal)],
     ])
     expect(session.current.conversation).toEqual([
-      { question: 'hello', reply, status: 'answered' },
-      { question: 'hi again', reply, status: 'answered' },
+      { question: 'hello', parts: [said(reply)], status: 'answered' },
+      { question: 'hi again', parts: [said(reply)], status: 'answered' },
     ])
   })
 
@@ -217,7 +220,7 @@ describe('useAssistant', () => {
         from={{
           id: 'c1',
           title: 'search for policy',
-          turns: [{ question: 'search for policy', reply: 'I found 1 document for "policy".' }],
+          turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 1 document for "policy".' }] }],
           workspace: policy,
         }}
       >
@@ -227,7 +230,7 @@ describe('useAssistant', () => {
     const session = renderHook(() => useAssistant(), { wrapper }).result
 
     expect(session.current.conversation).toEqual([
-      { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
     expect(session.current.workspace).toEqual(policy)
 
@@ -255,10 +258,10 @@ describe('useAssistant', () => {
     const session = renderSession(ask)
 
     await act(async () => session.current.ask('hello'))
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply: 'I can search ', status: 'replying' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'replying' }])
 
     await act(async () => rest())
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply, status: 'answered' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
   })
 
   it('stopping a reply: keeps the Reply where it was, marked stopped, and cancels the request', async () => {
@@ -269,7 +272,7 @@ describe('useAssistant', () => {
     act(() => session.current.stop())
     await act(async () => rest())
 
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply: 'I can search ', status: 'stopped' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'stopped' }])
     expect(ask.mock.calls[0][3]?.aborted).toBe(true)
   })
 
@@ -280,7 +283,7 @@ describe('useAssistant', () => {
 
     act(() => session.current.stop())
 
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply: '', status: 'stopped' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [], status: 'stopped' }])
     expect(ask.mock.calls[0][3]?.aborted).toBe(true)
   })
 
@@ -294,8 +297,8 @@ describe('useAssistant', () => {
     await act(async () => rest())
 
     expect(session.current.conversation).toEqual([
-      { question: 'hello', reply: 'I can search ', status: 'stopped' },
-      { question: 'hi again', reply, status: 'answered' },
+      { question: 'hello', parts: [said('I can search ')], status: 'stopped' },
+      { question: 'hi again', parts: [said(reply)], status: 'answered' },
     ])
   })
 
@@ -306,12 +309,12 @@ describe('useAssistant', () => {
 
     await act(async () => dropping.drop())
     expect(session.current.conversation).toEqual([
-      { question: 'hello', reply: 'I can search ', status: 'interrupted' },
+      { question: 'hello', parts: [said('I can search ')], status: 'interrupted' },
     ])
 
     dropping.ask.mockImplementation(answering())
     await act(async () => session.current.retry())
-    expect(session.current.conversation).toEqual([{ question: 'hello', reply, status: 'answered' }])
+    expect(session.current.conversation).toEqual([{ question: 'hello', parts: [said(reply)], status: 'answered' }])
     expect(dropping.ask.mock.calls.map(([question]) => question)).toEqual(['hello', 'hello'])
   })
 })

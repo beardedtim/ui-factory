@@ -1,5 +1,5 @@
 // A dev server the suite runs against: its Manifest (the FEATURES env var), and where its Assistant API is (the
-// ASSISTANT_API_URL env var; this app's mock assistant if unset).
+// ASSISTANT_API_URL env var; this app's own if unset).
 export type Server = { url: string; features: string; assistantApiUrl?: string }
 
 // The dev servers the suite runs against; started by playwright.config.ts.

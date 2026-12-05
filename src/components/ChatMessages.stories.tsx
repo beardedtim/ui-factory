@@ -1,14 +1,17 @@
 import { Box } from '@chakra-ui/react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
-import type { Turn } from '../core/assistant'
+import type { ReplyPart, Step, Turn } from '../core/assistant'
 import { ChatMessages } from './ChatMessages'
 
 const meta = { component: ChatMessages, args: { onRetry: fn() } } satisfies Meta<typeof ChatMessages>
 export default meta
 
+// A part of a Reply that is text.
+const said = (text: string): ReplyPart => ({ type: 'text', text })
+
 const reply = 'I can search the documents for you. Try "search for policy".'
-const hello: Turn = { question: 'hello', reply, status: 'answered' }
+const hello: Turn = { question: 'hello', parts: [said(reply)], status: 'answered' }
 
 export const ShowsQuestionsOnTheRightAndRepliesOnTheLeft: StoryObj<typeof meta> = {
   args: { conversation: [hello] },
@@ -24,7 +27,7 @@ export const ShowsQuestionsOnTheRightAndRepliesOnTheLeft: StoryObj<typeof meta> 
 }
 
 export const ShowsEveryTurnInOrder: StoryObj<typeof meta> = {
-  args: { conversation: [hello, { question: 'hi again', reply, status: 'answered' }] },
+  args: { conversation: [hello, { question: 'hi again', parts: [said(reply)], status: 'answered' }] },
   play: async ({ canvas }) => {
     const messages = canvas.getAllByRole('listitem').map((message) => message.textContent)
     await expect(messages).toEqual(['hello', reply, 'hi again', reply])
@@ -32,7 +35,7 @@ export const ShowsEveryTurnInOrder: StoryObj<typeof meta> = {
 }
 
 export const SaysTheAssistantIsThinking: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'hello', reply: '', status: 'thinking' }] },
+  args: { conversation: [{ question: 'hello', parts: [], status: 'waiting' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveTextContent('Assistant is thinking…')
     await expect(canvas.getAllByRole('listitem').map((message) => message.textContent)).toEqual(['hello'])
@@ -48,7 +51,7 @@ export const SaysNothingWhenNoReplyIsPending: StoryObj<typeof meta> = {
 }
 
 export const SaysWhenTheAssistantFailedAndOffersRetry: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'hello', reply: '', status: 'failed' }] },
+  args: { conversation: [{ question: 'hello', parts: [], status: 'failed' }] },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getAllByRole('listitem').map((message) => message.textContent)).toEqual(['hello'])
     await expect(canvas.getByText('Something went wrong, try again')).toBeVisible()
@@ -60,7 +63,7 @@ export const SaysWhenTheAssistantFailedAndOffersRetry: StoryObj<typeof meta> = {
 }
 
 export const TextStreamsIn: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'hello', reply: 'I can search ', status: 'replying' }] },
+  args: { conversation: [{ question: 'hello', parts: [said('I can search ')], status: 'replying' }] },
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem').map((message) => message.textContent)).toEqual([
       'hello',
@@ -72,7 +75,7 @@ export const TextStreamsIn: StoryObj<typeof meta> = {
 }
 
 export const MarksAStoppedReply: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'hello', reply: 'I can search ', status: 'stopped' }] },
+  args: { conversation: [{ question: 'hello', parts: [said('I can search ')], status: 'stopped' }] },
   play: async ({ canvas }) => {
     const [, answer] = canvas.getAllByRole('listitem')
     await expect(answer).toHaveTextContent('I can search')
@@ -82,7 +85,7 @@ export const MarksAStoppedReply: StoryObj<typeof meta> = {
 }
 
 export const MarksAnInterruptedReplyAndOffersRetry: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'hello', reply: 'I can search the documents for ', status: 'interrupted' }] },
+  args: { conversation: [{ question: 'hello', parts: [said('I can search the documents for ')], status: 'interrupted' }] },
   play: async ({ args, canvas, userEvent }) => {
     const [, answer] = canvas.getAllByRole('listitem')
     await expect(answer).toHaveTextContent('I can search the documents for')
@@ -97,7 +100,7 @@ export const MarksAnInterruptedReplyAndOffersRetry: StoryObj<typeof meta> = {
 
 const many: Turn[] = Array.from({ length: 20 }, (_, index) => ({
   question: `question ${index + 1}`,
-  reply,
+  parts: [said(reply)],
   status: 'answered',
 }))
 
@@ -143,7 +146,7 @@ const formatting = [
 ].join('\n')
 
 export const FormatsAReply: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: 'show me formatting', reply: formatting, status: 'answered' }] },
+  args: { conversation: [{ question: 'show me formatting', parts: [said(formatting)], status: 'answered' }] },
   play: async ({ canvas }) => {
     const answer = within(canvas.getAllByRole('listitem')[1])
     await expect(answer.getByRole('heading', { level: 1, name: 'Formatting sample' })).toBeVisible()
@@ -176,7 +179,7 @@ export const FormatsAReply: StoryObj<typeof meta> = {
 
 export const LinksOpenInANewTab: StoryObj<typeof meta> = {
   args: {
-    conversation: [{ question: 'link?', reply: 'See [the help](https://commonmark.org/help/).', status: 'answered' }],
+    conversation: [{ question: 'link?', parts: [said('See [the help](https://commonmark.org/help/).')], status: 'answered' }],
   },
   play: async ({ canvas }) => {
     const link = canvas.getByRole('link', { name: 'the help' })
@@ -188,7 +191,7 @@ export const LinksOpenInANewTab: StoryObj<typeof meta> = {
 export const RawHtmlIsNotRun: StoryObj<typeof meta> = {
   args: {
     conversation: [
-      { question: 'show me html', reply: 'Here is some HTML: <b>bold</b><script>alert(1)</script>', status: 'answered' },
+      { question: 'show me html', parts: [said('Here is some HTML: <b>bold</b><script>alert(1)</script>')], status: 'answered' },
     ],
   },
   play: async ({ canvas }) => {
@@ -202,9 +205,9 @@ export const RawHtmlIsNotRun: StoryObj<typeof meta> = {
 export const FormatsAReplyWhileItStreams: StoryObj<typeof meta> = {
   args: {
     conversation: [
-      { question: 'show me formatting', reply: '# Formatting sample\n\nHere is **bold te', status: 'replying' },
-      { question: 'and a table', reply: 'A table:\n\n| Element | Written as |\n| --- |', status: 'replying' },
-      { question: 'and a table under a line', reply: 'A table:\n| Element | Written as |\n| --- |', status: 'replying' },
+      { question: 'show me formatting', parts: [said('# Formatting sample\n\nHere is **bold te')], status: 'replying' },
+      { question: 'and a table', parts: [said('A table:\n\n| Element | Written as |\n| --- |')], status: 'replying' },
+      { question: 'and a table under a line', parts: [said('A table:\n| Element | Written as |\n| --- |')], status: 'replying' },
     ],
   },
   play: async ({ canvas }) => {
@@ -225,7 +228,7 @@ export const ImagesAndScriptLinksAreNotFollowed: StoryObj<typeof meta> = {
     conversation: [
       {
         question: 'show me an image',
-        reply: 'Here: ![a tracker](https://example.com/t.png) and [a script](javascript:alert(1)).',
+        parts: [said('Here: ![a tracker](https://example.com/t.png) and [a script](javascript:alert(1)).')],
         status: 'answered',
       },
     ],
@@ -239,10 +242,254 @@ export const ImagesAndScriptLinksAreNotFollowed: StoryObj<typeof meta> = {
 }
 
 export const TheUsersOwnMessagesShowAsTyped: StoryObj<typeof meta> = {
-  args: { conversation: [{ question: '**not bold**', reply: '', status: 'thinking' }] },
+  args: { conversation: [{ question: '**not bold**', parts: [], status: 'waiting' }] },
   play: async ({ canvas }) => {
     const [question] = canvas.getAllByRole('listitem')
     await expect(question).toHaveTextContent('**not bold**')
     await expect(within(question).queryByRole('strong')).toBeNull()
+  },
+}
+
+const searching: Step = { type: 'step', id: 's1', title: 'Searching for "policy"', status: 'running' }
+const searched: Step = {
+  type: 'step',
+  id: 's1',
+  title: 'Searched for "policy" · 5 documents',
+  detail: ['Annual Leave Policy', 'Remote Working Policy', 'Expenses Policy', 'Travel Guidelines', 'Data Protection Policy'],
+  status: 'done',
+}
+
+export const AStepShowsWithASpinnerWhileItRuns: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'research policy', parts: [said('Let me look that up.'), searching], status: 'replying' }] },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    const step = within(answer).getByRole('group', { name: 'Searching for "policy"' })
+    await expect(step).toBeVisible()
+    await expect(within(step).getByRole('status', { name: 'Running' })).toBeVisible()
+  },
+}
+
+export const ADoneStepShowsWhatItDidWithoutASpinner: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'research policy', parts: [searched], status: 'replying' }] },
+  play: async ({ canvas }) => {
+    const step = canvas.getByRole('group', { name: 'Searched for "policy" · 5 documents' })
+    await expect(within(step).queryByRole('status', { name: 'Running' })).toBeNull()
+    await expect(within(step).getByRole('button', { name: 'Searched for "policy" · 5 documents' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await expect(within(step).queryByText('Annual Leave Policy')).toBeNull()
+  },
+}
+
+export const StepsAndTextShowInTheOrderTheyCame: StoryObj<typeof meta> = {
+  args: {
+    conversation: [
+      {
+        question: 'research policy',
+        parts: [
+          said('Let me look that up.'),
+          searched,
+          { type: 'step', id: 's2', title: 'Read "Annual Leave Policy"', detail: ['How many days off.'], status: 'done' },
+          said('I found **5 documents**.'),
+        ],
+        status: 'answered',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    const lookThatUp = within(answer).getByText('Let me look that up.')
+    const search = within(answer).getByRole('group', { name: 'Searched for "policy" · 5 documents' })
+    const read = within(answer).getByRole('group', { name: 'Read "Annual Leave Policy"' })
+    const found = within(answer).getByText('5 documents')
+    const top = (element: HTMLElement) => element.getBoundingClientRect().top
+    await expect(top(search)).toBeGreaterThan(top(lookThatUp))
+    await expect(top(read)).toBeGreaterThan(top(search))
+    await expect(top(found)).toBeGreaterThan(top(read))
+    await expect(found.tagName).toBe('STRONG')
+  },
+}
+
+export const LookingInsideAStep: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'research policy', parts: [searched], status: 'answered' }] },
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole('button', { name: 'Searched for "policy" · 5 documents' })
+
+    await userEvent.click(toggle)
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const found = canvas.getByRole('list', { name: 'Searched for "policy" · 5 documents' })
+    await expect(within(found).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Annual Leave Policy',
+      'Remote Working Policy',
+      'Expenses Policy',
+      'Travel Guidelines',
+      'Data Protection Policy',
+    ])
+
+    await userEvent.click(toggle)
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText('Annual Leave Policy')).toBeNull()
+  },
+}
+
+export const AStepThatFoundNothingSaysSoInside: StoryObj<typeof meta> = {
+  args: {
+    conversation: [
+      {
+        question: 'research zzzz',
+        parts: [{ type: 'step', id: 's1', title: 'Searched for "zzzz" · no documents', detail: [], status: 'done' }],
+        status: 'answered',
+      },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Searched for "zzzz" · no documents' }))
+
+    await expect(canvas.getByText('Nothing found')).toBeVisible()
+  },
+}
+
+export const AFailedStepIsMarkedFailed: StoryObj<typeof meta> = {
+  args: {
+    conversation: [
+      {
+        question: 'research policy',
+        parts: [
+          { type: 'step', id: 's1', title: 'Search for "policy" failed', status: 'failed' },
+          said('I could not look up "policy".'),
+        ],
+        status: 'answered',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const step = canvas.getByRole('group', { name: 'Search for "policy" failed' })
+    await expect(within(step).getByLabelText('Failed')).toBeVisible()
+    await expect(within(step).queryByRole('status', { name: 'Running' })).toBeNull()
+    await expect(within(step).queryByRole('button')).toBeNull()
+  },
+}
+
+export const StoppedMidStepLeavesNoSpinner: StoryObj<typeof meta> = {
+  args: {
+    conversation: [
+      {
+        question: 'research policy',
+        parts: [said('Let me look that up.'), { ...searching, status: 'unfinished' }],
+        status: 'stopped',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    await expect(within(answer).getByRole('group', { name: 'Searching for "policy"' })).toBeVisible()
+    await expect(within(answer).queryByRole('status', { name: 'Running' })).toBeNull()
+    await expect(within(answer).getByText('Stopped')).toBeVisible()
+  },
+}
+
+const thinking = (text: string): ReplyPart => ({ type: 'thinking', text })
+const thoughts = 'The user wants me to think before I answer.'
+
+export const ThinkingStreamsOpenWithASpinner: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts)], status: 'replying' }] },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    const part = within(answer).getByRole('group', { name: 'Thinking…' })
+    await expect(within(part).getByRole('status', { name: 'Running' })).toBeVisible()
+    await expect(within(part).getByText(thoughts)).toBeVisible()
+  },
+}
+
+export const ThinkingCollapsesOnceTheReplyMovesOn: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts), searching], status: 'replying' }] },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    const part = within(answer).getByRole('group', { name: 'Thought' })
+    await expect(within(part).queryByRole('status', { name: 'Running' })).toBeNull()
+    await expect(within(part).getByRole('button', { name: 'Thought' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(within(answer).queryByText(thoughts)).toBeNull()
+  },
+}
+
+export const ThinkingCollapsesOnceTheReplyEnds: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts)], status: 'answered' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Thought' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText(thoughts)).toBeNull()
+  },
+}
+
+export const ReadingTheThinkingAfterwards: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts), said('Done.')], status: 'answered' }] },
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole('button', { name: 'Thought' })
+
+    await userEvent.click(toggle)
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getByText(thoughts)).toBeVisible()
+
+    await userEvent.click(toggle)
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText(thoughts)).toBeNull()
+  },
+}
+
+export const ThinkingShowsAsPlainText: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking('Is **this** a list?\n- no')], status: 'replying' }] },
+  play: async ({ canvas }) => {
+    const part = canvas.getByRole('group', { name: 'Thinking…' })
+    await expect(within(part).getByText(/Is \*\*this\*\* a list\?\s+- no/)).toBeVisible()
+    await expect(within(part).queryByRole('list')).toBeNull()
+  },
+}
+
+export const ThinkingAnywhereInTheTimeline: StoryObj<typeof meta> = {
+  args: {
+    conversation: [
+      {
+        question: 'think first',
+        parts: [thinking(thoughts), searched, said('I found 5.'), thinking('Which is closest?'), said('Annual Leave.')],
+        status: 'answered',
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    const [first, second] = within(answer).getAllByRole('group', { name: 'Thought' })
+    const search = within(answer).getByRole('group', { name: 'Searched for "policy" · 5 documents' })
+    const top = (element: HTMLElement) => element.getBoundingClientRect().top
+    await expect(top(search)).toBeGreaterThan(top(first))
+    await expect(top(within(answer).getByText('I found 5.'))).toBeGreaterThan(top(search))
+    await expect(top(second)).toBeGreaterThan(top(within(answer).getByText('I found 5.')))
+    await expect(top(within(answer).getByText('Annual Leave.'))).toBeGreaterThan(top(second))
+  },
+}
+
+export const StoppedWhileThinking: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts)], status: 'stopped' }] },
+  play: async ({ canvas, userEvent }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    await expect(within(answer).getByText('Stopped')).toBeVisible()
+    await expect(within(answer).queryByRole('status', { name: 'Running' })).toBeNull()
+
+    await userEvent.click(within(answer).getByRole('button', { name: 'Thought' }))
+
+    await expect(within(answer).getByText(thoughts)).toBeVisible()
+  },
+}
+
+export const InterruptedWhileThinking: StoryObj<typeof meta> = {
+  args: { conversation: [{ question: 'think first', parts: [thinking(thoughts)], status: 'interrupted' }] },
+  play: async ({ canvas }) => {
+    const [, answer] = canvas.getAllByRole('listitem')
+    await expect(within(answer).getByText('Response interrupted')).toBeVisible()
+    await expect(within(answer).queryByRole('status', { name: 'Running' })).toBeNull()
+    await expect(within(answer).getByRole('button', { name: 'Thought' })).toHaveAttribute('aria-expanded', 'false')
   },
 }

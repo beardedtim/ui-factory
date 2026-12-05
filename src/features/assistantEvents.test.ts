@@ -77,6 +77,30 @@ describe('readEvents', () => {
     expect(received).toEqual([{ type: 'workspace.proposal', id: 'w1', widget: 'search', query: 'report', results: [] }])
   })
 
+  it('reads the steps the assistant takes: their start, and their end, with what they found or that they failed', async () => {
+    const received = await all(
+      readEvents(
+        body(
+          'event: step.start\ndata: {"id":"s1","title":"Searching for \\"policy\\""}\n\n',
+          'event: step.end\ndata: {"id":"s1","title":"Searched for \\"policy\\" · 1 document","detail":["Expenses Policy"]}\n\n',
+          'event: step.end\ndata: {"id":"s2","title":"Search for \\"x\\" failed","failed":true}\n\n',
+        ),
+      ),
+    )
+
+    expect(received).toEqual([
+      { type: 'step.start', id: 's1', title: 'Searching for "policy"' },
+      { type: 'step.end', id: 's1', title: 'Searched for "policy" · 1 document', detail: ['Expenses Policy'] },
+      { type: 'step.end', id: 's2', title: 'Search for "x" failed', failed: true },
+    ])
+  })
+
+  it("reads the assistant's thinking, as it is written", async () => {
+    const received = await all(readEvents(body('event: thinking.delta\ndata: {"text":"I should look "}\n\n')))
+
+    expect(received).toEqual([{ type: 'thinking.delta', text: 'I should look ' }])
+  })
+
   it('ignores Event types it does not know, and comments', async () => {
     const received = await all(
       readEvents(

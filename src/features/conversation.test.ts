@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { AssistantEvent, Conversation } from '../core/assistant'
+import type { AssistantEvent, Conversation, ReplyPart } from '../core/assistant'
 import { ask, canAsk, canRetry, endsReply, kept, receive, replyPending, retry, stop, streamEnded } from './conversation'
 
 const reply = 'I can search the documents for you. Try "search for policy".'
 
-const answered: Conversation = [{ question: 'hello', reply, status: 'answered' }]
+// A part of a Reply that is text.
+const said = (text: string): ReplyPart => ({ type: 'text', text })
+
+const answered: Conversation = [{ question: 'hello', parts: [said(reply)], status: 'answered' }]
 
 // The Events of a complete Reply.
 const replyEvents: AssistantEvent[] = [
@@ -17,7 +20,7 @@ const receiveAll = (conversation: Conversation, events: AssistantEvent[]) => eve
 
 describe('asking a question', () => {
   it('adds the Question, with the assistant thinking about it', () => {
-    expect(ask([], 'hello')).toEqual([{ question: 'hello', reply: '', status: 'thinking' }])
+    expect(ask([], 'hello')).toEqual([{ question: 'hello', parts: [], status: 'waiting' }])
   })
 
   it('shows the Reply once it is complete', () => {
@@ -25,7 +28,7 @@ describe('asking a question', () => {
   })
 
   it('keeps the Question without spaces around it', () => {
-    expect(ask([], '  hello ')).toEqual([{ question: 'hello', reply: '', status: 'thinking' }])
+    expect(ask([], '  hello ')).toEqual([{ question: 'hello', parts: [], status: 'waiting' }])
   })
 })
 
@@ -34,8 +37,8 @@ describe('several questions', () => {
     const conversation = receiveAll(ask(answered, 'hi again'), replyEvents)
 
     expect(conversation).toEqual([
-      { question: 'hello', reply, status: 'answered' },
-      { question: 'hi again', reply, status: 'answered' },
+      { question: 'hello', parts: [said(reply)], status: 'answered' },
+      { question: 'hi again', parts: [said(reply)], status: 'answered' },
     ])
   })
 })
@@ -55,7 +58,7 @@ describe('canAsk', () => {
   })
 
   it('allows a new Question after a failure', () => {
-    expect(canAsk([{ question: 'hello', reply: '', status: 'failed' }], 'hi again')).toBe(true)
+    expect(canAsk([{ question: 'hello', parts: [], status: 'failed' }], 'hi again')).toBe(true)
   })
 })
 
@@ -63,11 +66,11 @@ describe('the assistant fails', () => {
   it('fails the Turn on an error Event, keeping the Question', () => {
     const conversation = receive(ask([], 'hello'), { type: 'error', message: 'Overloaded' })
 
-    expect(conversation).toEqual([{ question: 'hello', reply: '', status: 'failed' }])
+    expect(conversation).toEqual([{ question: 'hello', parts: [], status: 'failed' }])
   })
 
   it('nothing arrived: fails the Turn when the Events stop before the Reply begins', () => {
-    expect(streamEnded(ask([], 'hello'))).toEqual([{ question: 'hello', reply: '', status: 'failed' }])
+    expect(streamEnded(ask([], 'hello'))).toEqual([{ question: 'hello', parts: [], status: 'failed' }])
   })
 
   it('leaves a complete Reply alone when the Events stop', () => {
@@ -75,9 +78,9 @@ describe('the assistant fails', () => {
   })
 
   it('Retry asks the same Question again, without a second copy of it', () => {
-    const failed: Conversation = [{ question: 'hello', reply: 'I can', status: 'failed' }]
+    const failed: Conversation = [{ question: 'hello', parts: [said('I can')], status: 'failed' }]
 
-    expect(retry(failed)).toEqual([{ question: 'hello', reply: '', status: 'thinking' }])
+    expect(retry(failed)).toEqual([{ question: 'hello', parts: [], status: 'waiting' }])
   })
 })
 
@@ -88,9 +91,9 @@ describe('streaming replies', () => {
   ])
 
   it('text streams in: shows the Reply so far as each piece arrives, still replying', () => {
-    expect(replying).toEqual([{ question: 'hello', reply: 'I can search ', status: 'replying' }])
+    expect(replying).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'replying' }])
     expect(receive(replying, { type: 'text.delta', text: 'the documents for ' })).toEqual([
-      { question: 'hello', reply: 'I can search the documents for ', status: 'replying' },
+      { question: 'hello', parts: [said('I can search the documents for ')], status: 'replying' },
     ])
   })
 
@@ -104,14 +107,14 @@ describe('streaming replies', () => {
   it('stopping a reply: keeps the Reply where it was, marked stopped, and a new Question can be asked', () => {
     const stopped = stop(replying)
 
-    expect(stopped).toEqual([{ question: 'hello', reply: 'I can search ', status: 'stopped' }])
+    expect(stopped).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'stopped' }])
     expect(replyPending(stopped)).toBe(false)
     expect(canAsk(stopped, 'hi again')).toBe(true)
     expect(canRetry(stopped)).toBe(false)
   })
 
   it('stopping before the Reply begins: marks the Turn stopped', () => {
-    expect(stop(ask([], 'hello'))).toEqual([{ question: 'hello', reply: '', status: 'stopped' }])
+    expect(stop(ask([], 'hello'))).toEqual([{ question: 'hello', parts: [], status: 'stopped' }])
   })
 
   it('stopping leaves a complete Reply alone, and the Events stopping after it change nothing', () => {
@@ -122,20 +125,155 @@ describe('streaming replies', () => {
   it('the stream drops: keeps the partial Reply, marked interrupted, which Retry asks again', () => {
     const interrupted = streamEnded(replying)
 
-    expect(interrupted).toEqual([{ question: 'hello', reply: 'I can search ', status: 'interrupted' }])
+    expect(interrupted).toEqual([{ question: 'hello', parts: [said('I can search ')], status: 'interrupted' }])
     expect(canRetry(interrupted)).toBe(true)
-    expect(retry(interrupted)).toEqual([{ question: 'hello', reply: '', status: 'thinking' }])
+    expect(retry(interrupted)).toEqual([{ question: 'hello', parts: [], status: 'waiting' }])
   })
 
   it('an error Event after the Reply began: keeps the partial Reply, marked interrupted', () => {
     expect(receive(replying, { type: 'error', message: 'Overloaded' })).toEqual([
-      { question: 'hello', reply: 'I can search ', status: 'interrupted' },
+      { question: 'hello', parts: [said('I can search ')], status: 'interrupted' },
     ])
   })
 
   it('nothing arrived: Retry is offered for a failed Turn', () => {
     expect(canRetry(streamEnded(ask([], 'hello')))).toBe(true)
     expect(canRetry(answered)).toBe(false)
+  })
+})
+
+describe('steps', () => {
+  const searching: AssistantEvent = { type: 'step.start', id: 's1', title: 'Searching for "policy"' }
+  const searched: AssistantEvent = {
+    type: 'step.end',
+    id: 's1',
+    title: 'Searched for "policy" · 5 documents',
+    detail: ['Annual Leave Policy', 'Remote Working Policy', 'Expenses Policy', 'Travel Guidelines', 'Data Protection Policy'],
+  }
+  const lookingItUp = receiveAll(ask([], 'research policy'), [{ type: 'message.start', id: 'm1' }, searching])
+
+  it('a step appears while it runs, and turns into what it did, with what it found, when it is done', () => {
+    expect(lookingItUp).toEqual([
+      {
+        question: 'research policy',
+        parts: [{ type: 'step', id: 's1', title: 'Searching for "policy"', status: 'running' }],
+        status: 'replying',
+      },
+    ])
+    expect(receive(lookingItUp, searched)).toEqual([
+      {
+        question: 'research policy',
+        parts: [
+          {
+            type: 'step',
+            id: 's1',
+            title: 'Searched for "policy" · 5 documents',
+            detail: ['Annual Leave Policy', 'Remote Working Policy', 'Expenses Policy', 'Travel Guidelines', 'Data Protection Policy'],
+            status: 'done',
+          },
+        ],
+        status: 'replying',
+      },
+    ])
+  })
+
+  it('steps and text come in the order they happen: text after a step is a new part below it', () => {
+    const conversation = receiveAll(ask([], 'research policy'), [
+      { type: 'message.start', id: 'm1' },
+      { type: 'text.delta', text: 'Let me ' },
+      { type: 'text.delta', text: 'look.' },
+      searching,
+      searched,
+      { type: 'step.start', id: 's2', title: 'Reading "Annual Leave Policy"' },
+      { type: 'step.end', id: 's2', title: 'Read "Annual Leave Policy"' },
+      { type: 'text.delta', text: 'I found ' },
+      { type: 'text.delta', text: '5.' },
+      { type: 'message.end' },
+    ])
+
+    expect(conversation[0].parts).toEqual([
+      said('Let me look.'),
+      {
+        type: 'step',
+        id: 's1',
+        title: 'Searched for "policy" · 5 documents',
+        detail: ['Annual Leave Policy', 'Remote Working Policy', 'Expenses Policy', 'Travel Guidelines', 'Data Protection Policy'],
+        status: 'done',
+      },
+      { type: 'step', id: 's2', title: 'Read "Annual Leave Policy"', status: 'done' },
+      said('I found 5.'),
+    ])
+    expect(conversation[0].status).toBe('answered')
+  })
+
+  it('a step fails: it is marked failed, and the Reply carries on', () => {
+    const conversation = receiveAll(lookingItUp, [
+      { type: 'step.end', id: 's1', title: 'Search for "policy" failed', failed: true },
+      { type: 'text.delta', text: 'I could not look that up.' },
+    ])
+
+    expect(conversation[0].parts).toEqual([
+      { type: 'step', id: 's1', title: 'Search for "policy" failed', status: 'failed' },
+      { type: 'text', text: 'I could not look that up.' },
+    ])
+    expect(conversation[0].status).toBe('replying')
+  })
+
+  it('stopped mid-step: the step left running is unfinished, so it no longer runs', () => {
+    expect(stop(lookingItUp)[0]).toEqual({
+      question: 'research policy',
+      parts: [{ type: 'step', id: 's1', title: 'Searching for "policy"', status: 'unfinished' }],
+      status: 'stopped',
+    })
+  })
+
+  it('the stream drops mid-step: the step left running is unfinished, and the Reply interrupted', () => {
+    expect(streamEnded(lookingItUp)[0]).toEqual({
+      question: 'research policy',
+      parts: [{ type: 'step', id: 's1', title: 'Searching for "policy"', status: 'unfinished' }],
+      status: 'interrupted',
+    })
+  })
+})
+
+describe('thinking', () => {
+  const thinking = receiveAll(ask([], 'think first'), [
+    { type: 'message.start', id: 'm1' },
+    { type: 'thinking.delta', text: 'I should ' },
+  ])
+
+  it('thinking streams: a thinking part appears in the Reply, its text growing as it is written', () => {
+    expect(receive(thinking, { type: 'thinking.delta', text: 'look first.' })).toEqual([
+      { question: 'think first', parts: [{ type: 'thinking', text: 'I should look first.' }], status: 'replying' },
+    ])
+  })
+
+  it('thinking anywhere in the timeline: thinking, a step, text, more thinking and more text, each in the order it came', () => {
+    const conversation = receiveAll(thinking, [
+      { type: 'thinking.delta', text: 'look first.' },
+      { type: 'step.start', id: 's1', title: 'Searching for "policy"' },
+      { type: 'step.end', id: 's1', title: 'Searched for "policy" · 5 documents' },
+      { type: 'text.delta', text: 'I found 5.' },
+      { type: 'thinking.delta', text: 'Which is ' },
+      { type: 'thinking.delta', text: 'closest?' },
+      { type: 'text.delta', text: 'Annual Leave.' },
+      { type: 'message.end' },
+    ])
+
+    expect(conversation[0].parts).toEqual([
+      { type: 'thinking', text: 'I should look first.' },
+      { type: 'step', id: 's1', title: 'Searched for "policy" · 5 documents', status: 'done' },
+      said('I found 5.'),
+      { type: 'thinking', text: 'Which is closest?' },
+      said('Annual Leave.'),
+    ])
+    expect(conversation[0].status).toBe('answered')
+  })
+
+  it('stopped while thinking: the Reply is stopped, and keeps the thinking that came', () => {
+    expect(stop(thinking)).toEqual([
+      { question: 'think first', parts: [{ type: 'thinking', text: 'I should ' }], status: 'stopped' },
+    ])
   })
 })
 
@@ -180,12 +318,61 @@ describe('reloading a conversation', () => {
   it('shows each Turn the Assistant API kept, answered, oldest first', () => {
     expect(
       kept([
-        { question: 'hello', reply },
-        { question: 'search for policy', reply: 'I found 5 documents for "policy".' },
+        { question: 'hello', parts: [said(reply)] },
+        { question: 'search for policy', parts: [said('I found 5 documents for "policy".')] },
       ]),
     ).toEqual([
-      { question: 'hello', reply, status: 'answered' },
-      { question: 'search for policy', reply: 'I found 5 documents for "policy".', status: 'answered' },
+      { question: 'hello', parts: [said(reply)], status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 5 documents for "policy".')], status: 'answered' },
+    ])
+  })
+
+  it("reopening from History: shows each Reply's thinking, steps and text in the order they were kept, each step done", () => {
+    expect(
+      kept([
+        {
+          question: 'think first',
+          parts: [
+            { type: 'thinking', text: 'Let me look.' },
+            {
+              type: 'step',
+              title: 'Searched for "policy" · 2 documents',
+              detail: ['Annual Leave Policy', 'Expenses Policy'],
+            },
+            said('I found 2 documents.'),
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        question: 'think first',
+        parts: [
+          { type: 'thinking', text: 'Let me look.' },
+          {
+            type: 'step',
+            id: expect.any(String),
+            title: 'Searched for "policy" · 2 documents',
+            detail: ['Annual Leave Policy', 'Expenses Policy'],
+            status: 'done',
+          },
+          said('I found 2 documents.'),
+        ],
+        status: 'answered',
+      },
+    ])
+  })
+
+  it('a failed step stays failed, with the same wording', () => {
+    expect(
+      kept([
+        { question: 'research policy', parts: [{ type: 'step', title: 'Search for "policy" failed', failed: true }] },
+      ]),
+    ).toEqual([
+      {
+        question: 'research policy',
+        parts: [{ type: 'step', id: expect.any(String), title: 'Search for "policy" failed', status: 'failed' }],
+        status: 'answered',
+      },
     ])
   })
 })

@@ -23,6 +23,7 @@ touches versus main (uncommitted work included), then `task e2e` if the app or p
 
 The Assistant talks to the Assistant API at `ASSISTANT_API_URL` (default `/api/assistant`, this app's mock
 assistant), e.g. `ASSISTANT_API_URL=http://localhost:4000/assistant task dev`. See
-[the ADR](./.docs/adr/0001-assistant-api.md) for the Events it must send.
+[ADR 0001](./.docs/adr/0001-assistant-api.md) for the Events it must send, and [ADR 0002](./.docs/adr/0002-reply-timeline-and-steps.md)
+for the Steps and Thinking a Reply shows.
 
 Code lives in one folder per layer under `src/`; each folder's README says what belongs there.

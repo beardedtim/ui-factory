@@ -11,7 +11,7 @@ export function AssistantChat() {
   return (
     <Stack height="full" gap="4">
       <ChatMessages conversation={conversation} onRetry={retry} />
-      <MessageBox busy={status === 'thinking' || status === 'replying'} onSend={ask} onStop={stop} />
+      <MessageBox busy={status === 'waiting' || status === 'replying'} onSend={ask} onStop={stop} />
     </Stack>
   )
 }

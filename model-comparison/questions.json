@@ -1,0 +1,13 @@
+[
+  [{ "question": "hello! what can you help me with?", "uses": [], "mentions": ["document"] }],
+  [{ "question": "how do I say 'thank you' in French?", "uses": [], "mentions": ["merci"] }],
+  [{ "question": "what does our travel policy say?", "uses": ["search_documents"], "mentions": ["Travel Guidelines"] }],
+  [
+    { "question": "show me the reports", "uses": ["show_search"], "shows": ["Annual Report 2025", "Quarterly Sales Report"] },
+    { "question": "which of those is newest?", "uses": [], "mentions": ["Annual Report 2025"] }
+  ],
+  [
+    { "question": "search for policy", "scripted": true },
+    { "question": "what am I looking at?", "uses": [], "mentions": ["Annual Leave Policy", "Data Protection Policy"] }
+  ]
+]

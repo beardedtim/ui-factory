@@ -2,17 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AssistantEvent, OpenWorkspace } from '../core/assistant'
 import type { Document } from '../core/search'
 import {
-  mockAssistant,
-  mockConversation,
-  mockConversationDelete,
-  mockConversationRename,
-  mockConversations,
-  mockWorkspaceEdit,
+  assistantApiQuestion,
+  assistantApiConversation,
+  assistantApiConversationDelete,
+  assistantApiConversationRename,
+  assistantApiConversations,
+  assistantApiWorkspaceEdit,
 } from './assistant.server'
 import { assistantApi } from './assistantApi'
 import { eventStream } from './assistantEvents'
 
-const noFlags = { fails: 'no-such-flag', slow: 'no-such-flag', drops: 'no-such-flag' }
+const noFlags = { fails: 'no-such-flag', slow: 'no-such-flag', drops: 'no-such-flag', searchFails: 'no-such-flag' }
 const noEditFlags = { fails: 'no-such-flag', searchFails: 'no-such-flag', searchSlow: 'no-such-flag' }
 
 const annualReport: Document = { id: '6', title: 'Annual Report 2025', type: 'Report', snippet: 'Revenue.' }
@@ -23,12 +23,12 @@ const toMock: typeof fetch = async (url, init) => {
   const { pathname } = new URL(request.url)
   const workspaceId = /\/workspaces\/([^/]+)$/.exec(pathname)?.[1]
   const conversationId = /\/conversations\/([^/]+)$/.exec(pathname)?.[1]
-  if (workspaceId) return mockWorkspaceEdit(request, workspaceId, noEditFlags)
-  if (conversationId && request.method === 'PATCH') return mockConversationRename(request, conversationId, noFlags)
-  if (conversationId && request.method === 'DELETE') return mockConversationDelete(conversationId, noFlags)
-  if (conversationId) return mockConversation(conversationId, noFlags)
-  if (pathname.endsWith('/conversations')) return mockConversations(noFlags)
-  return mockAssistant(request, noFlags)
+  if (workspaceId) return assistantApiWorkspaceEdit(request, workspaceId, noEditFlags)
+  if (conversationId && request.method === 'PATCH') return assistantApiConversationRename(request, conversationId, noFlags)
+  if (conversationId && request.method === 'DELETE') return assistantApiConversationDelete(conversationId, noFlags)
+  if (conversationId) return assistantApiConversation(conversationId, noFlags)
+  if (pathname.endsWith('/conversations')) return assistantApiConversations(noFlags)
+  return assistantApiQuestion(request, noFlags)
 }
 
 // A network where a server answers every request with these Events.
@@ -177,7 +177,7 @@ describe('Conversations', () => {
     expect(await getConversation(id)).toEqual({
       id,
       title: 'search for policy',
-      turns: [{ question: 'search for policy', reply: 'I found 5 documents for "policy".' }],
+      turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 5 documents for "policy".' }] }],
       workspace: expect.objectContaining({ version: 1, widget: 'search', query: 'policy' }),
     })
   })

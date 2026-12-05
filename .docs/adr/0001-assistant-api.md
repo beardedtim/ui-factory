@@ -22,6 +22,9 @@ rest of the Event.
 | `workspace.update`   | `{ "id": string, "version": number, "widget": string, … }` | The assistant opens or changes the Widget in the Workspace.                                              |
 | `workspace.proposal` | `{ "id": string, "widget": string, … }`                    | The assistant wants to change the Widget, but the user changed it during the Reply (see Proposals below). |
 
+The Reply's Steps, `step.start` and `step.end`, its Thinking, `thinking.delta`, and how text, Steps and Thinking make
+its Timeline, are in [ADR 0002](./0002-reply-timeline-and-steps.md).
+
 A Reply streams: its text comes as many small `text.delta` Events, and the UI applies each Event as it arrives, so
 the user reads the Reply as it is written and sees the Workspace change while the assistant is still talking. For
 example, the mock's whole answer to "hello", asked in an existing Conversation, a few words per `text.delta`:
@@ -234,10 +237,11 @@ History and reopening a Conversation are two plain requests:
 | Request                             | Answer                                                                                                                                       |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET <base URL>/conversations`      | `200` with `[{ "id": string, "title": string }]`, newest (most recently started) first                                                       |
-| `GET <base URL>/conversations/<id>` | `200` with `{ "id", "title", "turns": [{ "question": string, "reply": string }], "workspace": Workspace state or null }`; `404` if unknown |
+| `GET <base URL>/conversations/<id>` | `200` with `{ "id", "title", "turns": [{ "question": string, "parts": Part[] }], "workspace": Workspace state or null }`; `404` if unknown |
 
 `"turns"` are the answered Turns, oldest first (a stopped or interrupted Reply is not kept, so Retry leaves no
-trace of it); `"workspace"` is the Workspace's whole state, `id` and `version`
+trace of it), each with its Reply's Timeline as `"parts"`, its text, Steps and Thinking in order (see Kept Turns in
+[ADR 0002](./0002-reply-timeline-and-steps.md)); `"workspace"` is the Workspace's whole state, `id` and `version`
 included, as in `workspace.update`, or `null` until the assistant opens a Widget there. Any other non-2xx status means
 the request failed.
 

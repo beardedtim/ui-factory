@@ -14,7 +14,7 @@ Scenario: A step appears while it runs
 Given replies stream slowly
 When the user asks "research policy"
 Then a step line "Searching for "policy"" shows in the Reply with a spinner
-And it turns into "Searched for "policy" · 3 documents" when the lookup is done
+And it turns into "Searched for "policy" · 5 documents" when the lookup is done
 
 Scenario: Steps and text come in the order they happen
 Given replies stream slowly
@@ -23,7 +23,7 @@ Then the Reply shows its parts in order as they arrive, for example some text, t
 more text, each below the one before
 
 Scenario: Looking inside a step
-Given a Reply shows the step "Searched for "policy" · 3 documents"
+Given a Reply shows the step "Searched for "policy" · 5 documents"
 When the user expands the step
 Then it lists the titles of the documents it found
 And collapsing it hides them again
@@ -55,7 +55,7 @@ Then the Reply stays as far as it came, marked "Stopped", and the step no longer
 ## Manual Test Steps
 
 1. Run `task dev`, create `.assistant-slow`, open `/assistant` and ask "research policy" → a step "Searching for
-   "policy"" with a spinner appears, turns into "Searched for "policy" · 3 documents", and the Reply's text comes in
+   "policy"" with a spinner appears, turns into "Searched for "policy" · 5 documents", and the Reply's text comes in
    order around the steps.
 2. Expand the step → the titles of the found documents; collapse it → they hide.
 3. Ask "research zzzz" → the step reads "Searched for "zzzz" · no documents".

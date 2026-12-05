@@ -15,7 +15,7 @@ export default meta
 const policy: ConversationRecord = {
   id: 'c1',
   title: 'search for policy',
-  turns: [{ question: 'search for policy', reply: 'I found 5 documents for "policy".' }],
+  turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 5 documents for "policy".' }] }],
   workspace: undefined,
 }
 
@@ -26,6 +26,48 @@ export const ReloadingAConversation: StoryObj<typeof meta> = {
   decorators: [withConversations({ ...storyConversations({ conversations: [policy] }), conversationId: 'c1' })],
   play: async ({ canvas }) => {
     await waitFor(() => expect(messages(canvas)).toEqual(['search for policy', 'I found 5 documents for "policy".']))
+  },
+}
+
+const thinkFirst: ConversationRecord = {
+  id: 'c2',
+  title: 'think first',
+  turns: [
+    {
+      question: 'think first',
+      parts: [
+        { type: 'thinking', text: 'I should look up the policies first.' },
+        {
+          type: 'step',
+          title: 'Searched for "policy" · 2 documents',
+          detail: ['Annual Leave Policy', 'Expenses Policy'],
+        },
+        { type: 'step', title: 'Read "Annual Leave Policy"', failed: true },
+        { type: 'text', text: 'I found 2 documents about "policy".' },
+      ],
+    },
+  ],
+  workspace: undefined,
+}
+
+export const ReopenedConversationShowsItsTimeline: StoryObj<typeof meta> = {
+  decorators: [withConversations({ ...storyConversations({ conversations: [thinkFirst] }), conversationId: 'c2' })],
+  play: async ({ canvas, userEvent }) => {
+    const reply = await canvas.findByText('I found 2 documents about "policy".')
+    const parts = canvas.getAllByRole('group').map((part) => part.getAttribute('aria-label'))
+    await expect(parts).toEqual(['Thought', 'Searched for "policy" · 2 documents', 'Read "Annual Leave Policy"'])
+    await expect(canvas.getByRole('button', { name: 'Thought' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByText('I should look up the policies first.')).toBeNull()
+    await expect(canvas.queryByText('Annual Leave Policy')).toBeNull()
+    await expect(canvas.getByRole('img', { name: 'Failed' })).toBeVisible()
+    await expect(reply).toBeVisible()
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Thought' }))
+    await userEvent.click(canvas.getByRole('button', { name: /Searched for "policy"/ }))
+
+    await expect(canvas.getByText('I should look up the policies first.')).toBeVisible()
+    await expect(canvas.getByText('Annual Leave Policy')).toBeVisible()
+    await expect(canvas.getByText('Expenses Policy')).toBeVisible()
   },
 }
 

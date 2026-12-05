@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { AssistantApi, AssistantEvent, ConversationEntry, ConversationRecord } from '../core/assistant'
+import type { AssistantApi, AssistantEvent, ConversationEntry, ConversationRecord, ReplyPart } from '../core/assistant'
 import type { Document } from '../core/search'
 import { useAssistant } from './useAssistant'
 import { AssistantConversations, CurrentConversation, useCurrentConversation, useHistory } from './useConversations'
+
+// A part of a Reply that is text.
+const said = (text: string): ReplyPart => ({ type: 'text', text })
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
@@ -12,13 +15,13 @@ const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', 
 const policy: ConversationRecord = {
   id: 'c1',
   title: 'search for policy',
-  turns: [{ question: 'search for policy', reply: 'I found 1 document for "policy".' }],
+  turns: [{ question: 'search for policy', parts: [{ type: 'text', text: 'I found 1 document for "policy".' }] }],
   workspace: { id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] },
 }
 const report: ConversationRecord = {
   id: 'c2',
   title: 'search for report',
-  turns: [{ question: 'search for report', reply: 'I found 1 document for "report".' }],
+  turns: [{ question: 'search for report', parts: [{ type: 'text', text: 'I found 1 document for "report".' }] }],
   workspace: { id: 'w2', version: 1, widget: 'search', query: 'report', results: [salesReport] },
 }
 
@@ -285,7 +288,7 @@ describe('the current Conversation', () => {
       }),
     )
     expect(seen.history.current).toBe('c3')
-    expect(seen.assistant?.conversation).toEqual([{ question: 'search for audit', reply: 'Done.', status: 'answered' }])
+    expect(seen.assistant?.conversation).toEqual([{ question: 'search for audit', parts: [said('Done.')], status: 'answered' }])
     expect(api.getConversation).not.toHaveBeenCalled()
   })
 
@@ -295,7 +298,7 @@ describe('the current Conversation', () => {
     expect(seen.current.status).toBe('loading')
     await vi.waitFor(() => expect(seen.current.status).toBe('open'))
     expect(seen.assistant?.conversation).toEqual([
-      { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
     expect(seen.assistant?.workspace).toEqual(policy.workspace)
     expect(seen.history.current).toBe('c1')
@@ -309,7 +312,7 @@ describe('the current Conversation', () => {
 
     await vi.waitFor(() => expect(seen.assistant?.workspace).toEqual(policy.workspace))
     expect(seen.assistant?.conversation).toEqual([
-      { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
     expect(seen.history.current).toBe('c1')
   })
@@ -381,7 +384,7 @@ describe('the current Conversation', () => {
       }),
     )
     expect(seen.assistant?.conversation).toEqual([
-      { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
+      { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
     expect(seen.history.current).toBe('c1')
     expect(onOpen).not.toHaveBeenCalled()
@@ -397,7 +400,7 @@ describe('the current Conversation', () => {
       yield { type: 'text.delta', text: 'I found ' } satisfies AssistantEvent
       await new Promise<void>((resolve) => (more = resolve))
       yield { type: 'text.delta', text: '1 document.' } satisfies AssistantEvent
-      kept.turns = [...kept.turns, { question, reply: 'I found 1 document.' }]
+      kept.turns = [...kept.turns, { question, parts: [{ type: 'text', text: 'I found 1 document.' }] }]
       yield { type: 'message.end' } satisfies AssistantEvent
     }
     const { seen, goTo } = renderAssistant(api, 'c1')
@@ -411,8 +414,8 @@ describe('the current Conversation', () => {
 
     await vi.waitFor(() =>
       expect(seen.assistant?.conversation).toEqual([
-        { question: 'search for policy', reply: 'I found 1 document for "policy".', status: 'answered' },
-        { question: 'search for leave', reply: 'I found 1 document.', status: 'answered' },
+        { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
+        { question: 'search for leave', parts: [said('I found 1 document.')], status: 'answered' },
       ]),
     )
   })

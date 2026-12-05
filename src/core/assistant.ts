@@ -8,6 +8,12 @@ export type AssistantEvent =
   | { type: 'message.start'; id: string }
   // More text for the Reply that began.
   | { type: 'text.delta'; text: string }
+  // More of the assistant's Thinking, before or between the other parts of the Reply.
+  | { type: 'thinking.delta'; text: string }
+  // The assistant begins a Step of the Reply, such as a lookup, worded by the Assistant API.
+  | StepStart
+  // The Step with this id is done, or failed, worded afresh, with what it found, if anything.
+  | StepEnd
   // The Reply is complete.
   | { type: 'message.end' }
   // The assistant could not answer; no more Events follow.
@@ -56,14 +62,39 @@ export type Ask = (
 // it as the Widget's state, and gives back the Workspace's whole state. Throws if the request fails.
 export type EditWorkspace = (workspaceId: string, edit: WorkspaceEdit) => Promise<OpenWorkspace>
 
-// A Question the user asked and the assistant's Reply to it, so far.
+// The assistant begins a Step: its id, and what it is doing, e.g. 'Searching for "policy"'.
+export type StepStart = { type: 'step.start'; id: string; title: string }
+
+// The Step with this id ends: what it did, e.g. 'Searched for "policy" · 5 documents', and what it found, one line
+// each, e.g. the titles of the documents, if it says; `failed` if it could not be done.
+export type StepEnd = { type: 'step.end'; id: string; title: string; detail?: string[]; failed?: boolean }
+
+// One thing the assistant did to answer, such as a lookup, as the Assistant API words it, shown in the Reply where it
+// happened. running: it has begun. done: it ended, with what it found, if it says. failed: it could not be done.
+// unfinished: the Reply ended while it was still running.
+export type Step = {
+  type: 'step'
+  id: string
+  title: string
+  detail?: string[]
+  status: 'running' | 'done' | 'failed' | 'unfinished'
+}
+
+// One part of a Reply's Timeline: some of its markdown text, a Step, or some of the assistant's Thinking, as plain text.
+export type ReplyPart = { type: 'text'; text: string } | Step | Thinking
+
+// What the assistant thinks before or between the other parts of a Reply, as plain text, as far as it was written.
+export type Thinking = { type: 'thinking'; text: string }
+
+// A Question the user asked and the assistant's Reply to it, so far: its Timeline, the parts in the order they
+// arrived.
 export type Turn = {
   question: string
-  reply: string
-  // thinking: the Reply has not begun yet. replying: the Reply is arriving, `reply` so far. answered: the Reply is
+  parts: ReplyPart[]
+  // waiting: the Reply has not begun yet. replying: the Reply is arriving, `parts` so far. answered: the Reply is
   // complete. stopped: the user stopped the Reply where it was. interrupted: the stream broke after the Reply began,
-  // `reply` as far as it came. failed: no Reply came.
-  status: 'thinking' | 'replying' | 'answered' | 'stopped' | 'interrupted' | 'failed'
+  // `parts` as far as they came. failed: no Reply came.
+  status: 'waiting' | 'replying' | 'answered' | 'stopped' | 'interrupted' | 'failed'
 }
 
 // The Turns between the user and the assistant, oldest first.
@@ -78,9 +109,19 @@ export type ConversationStart = { type: 'conversation.start' } & ConversationEnt
 
 // A Conversation as the Assistant API keeps it: its answered Turns, oldest first, and its Workspace.
 export type ConversationRecord = ConversationEntry & {
-  turns: { question: string; reply: string }[]
+  turns: KeptTurn[]
   workspace: Workspace
 }
+
+// An answered Turn as the Assistant API keeps it: the Question, and its Reply's Timeline, the parts in order.
+export type KeptTurn = { question: string; parts: KeptPart[] }
+
+// One part of a kept Reply's Timeline: some of its markdown text, some of the assistant's Thinking, or a Step as it
+// ended, worded as the Assistant API sent it, with what it found, if it says, or `failed`.
+export type KeptPart =
+  | { type: 'text'; text: string }
+  | Thinking
+  | { type: 'step'; title: string; detail?: string[]; failed?: boolean }
 
 // The user's Conversations, as the Assistant API keeps them, newest first. Throws if the request fails.
 export type ListConversations = () => Promise<ConversationEntry[]>
