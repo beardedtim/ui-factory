@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "ask": ["Bash(task dev:together)", "Bash(task dev:together *)", "Bash(*dev:together*)"],
+    "deny": [
+      "Read(//**/.env.together)",
+      "Read(//**/.env.local)",
+      "Edit(//**/.env.together)",
+      "Edit(//**/.env.local)",
+      "Bash(*.env.together*)",
+      "Bash(*.env.local*)"
+    ]
+  }
+}

@@ -5,6 +5,14 @@ tasks:
     desc: Start the app at http://localhost:3000
     cmd: pnpm dev
 
+  dev:together:
+    desc: Start the app with the assistant on Together AI (LIVE, costs money; key in .env.together; agents must ask first)
+    # The only task that loads the key file: nothing else, Vite included, reads .env.together (ADR 0005).
+    dotenv: ['.env.together']
+    env:
+      ASSISTANT_ENGINE: together
+    cmd: pnpm dev
+
   test:
     desc: Run the Vitest tests and the Storybook stories
     cmd: pnpm test

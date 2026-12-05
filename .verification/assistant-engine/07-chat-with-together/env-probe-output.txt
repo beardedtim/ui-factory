@@ -1,0 +1,8 @@
+vite dev, key only in .env: Together was sent no request to Together (the app answered: Assistant failed: TOGETHER_API_KEY is not set)
+vite dev, key only in .env.local: Together was sent no request to Together (the app answered: Assistant failed: TOGETHER_API_KEY is not set)
+vite dev, key only in .env.development.local: Together was sent no request to Together (the app answered: Assistant failed: TOGETHER_API_KEY is not set)
+vite dev, key only in .env.together: Together was sent no request to Together (the app answered: Assistant failed: TOGETHER_API_KEY is not set)
+vitest,   key only in .env: the test saw dummy-from-.env
+vitest,   key only in .env.local: the test saw none
+vitest,   key only in .env.development.local: the test saw none
+vitest,   key only in .env.together: the test saw none

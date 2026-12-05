@@ -1,0 +1,31 @@
+-- dev server with ASSISTANT_ENGINE=together TOGETHER_URL=http://127.0.0.1:11600/v1 TOGETHER_API_KEY=dummy-key-not-real
+1-haiku-with-thinking: as expected
+1: server log:
+   Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.
+1: Together was asked for zai-org/GLM-5.3-Flash with Bearer dummy-key-not-real, max_tokens 16384
+2-looks-up-shows-and-remembers: as expected
+3: the fake Together saw its request cancelled
+3-stop: as expected
+4: Together was not called
+4-fails-flag: as expected
+5-breaks-mid-reply: as expected
+5: server log:
+   Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.
+   Assistant broke mid-Reply: Together stopped before the Reply was complete (terminated)
+-- dev server with ASSISTANT_ENGINE=together TOGETHER_URL=http://127.0.0.1:11600/v1 TOGETHER_API_KEY=dummy-key-not-real TOGETHER_MAX_TOKENS=20
+6-token-cap: as expected
+6: server log:
+   Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.
+   Together hit the token cap (20 tokens) for model "zai-org/GLM-5.3-Flash": the Reply ends here
+-- dev server with ASSISTANT_ENGINE=together TOGETHER_URL=http://127.0.0.1:11600/v1 TOGETHER_API_KEY=dummy-key-not-real TOGETHER_MODEL=not-a-model
+7-together-refuses: as expected
+7: server log:
+   Assistant engine: Together AI, model "not-a-model". Every Reply costs money.
+   Assistant failed: Together refused model "not-a-model": 404 Not Found: Unable to access model not-a-model with key [key]
+7: the server log does not contain the key
+-- dev server with ASSISTANT_ENGINE=together TOGETHER_URL=http://127.0.0.1:11600/v1
+8-no-key: as expected
+8: server log:
+   Assistant engine: Together AI, model "zai-org/GLM-5.3-Flash". Every Reply costs money.
+   Assistant failed: TOGETHER_API_KEY is not set
+Every step as expected, no console errors

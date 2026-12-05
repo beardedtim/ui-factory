@@ -9,6 +9,11 @@ Every change is built test-first with the testing skill, and designed with the p
 
 Record the verification of `.tickets/<epic>/<issue>` in `.verification/<epic>/<issue>/`.
 
+## The live Together engine
+
+`task dev:together` spends the developer's money. Never run it, or anything else that uses the Together key, without
+the developer's go-ahead, and never read `.env.together`, which holds the key. Tests use a fake Together server.
+
 ## Docs
 
 Name things with the terms in `.docs/GLOSSARY.md`. Record new terms there, and decisions as ADRs in `.docs/adr/`,

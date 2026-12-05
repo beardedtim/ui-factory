@@ -13,7 +13,8 @@ import {
   assistantApiWorkspaceEdit,
 } from './assistant.server'
 import { readEvents } from './assistantEvents'
-import { assistantEngine, ollamaEngine, ollamaSettings } from './ollama.server'
+import { assistantEngine } from './assistantEngine.server'
+import { ollamaEngine, ollamaSettings } from './ollama.server'
 
 const noFlags = { fails: 'no-such-flag', slow: 'no-such-flag', drops: 'no-such-flag', searchFails: 'no-such-flag' }
 
