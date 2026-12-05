@@ -145,6 +145,36 @@ The build for a real deployment, with the settings in the gitignored `.env.produ
 no scripted assistant, so it must have an **Engine**.
 _Avoid_: release build, prod build
 
+## Working
+
+**Working mode**:
+How the agent works for one session, picked by the kind of person it works for: **Nuts and bolts** or **Look and
+feel**. Each says what the agent may change and what evidence ends the work.
+_Avoid_: mode (alone; a **Build mode** is something else), workflow, persona
+
+**Nuts and bolts**:
+The **Working mode** for someone who reads the code: the agent may change anything, and the diff is the review.
+_Avoid_: engineering mode, dev mode
+
+**Look and feel**:
+The **Working mode** for someone who judges the product by using it: the agent may change only the components, widgets
+and pages **Layers** and their stories, and ends with evidence they can see.
+_Avoid_: product mode, design mode
+
+**Restyle**:
+A **Look and feel** change that gives screens a new look on the same logic, and ships.
+_Avoid_: redesign, reskin
+
+**Prototype**:
+Stories titled `Prototypes/…` that show an idea the app doesn't offer yet, on fake data written in the story. Nothing
+real sits behind one; it ends in a **Handoff ticket**.
+_Avoid_: mock-up, mock (a mock is a test double)
+
+**Handoff ticket**:
+A ticket from **Look and feel** to **Nuts and bolts**: the user stories and Manual Test Steps, in the product's own
+words, of work that needs real logic, linked to its **Prototype** if there is one.
+_Avoid_: spec, request
+
 ## Code
 
 **Layer**:

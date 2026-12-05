@@ -1,12 +1,13 @@
 ---
 name: flesh-it-out
-description: Grills the user relentlessly to turn a rough request into vertical-slice tickets in `.tickets/<epic>/`, each with Manual Test Steps. Use when requested work has no ticket, a ticket is unclear, or the user wants to plan an idea.
+description: Grills the user relentlessly to turn a product idea into handoff tickets in `.tickets/<epic>/` - vertical slices with Manual Test Steps that engineering builds with /nuts-and-bolts. Use when /look-and-feel needs a handoff, or the user wants to plan a product idea.
 ---
 
 # Flesh It Out
 
-Turn a rough request into tickets an agent can implement without asking anything. You write tickets, never code:
-when the tickets are written, the session ends.
+Turn a product idea into **handoff tickets**: the spec, in the product's own words, that engineering builds without
+asking anything. The idea is often a prototype, components with stories titled `Prototypes/…`. You write tickets,
+never code.
 
 ## 1. Grill
 
@@ -58,9 +59,8 @@ Done when: the user approves the breakdown.
 
 Write one file per slice at `.tickets/<epic>/<NN>-<slug>.md`, where `<epic>` is a kebab-case name for the whole
 request and `NN` counts from `01` in dependency order, blockers first. If the epic folder exists, continue its
-numbering; a new epic numbers from `01` in its own folder. `<NN>-<slug>` is the ticket's `<issue>` name everywhere
-else, such as `.verification/<epic>/<issue>/`. Tickets and verification under `.archive/` are history: never
-implement, re-verify or edit them.
+numbering; a new epic numbers from `01` in its own folder. Tickets under `.archive/` are history: never implement or
+edit them.
 
 ```md
 # <NN>: <Title>
@@ -68,6 +68,8 @@ implement, re-verify or edit them.
 **User value:** what a person can do once this ticket is done.
 
 **Blocked by:** the `<NN>-<slug>` of each blocking ticket, or "None".
+
+**Prototype:** the `Prototypes/…` stories that show it, or "None".
 
 ## User Stories
 
@@ -93,5 +95,5 @@ a step to any clause.
 
 Describe behaviour from the user's side, and leave file paths and code to the implementer.
 
-Done when: every approved slice has a ticket file. Then tell the user to start a new session and implement the
-epic with the make-it-so skill.
+Done when: every approved slice has a ticket file. Then tell the user that engineering builds the epic with
+`/nuts-and-bolts`, and may write back on a ticket what has to change for it to work.

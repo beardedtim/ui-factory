@@ -1,27 +1,28 @@
 # UI Factory
 
-## Workflow
+A demo app, Search and an Assistant, built to show how agents can write code people can trust without reading every
+line of it.
 
-Every change starts from a ticket in `.tickets/<epic>/`. If no ticket describes the requested work, define one
-with the user using the flesh-it-out skill, then ask them to start a new session to implement it.
+## Where Things Are
 
-Every change is built test-first with the testing skill, and designed with the project-coding skill.
+- `src/`: the app, split into Layers (`app`, `pages`, `widgets`, `components`, `hooks`, `features`, `clients`,
+  `server`, `core`, `shared`, `fakes`). Which Layer may import which is in ADR 0006, and `task check` enforces it.
+- `e2e/`: the end-to-end journeys.
+- `.docs/GLOSSARY.md`: the words we use. Name things with them.
+- `.docs/adr/`: why things are the way they are.
+- `.tickets/` and `.verification/`: planned and verified work. Anything under `.archive/` is history.
+- `.agents/skills/`: how we work. `.claude/skills` points there.
 
-Record the verification of `.tickets/<epic>/<issue>` in `.verification/<epic>/<issue>/`.
+## Modes
 
-Done epics live in `.tickets/.archive/` and `.verification/.archive/`. They are history: never implement,
-re-verify or edit them. A new epic numbers its tickets from `01` in its own folder.
+Before changing anything, ask the user which mode they are in, unless they already invoked one:
 
-## The live Together engine
+- `/look-and-feel`: for product. Changes how things look, and prototypes new ideas on fake data.
+- `/nuts-and-bolts`: for engineering. Changes anything, and builds what prototypes hand over.
+
+Each mode's skill says what it may touch and how the work is checked. Answering questions needs no mode.
+
+## The Together Key
 
 `task dev:together` spends the developer's money. Never run it, or anything else that uses the Together key, without
 the developer's go-ahead, and never read `.env.together`, which holds the key. Tests use a fake Together server.
-
-## Docs
-
-Name things with the terms in `.docs/GLOSSARY.md`. Record new terms there, and decisions as ADRs in `.docs/adr/`,
-with the domain-modeling skill.
-
-## Skills
-
-Project skills live in `.agents/skills/`; `.claude/skills` is a symlink to that folder.
