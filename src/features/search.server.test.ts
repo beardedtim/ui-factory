@@ -1,9 +1,9 @@
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Document } from '../core/search'
-import { matchDocuments, searchFixture } from './search.server'
+import { matchDocuments, searchFixture, slowDown } from './search.server'
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 const annualReport: Document = { id: '2', title: 'Annual Report', type: 'Report', snippet: 'Covers the travel policy.' }
@@ -33,5 +33,31 @@ describe('searchFixture', () => {
     const flag = join(await mkdtemp(join(tmpdir(), 'search-')), '.search-fails')
     await writeFile(flag, '')
     expect(() => searchFixture('policy', flag)).toThrow('Search failed')
+  })
+})
+
+describe('slowDown', () => {
+  it('takes 2 seconds while the slow flag file exists', async () => {
+    const flag = join(await mkdtemp(join(tmpdir(), 'search-')), '.search-slow')
+    await writeFile(flag, '')
+    vi.useFakeTimers()
+    let done = false
+    void slowDown(flag).then(() => (done = true))
+
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(done).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('takes no time without the slow flag file', async () => {
+    vi.useFakeTimers()
+    let done = false
+    void slowDown('no-such-flag').then(() => (done = true))
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toBe(true)
+    vi.useRealTimers()
   })
 })

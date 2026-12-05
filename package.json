@@ -6,6 +6,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "test": "vitest run",
+    "e2e": "playwright test",
     "lint": "tsc --noEmit && eslint .",
     "storybook": "storybook dev -p 6006",
     "boundaries": "depcruise src --output-type err-long"
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "@storybook/addon-vitest": "^11.0.2",
     "@storybook/react-vite": "^11.0.2",
     "@testing-library/react": "^16.3.3",

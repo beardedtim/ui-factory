@@ -169,3 +169,9 @@ __screenshots__/
 
 # Makes every search fail in dev (see src/features/search.server.ts)
 .search-fails
+# Makes every search take 2 seconds in dev (see src/features/search.server.ts)
+.search-slow
+
+# Playwright end-to-end output (task e2e)
+test-results/
+playwright-report/

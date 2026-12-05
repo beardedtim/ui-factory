@@ -10,6 +10,12 @@ export function searchFixture(query: string, failFlag = '.search-fails'): Search
   return { query, documents: matchDocuments(documents, query) }
 }
 
+// Every search takes 2 seconds while the slow flag file exists (`.search-slow` in the repo root), so a running search
+// can be seen by hand: create it to slow down, delete it to be fast again, without a restart.
+export async function slowDown(slowFlag = '.search-slow'): Promise<void> {
+  if (existsSync(slowFlag)) await new Promise((resolve) => setTimeout(resolve, 2000))
+}
+
 // The documents whose title or snippet contains the query, ignoring case. An empty query matches nothing.
 export function matchDocuments(documents: Document[], query: string): Document[] {
   const wanted = query.toLowerCase()

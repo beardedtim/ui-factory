@@ -12,3 +12,11 @@ export type SearchResult = {
   query: string
   documents: Document[]
 }
+
+// What a Search session tells the user, each with the Query it is about.
+export type SearchState =
+  | { kind: 'prompt'; query: string }
+  | { kind: 'searching'; query: string }
+  | { kind: 'results'; query: string; documents: Document[] }
+  | { kind: 'no results'; query: string }
+  | { kind: 'failed'; query: string }

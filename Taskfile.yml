@@ -9,6 +9,10 @@ tasks:
     desc: Run the Vitest tests and the Storybook stories
     cmd: pnpm test
 
+  e2e:
+    desc: Run the end-to-end suite in a browser (starts its own dev servers; specs in e2e/)
+    cmd: pnpm e2e
+
   lint:
     desc: Type-check and lint the code
     cmd: pnpm lint
@@ -18,7 +22,7 @@ tasks:
     cmd: pnpm boundaries
 
   check:
-    desc: Say whether a change is OK (lint, boundaries, then each touched layer)
+    desc: Say whether a change is OK (lint, boundaries, each touched layer, then e2e if app or pages is touched)
     vars:
       # Where this branch left main; fails the task if there is no main
       BASE:
@@ -37,6 +41,9 @@ tasks:
         silent: true
       - for: { var: TOUCHED }
         task: check:{{.ITEM}}
+      # The end-to-end suite drives the pages through the app, so it runs only when either changed.
+      - task: e2e
+        if: echo '{{.TOUCHED}}' | grep -qxE 'app|pages'
 
   check:core:
     desc: Check the core layer (its Vitest tests)

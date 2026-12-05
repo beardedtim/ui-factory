@@ -11,6 +11,9 @@ robust, trustable code without needing to own every decision made by the Agent i
 
 `pnpm install`, then `task --list` for the commands (`task dev`, `task test`, `task lint`). `task check` says
 whether a change is OK: lint, boundaries and the repo-root tests, then `check:<layer>` for each layer the change
-touches versus main (uncommitted work included).
+touches versus main (uncommitted work included), then `task e2e` if the app or pages layer is touched.
+
+`task e2e` runs the end-to-end suite (`e2e/`) in a real browser against its own `vite dev` servers on ports
+3200-3202; `task test` does not run it.
 
 Code lives in one folder per layer under `src/`; each folder's README says what belongs there.

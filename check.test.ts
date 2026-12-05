@@ -74,6 +74,7 @@ const alwaysOn = [
   'ran: pnpm vitest run --project unit --exclude src/**',
 ]
 const unitCheck = (layer: string) => `ran: pnpm vitest run --project unit --passWithNoTests src/${layer}`
+const e2e = 'ran: pnpm e2e'
 const storyCheck = (layer: string) => `ran: pnpm vitest run --project storybook --passWithNoTests src/${layer}`
 
 describe('task check', () => {
@@ -130,7 +131,29 @@ describe('task check', () => {
     const { output } = taskCheck()
 
     expect(output).toContain('Touched layers: components pages')
-    expect(ran(output)).toEqual([...alwaysOn, storyCheck('components'), 'ran: pnpm vitest run --passWithNoTests src/pages'])
+    expect(ran(output)).toEqual([...alwaysOn, storyCheck('components'), 'ran: pnpm vitest run --passWithNoTests src/pages', e2e])
+  })
+
+  it('runs the end-to-end suite once, after the layer checks, when the app and pages layers changed', () => {
+    givenRepoOnMain()
+    git('switch', '-q', '-c', 'work')
+    commit({ 'src/app/index.ts': '// v2\n', 'src/pages/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck()
+
+    expect(passed).toBe(true)
+    expect(ran(output)).toEqual([...alwaysOn, 'ran: pnpm vitest run --passWithNoTests src/app', 'ran: pnpm vitest run --passWithNoTests src/pages', e2e])
+  })
+
+  it('fails when the end-to-end suite fails', () => {
+    givenRepoOnMain()
+    write({ 'src/app/index.ts': '// v2\n' })
+
+    const { passed, output } = taskCheck('e2e')
+
+    expect(passed).toBe(false)
+    expect(output).toContain('Failed to run task "check"')
+    expect(ran(output)).toContain(e2e)
   })
 
   it('ignores changes main made after the branch started', () => {
