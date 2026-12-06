@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AssistantEvent } from '../core/assistant'
+import type { AssistantEvent } from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
 

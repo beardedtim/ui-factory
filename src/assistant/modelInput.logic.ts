@@ -1,4 +1,4 @@
-import type { KeptTurn, OpenWorkspace } from '../core/assistant'
+import type { KeptTurn, OpenWorkspace } from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import type { ShownSearch } from './engine.logic'
 import type { ModelMessage, ModelTool } from './askModel.logic'

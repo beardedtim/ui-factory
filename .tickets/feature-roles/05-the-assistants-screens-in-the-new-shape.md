@@ -85,3 +85,16 @@ Then everything looks and behaves as it did before this ticket
 - The Assistant API keeps its one Fake and its Contract test.
 - The Workspace still knows Search by hand after this ticket; ticket 06 makes that a declaration.
 - Nothing a user sees changes: the end-to-end journeys pass unedited.
+- The view role may use react-markdown, remark-gfm and remend, as the components Layer could: ChatMessages formats a
+  Reply's markdown, and only a view may draw. No other role gains a package.
+- Two Sessions, each a hook: `useConversations` gives the history's Screen and the Conversation at the address,
+  `useAssistant` the Assistant Screen of one Conversation. The page starts the second from the first, afresh for each
+  Conversation (a `key`), as a hook cannot be restarted from inside.
+- The Assistant API reaches the Sessions through the one provider, so the root route asks for its base URL beside the
+  Manifest, once, where the Assistant's route asked before.
+- The Search Screen in the Workspace comes from a Search session the Assistant's Session drives (`useSearchWith`):
+  handed what it searches with and a cache of its own, and restarted each time a Widget is sent.
+- A page story reaches the fake Assistant API's switches as `loaded.assistant`: a Storybook loader makes the Fake afresh
+  for each story from `parameters.assistant`.
+- `onStart` hears of a new Conversation also when its Session is gone; the Conversations Session, which knows what is
+  on screen, decides whether the address moves.

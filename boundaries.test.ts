@@ -629,12 +629,12 @@ describe('task boundaries: a feature folder, each file named for its role', () =
   })
 })
 
-describe('task boundaries: the Assistant\'s folder, while the old Layers stand', () => {
+describe('task boundaries: the Assistant\'s folder', () => {
   const withAssistant = {
     ...allowedTree,
     'src/shell/devSwitches.logic.ts': "export const allOff = { 'assistant.slow': false }\n",
     'src/assistant/engine.logic.ts':
-      "import { normalise, type Query } from '../core/search'\nimport { allOff } from '../shell/devSwitches.logic'\nimport prompt from './systemPrompt.logic.md?raw'\nexport const reply = (q: Query) => [normalise(q), prompt, allOff]\n",
+      "import { allOff } from '../shell/devSwitches.logic'\nimport prompt from './systemPrompt.logic.md?raw'\nexport const reply = (q: string) => [q, prompt, allOff]\n",
     'src/assistant/systemPrompt.logic.md': 'You are the assistant.\n',
     'src/assistant/openAiChat.edge.ts':
       "import { createServer } from 'node:http'\nimport { reply } from './engine.logic'\nexport const openAiChat = () => [createServer, reply]\n",
@@ -644,7 +644,7 @@ describe('task boundaries: the Assistant\'s folder, while the old Layers stand',
       "import { expect, it } from 'vitest'\nimport { compared } from './comparison'\nit('compares', () => expect(compared('a')).toBeDefined())\n",
   }
 
-  it('passes when its logic imports core, which keeps the logic rule, and the shell\'s logic, and reads a text file named for its role', () => {
+  it('passes when its logic imports the shell\'s logic, and reads a text file named for its role', () => {
     const { passed, output } = checkBoundaries(withAssistant)
 
     expect(output).toContain('no dependency violations found')
@@ -662,15 +662,49 @@ describe('task boundaries: the Assistant\'s folder, while the old Layers stand',
     expect(output).toContain('Only edge files may use packages, Node built-ins, fetch, the environment or the framework')
   })
 
-  it('fails when its logic imports an old Layer but core, the server included', () => {
+  it('fails when its logic imports an old Layer, core included', () => {
     const { passed, output } = checkBoundaries({
       ...withAssistant,
-      'src/assistant/engine.logic.ts': "import { searchOnServer } from '../server/search'\nexport const reply = (q: string) => searchOnServer(q)\n",
+      'src/assistant/engine.logic.ts': "import { normalise } from '../core/search'\nexport const reply = (q: string) => normalise(q)\n",
     })
 
     expect(passed).toBe(false)
-    expect(output).toContain('error a logic file may not import the old Layers: src/assistant/engine.logic.ts → src/server/search.ts')
-    expect(output).toContain('a logic file may import only logic and the old core Layer')
+    expect(output).toContain('error a logic file may not import the old Layers: src/assistant/engine.logic.ts → src/core/search.ts')
+    expect(output).toContain('a logic file may import only logic, and use no packages')
+  })
+
+  it('passes when a view formats a Reply\'s markdown with react-markdown, remark-gfm and remend', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/ChatMessages.view.tsx':
+        "import Markdown from 'react-markdown'\nimport remarkGfm from 'remark-gfm'\nimport remend from 'remend'\nexport const ChatMessages = ({ text }: { text: string }) => <Markdown remarkPlugins={[remarkGfm]}>{remend(text)}</Markdown>\n",
+    })
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
+  it('fails when a view uses a package not on its list, naming the packages it may use', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/ChatMessages.view.tsx':
+        "import { useQuery } from '@tanstack/react-query'\nexport const ChatMessages = () => <p>{String(useQuery)}</p>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a view may not use this package: src/assistant/ChatMessages.view.tsx → node_modules/@tanstack/react-query/')
+    expect(output).toContain('and use only the packages react, @chakra-ui/react, react-markdown, remark-gfm, remend')
+  })
+
+  it('fails when a page uses a markdown package: only a view may', () => {
+    const { passed, output } = checkBoundaries({
+      ...withAssistant,
+      'src/assistant/AssistantPage.page.tsx':
+        "import Markdown from 'react-markdown'\nexport const AssistantPage = () => <Markdown>hello</Markdown>\n",
+    })
+
+    expect(passed).toBe(false)
+    expect(output).toContain('error a page may not use this package: src/assistant/AssistantPage.page.tsx → node_modules/react-markdown/')
   })
 
   it('fails when the text file its logic reads has no role in its name', () => {

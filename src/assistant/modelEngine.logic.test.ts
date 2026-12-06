@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent, type OpenWorkspace } from '../core/assistant'
+import { assistantEventTypes, type AssistantEvent, type OpenWorkspace } from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import { readEvents } from './serverSentEvents.logic'
 import type { Asked, ModelSaid } from './askModel.logic'

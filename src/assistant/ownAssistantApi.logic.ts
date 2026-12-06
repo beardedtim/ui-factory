@@ -7,7 +7,7 @@ import type {
   Widget,
   WorkspaceProposal,
   WorkspaceUpdate,
-} from '../core/assistant'
+} from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import { eventStream } from './serverSentEvents.logic'
 import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'

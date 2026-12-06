@@ -1,0 +1,309 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, waitFor, within } from 'storybook/test'
+import type { Document } from '../search/search.logic'
+import type { AssistantEvent } from './assistant.logic'
+import { AssistantPage } from './AssistantPage.page'
+import type { FakeAssistantApi } from './fakeAssistantApi.logic'
+
+const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
+const auditPlan: Document = { id: '3', title: 'Audit Plan', type: 'Plan', snippet: 'What we check this year.' }
+
+// The documents each Query finds in these stories.
+const results: Record<string, Document[]> = {
+  policy: [leavePolicy],
+  report: [salesReport],
+  audit: [auditPlan],
+  budget: [],
+  zzzz: [],
+}
+
+// An assistant that opens Search for "search for X", and sends an Event for a Widget the app does not have for
+// anything else. The user's own searches in the Widget find the same documents.
+const searching: FakeAssistantApi = {
+  workspace: (question) => {
+    const query = question.replace('search for ', '')
+    if (query in results)
+      return [{ type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query, results: results[query] }]
+    return [{ type: 'workspace.update', widget: 'chart', series: [1, 2] } as unknown as AssistantEvent]
+  },
+  found: (query) => results[query] ?? [],
+}
+
+// An assistant that opens Search for "search for policy", and, as if the user had changed the Workspace while it
+// replied, proposes Search for any other "search for X". The user's own searches find the same documents.
+const proposing: FakeAssistantApi = {
+  workspace: (question) => {
+    const query = question.replace('search for ', '')
+    if (query === 'policy')
+      return [{ type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query, results: results[query] }]
+    if (query in results)
+      return [{ type: 'workspace.proposal', id: 'w1', widget: 'search', query, results: results[query] }]
+    return []
+  },
+  found: (query) => results[query] ?? [],
+}
+
+// The Workspace on the Assistant page, its real sessions talking to the fake Assistant API each story's
+// `parameters.assistant` holds: here, the searching assistant, unless the story says otherwise. A story pulls the
+// fake's switches as `loaded.assistant`.
+const meta = {
+  component: AssistantPage,
+  args: { onOpen: fn() },
+  parameters: { layout: 'fullscreen', assistant: searching },
+} satisfies Meta<typeof AssistantPage>
+export default meta
+
+type Story = StoryObj<typeof meta>
+type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas']
+type UserEvent = Parameters<NonNullable<Story['play']>>[0]['userEvent']
+
+const workspace = (canvas: Canvas) => within(canvas.getByRole('region', { name: 'Workspace' }))
+const toggle = (canvas: Canvas) => canvas.getByRole('button', { name: 'Workspace' })
+
+async function ask(canvas: Canvas, userEvent: UserEvent, question: string) {
+  const replies = canvas.queryAllByText('Done.').length
+  await userEvent.type(canvas.getByRole('textbox', { name: 'Message' }), `${question}{Enter}`)
+  await waitFor(() => expect(canvas.getAllByText('Done.')).toHaveLength(replies + 1))
+}
+
+export const TheAssistantOpensSearch: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'false')
+
+    await ask(canvas, userEvent, 'search for policy')
+
+    const search = workspace(canvas)
+    await expect(await search.findByRole('heading', { name: 'Search' })).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('policy')
+    const [leave] = search.getAllByRole('listitem')
+    await expect(leave).toHaveTextContent('Leave Policy')
+    await expect(leave).toHaveTextContent('Policy')
+    await expect(leave).toHaveTextContent('How to book time off.')
+    await expect(search.queryByText('Nothing in the Workspace yet')).toBeNull()
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'true')
+  },
+}
+
+export const TheAssistantChangesTheSearch: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    await waitFor(() => expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'true'))
+    await userEvent.click(toggle(canvas))
+
+    await ask(canvas, userEvent, 'search for report')
+
+    const search = workspace(canvas)
+    await expect(await search.findByText('Sales Report')).toBeVisible()
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'true')
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('report')
+    await expect(search.queryByText('Leave Policy')).toBeNull()
+    await expect(search.getAllByRole('searchbox')).toHaveLength(1)
+    await expect(search.queryByRole('alert')).toBeNull()
+  },
+}
+
+export const NoMatches: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for zzzz')
+
+    const search = workspace(canvas)
+    await expect(await search.findByText('No results for "zzzz"')).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('zzzz')
+    await expect(search.queryAllByRole('listitem')).toHaveLength(0)
+  },
+}
+
+export const AnEventForAnUnknownWidget: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    await waitFor(() => expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'true'))
+    await userEvent.click(toggle(canvas))
+
+    await ask(canvas, userEvent, 'show a chart')
+
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle(canvas))
+    const search = workspace(canvas)
+    await expect(await search.findByText('Leave Policy')).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('policy')
+  },
+}
+
+export const TypingInTheWorkspaceSearch: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    const search = workspace(canvas)
+    const box = await search.findByRole('searchbox', { name: 'Search' })
+
+    await userEvent.clear(box)
+    await userEvent.type(box, 'report')
+
+    await expect(await search.findByText('Sales Report')).toBeVisible()
+    await expect(search.queryByText('Leave Policy')).toBeNull()
+    await expect(box).toHaveValue('report')
+    await expect(canvas.getAllByText('Done.')).toHaveLength(1)
+  },
+}
+
+export const ClearingTheBox: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    const search = workspace(canvas)
+
+    await userEvent.clear(await search.findByRole('searchbox', { name: 'Search' }))
+
+    await expect(await search.findByText('Search the documents')).toBeVisible()
+    await expect(search.queryByText('Leave Policy')).toBeNull()
+  },
+}
+
+export const TheUsersSearchFails: Story = {
+  parameters: { assistant: { editsFail: true } satisfies FakeAssistantApi },
+  play: async ({ canvas, userEvent, loaded }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    const search = workspace(canvas)
+    const box = await search.findByRole('searchbox', { name: 'Search' })
+    await userEvent.clear(box)
+    await userEvent.type(box, 'report')
+
+    await expect(await search.findByText('Search failed, try again')).toBeVisible()
+    loaded.assistant.recover()
+    await userEvent.click(search.getByRole('button', { name: 'Retry' }))
+
+    await expect(await search.findByText('Sales Report')).toBeVisible()
+    await expect(search.queryByText('Search failed, try again')).toBeNull()
+  },
+}
+
+export const TheWorkspaceSurvivesTheUsersEdit: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for policy')
+    const search = workspace(canvas)
+    const box = await search.findByRole('searchbox', { name: 'Search' })
+    await userEvent.clear(box)
+    await userEvent.type(box, 'report')
+    await expect(await search.findByText('Sales Report')).toBeVisible()
+
+    await ask(canvas, userEvent, 'search for policy')
+
+    await expect(await search.findByText('Leave Policy')).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('policy')
+    await expect(search.queryByText('Sales Report')).toBeNull()
+  },
+}
+
+// Search shows "policy", the user changed it to "audit", and the assistant proposes "report".
+async function proposingReport(canvas: Canvas, userEvent: UserEvent) {
+  await ask(canvas, userEvent, 'search for policy')
+  const search = workspace(canvas)
+  const box = await search.findByRole('searchbox', { name: 'Search' })
+  await userEvent.clear(box)
+  await userEvent.type(box, 'audit')
+  await expect(await search.findByText('Audit Plan')).toBeVisible()
+  await ask(canvas, userEvent, 'search for report')
+  return search
+}
+
+export const TheUserEditsDuringTheReply: Story = {
+  parameters: { assistant: proposing },
+  play: async ({ canvas, userEvent }) => {
+    const search = await proposingReport(canvas, userEvent)
+
+    await expect(search.getByRole('alert')).toHaveTextContent('The assistant wants to change this search to "report"')
+    await expect(search.getByRole('button', { name: 'Apply' })).toBeVisible()
+    await expect(search.getByRole('button', { name: 'Dismiss' })).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('audit')
+    await expect(search.getByText('Audit Plan')).toBeVisible()
+    await expect(search.queryByText('Sales Report')).toBeNull()
+  },
+}
+
+export const Apply: Story = {
+  parameters: { assistant: proposing },
+  play: async ({ canvas, userEvent }) => {
+    const search = await proposingReport(canvas, userEvent)
+
+    await userEvent.click(search.getByRole('button', { name: 'Apply' }))
+
+    await expect(await search.findByText('Sales Report')).toBeVisible()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('report')
+    await expect(search.queryByText('Audit Plan')).toBeNull()
+    await expect(search.queryByRole('alert')).toBeNull()
+  },
+}
+
+export const Dismiss: Story = {
+  parameters: { assistant: proposing },
+  play: async ({ canvas, userEvent }) => {
+    const search = await proposingReport(canvas, userEvent)
+
+    await userEvent.click(search.getByRole('button', { name: 'Dismiss' }))
+
+    await expect(search.queryByRole('alert')).toBeNull()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('audit')
+    await expect(search.getByText('Audit Plan')).toBeVisible()
+  },
+}
+
+export const ANewerProposal: Story = {
+  parameters: { assistant: proposing },
+  play: async ({ canvas, userEvent }) => {
+    const search = await proposingReport(canvas, userEvent)
+
+    await ask(canvas, userEvent, 'search for budget')
+
+    await expect(search.getByRole('alert')).toHaveTextContent('The assistant wants to change this search to "budget"')
+    await expect(search.getAllByRole('alert')).toHaveLength(1)
+  },
+}
+
+export const ANewQuestionClearsTheNotice: Story = {
+  parameters: { assistant: proposing },
+  play: async ({ canvas, userEvent }) => {
+    const search = await proposingReport(canvas, userEvent)
+
+    await ask(canvas, userEvent, 'hello')
+
+    await expect(search.queryByRole('alert')).toBeNull()
+    await expect(search.getByRole('searchbox', { name: 'Search' })).toHaveValue('audit')
+  },
+}
+
+const proposalDescription = 'The assistant proposes a change'
+
+// An assistant that proposes Search for "report" to every Question, with nothing open in the Workspace.
+const alwaysProposing: FakeAssistantApi = {
+  workspace: () => [{ type: 'workspace.proposal', id: 'w1', widget: 'search', query: 'report', results: [] }],
+}
+
+export const TheToggleShowsNoDotWithoutAProposal: Story = {
+  parameters: { assistant: { workspace: () => [] } satisfies FakeAssistantApi },
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for report')
+
+    await expect(toggle(canvas)).not.toHaveAccessibleDescription(proposalDescription)
+  },
+}
+
+export const TheToggleShowsADotForAProposalWhileCollapsed: Story = {
+  parameters: { assistant: alwaysProposing },
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for report')
+
+    await expect(toggle(canvas)).toHaveAccessibleDescription(proposalDescription)
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'false')
+  },
+}
+
+export const TheToggleShowsNoDotWhileExpanded: Story = {
+  parameters: { assistant: alwaysProposing },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(toggle(canvas))
+
+    await ask(canvas, userEvent, 'search for report')
+
+    await expect(toggle(canvas)).not.toHaveAccessibleDescription(proposalDescription)
+    await expect(toggle(canvas)).toHaveAttribute('aria-expanded', 'true')
+  },
+}

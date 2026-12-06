@@ -21,7 +21,7 @@ export default defineConfig([
   storybook.configs['flat/recommended'],
   {
     // Only the app knows Addresses (layer-ownership ticket 06): no string in a widget or page starts with "/".
-    files: ['src/widgets/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}', 'src/{search,shell}/**/*.{view,page}.tsx'],
+    files: ['src/widgets/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}', 'src/{search,assistant,shell}/**/*.{view,page}.tsx'],
     ignores: ['**/*.stories.tsx', 'src/widgets/with*.tsx'],
     rules: {
       'no-restricted-syntax': [

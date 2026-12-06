@@ -1,19 +1,27 @@
-import type { Decorator } from '@storybook/react-vite'
+import type { Decorator, Loader } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { fakeAssistantApi } from '../src/assistant/fakeAssistantApi.logic'
 import { fakeSearchDocuments } from '../src/search/fakeSearchDocuments.logic'
 import { fakeAddresses } from '../src/shell/fakeAddresses.logic'
 import { Outside } from '../src/shell/outside.session'
 
+// The fake Assistant API of a story, made afresh each time the story runs, as it keeps what it is asked. A story says
+// what it holds in its `assistant` parameter (a `FakeAssistantApi`), and its play function pulls its switches as
+// `loaded.assistant` (`recover()`, `answer()`).
+export const fakeAssistant: Loader = ({ parameters }) => ({ assistant: fakeAssistantApi(parameters.assistant) })
+
 // The one decorator every story runs in: the one provider (`Outside`), filled with Fakes, with a fresh cache per story.
 // A story says what the Fakes hold in its parameters: `manifest` for the features the Manifest allows (every feature,
-// if it does not say), and `search` for Search (a `FakeSearch`). The Addresses are the Fake ones.
-export const withOutside: Decorator = (Story, { parameters }) => (
+// if it does not say), `search` for Search (a `FakeSearch`) and `assistant` for the Assistant API. The Addresses are
+// the Fake ones.
+export const withOutside: Decorator = (Story, { parameters, loaded }) => (
   <FreshQueryClient>
     <Outside
       manifest={parameters.manifest ?? ['search', 'assistant']}
       addresses={fakeAddresses}
       searchDocuments={fakeSearchDocuments(parameters.search)}
+      assistantApi={loaded.assistant.api}
     >
       <Story />
     </Outside>

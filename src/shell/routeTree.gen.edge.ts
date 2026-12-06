@@ -11,11 +11,11 @@
 import { Route as rootRouteImport } from './rootRoute.edge'
 import { Route as homeRouteDotedgeRouteImport } from './homeRoute.edge'
 import { Route as DotDotSearchSearchRouteDotedgeRouteImport } from './../search/searchRoute.edge'
-import { Route as AssistantDotChar123IdChar125RouteImport } from './../app/routes/assistant.{-$id}'
-import { Route as ApiAssistantConversationsRouteImport } from './../app/routes/api/assistant/conversations'
-import { Route as ApiAssistantQuestionsRouteImport } from './../app/routes/api/assistant/questions'
-import { Route as ApiAssistantConversationsDotidRouteImport } from './../app/routes/api/assistant/conversations.$id'
-import { Route as ApiAssistantWorkspacesDotidRouteImport } from './../app/routes/api/assistant/workspaces.$id'
+import { Route as DotDotAssistantAssistantRouteDotedgeRouteImport } from './../assistant/assistantRoute.edge'
+import { Route as DotDotAssistantConversationsRouteDotedgeRouteImport } from './../assistant/conversationsRoute.edge'
+import { Route as DotDotAssistantQuestionsRouteDotedgeRouteImport } from './../assistant/questionsRoute.edge'
+import { Route as DotDotAssistantConversationRouteDotedgeRouteImport } from './../assistant/conversationRoute.edge'
+import { Route as DotDotAssistantWorkspaceRouteDotedgeRouteImport } from './../assistant/workspaceRoute.edge'
 
 const homeRouteDotedgeRoute = homeRouteDotedgeRouteImport.update({
   id: '/',
@@ -28,31 +28,32 @@ const DotDotSearchSearchRouteDotedgeRoute =
     path: '/search',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AssistantDotChar123IdChar125Route =
-  AssistantDotChar123IdChar125RouteImport.update({
+const DotDotAssistantAssistantRouteDotedgeRoute =
+  DotDotAssistantAssistantRouteDotedgeRouteImport.update({
     id: '/assistant/{-$id}',
     path: '/assistant/{-$id}',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiAssistantConversationsRoute =
-  ApiAssistantConversationsRouteImport.update({
+const DotDotAssistantConversationsRouteDotedgeRoute =
+  DotDotAssistantConversationsRouteDotedgeRouteImport.update({
     id: '/api/assistant/conversations',
     path: '/api/assistant/conversations',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiAssistantQuestionsRoute = ApiAssistantQuestionsRouteImport.update({
-  id: '/api/assistant/questions',
-  path: '/api/assistant/questions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAssistantConversationsDotidRoute =
-  ApiAssistantConversationsDotidRouteImport.update({
+const DotDotAssistantQuestionsRouteDotedgeRoute =
+  DotDotAssistantQuestionsRouteDotedgeRouteImport.update({
+    id: '/api/assistant/questions',
+    path: '/api/assistant/questions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotDotAssistantConversationRouteDotedgeRoute =
+  DotDotAssistantConversationRouteDotedgeRouteImport.update({
     id: '/$id',
     path: '/$id',
-    getParentRoute: () => ApiAssistantConversationsRoute,
+    getParentRoute: () => DotDotAssistantConversationsRouteDotedgeRoute,
   } as any)
-const ApiAssistantWorkspacesDotidRoute =
-  ApiAssistantWorkspacesDotidRouteImport.update({
+const DotDotAssistantWorkspaceRouteDotedgeRoute =
+  DotDotAssistantWorkspaceRouteDotedgeRouteImport.update({
     id: '/api/assistant/workspaces/$id',
     path: '/api/assistant/workspaces/$id',
     getParentRoute: () => rootRouteImport,
@@ -61,30 +62,30 @@ const ApiAssistantWorkspacesDotidRoute =
 export interface FileRoutesByFullPath {
   '/': typeof homeRouteDotedgeRoute
   '/search': typeof DotDotSearchSearchRouteDotedgeRoute
-  '/assistant/{-$id}': typeof AssistantDotChar123IdChar125Route
-  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
-  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
-  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsDotidRoute
-  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesDotidRoute
+  '/assistant/{-$id}': typeof DotDotAssistantAssistantRouteDotedgeRoute
+  '/api/assistant/conversations': typeof DotDotAssistantConversationsRouteDotedgeRouteWithChildren
+  '/api/assistant/questions': typeof DotDotAssistantQuestionsRouteDotedgeRoute
+  '/api/assistant/conversations/$id': typeof DotDotAssistantConversationRouteDotedgeRoute
+  '/api/assistant/workspaces/$id': typeof DotDotAssistantWorkspaceRouteDotedgeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof homeRouteDotedgeRoute
   '/search': typeof DotDotSearchSearchRouteDotedgeRoute
-  '/assistant/{-$id}': typeof AssistantDotChar123IdChar125Route
-  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
-  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
-  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsDotidRoute
-  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesDotidRoute
+  '/assistant/{-$id}': typeof DotDotAssistantAssistantRouteDotedgeRoute
+  '/api/assistant/conversations': typeof DotDotAssistantConversationsRouteDotedgeRouteWithChildren
+  '/api/assistant/questions': typeof DotDotAssistantQuestionsRouteDotedgeRoute
+  '/api/assistant/conversations/$id': typeof DotDotAssistantConversationRouteDotedgeRoute
+  '/api/assistant/workspaces/$id': typeof DotDotAssistantWorkspaceRouteDotedgeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof homeRouteDotedgeRoute
   '/search': typeof DotDotSearchSearchRouteDotedgeRoute
-  '/assistant/{-$id}': typeof AssistantDotChar123IdChar125Route
-  '/api/assistant/conversations': typeof ApiAssistantConversationsRouteWithChildren
-  '/api/assistant/questions': typeof ApiAssistantQuestionsRoute
-  '/api/assistant/conversations/$id': typeof ApiAssistantConversationsDotidRoute
-  '/api/assistant/workspaces/$id': typeof ApiAssistantWorkspacesDotidRoute
+  '/assistant/{-$id}': typeof DotDotAssistantAssistantRouteDotedgeRoute
+  '/api/assistant/conversations': typeof DotDotAssistantConversationsRouteDotedgeRouteWithChildren
+  '/api/assistant/questions': typeof DotDotAssistantQuestionsRouteDotedgeRoute
+  '/api/assistant/conversations/$id': typeof DotDotAssistantConversationRouteDotedgeRoute
+  '/api/assistant/workspaces/$id': typeof DotDotAssistantWorkspaceRouteDotedgeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,10 +120,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   homeRouteDotedgeRoute: typeof homeRouteDotedgeRoute
   DotDotSearchSearchRouteDotedgeRoute: typeof DotDotSearchSearchRouteDotedgeRoute
-  AssistantDotChar123IdChar125Route: typeof AssistantDotChar123IdChar125Route
-  ApiAssistantConversationsRoute: typeof ApiAssistantConversationsRouteWithChildren
-  ApiAssistantQuestionsRoute: typeof ApiAssistantQuestionsRoute
-  ApiAssistantWorkspacesDotidRoute: typeof ApiAssistantWorkspacesDotidRoute
+  DotDotAssistantAssistantRouteDotedgeRoute: typeof DotDotAssistantAssistantRouteDotedgeRoute
+  DotDotAssistantConversationsRouteDotedgeRoute: typeof DotDotAssistantConversationsRouteDotedgeRouteWithChildren
+  DotDotAssistantQuestionsRouteDotedgeRoute: typeof DotDotAssistantQuestionsRouteDotedgeRoute
+  DotDotAssistantWorkspaceRouteDotedgeRoute: typeof DotDotAssistantWorkspaceRouteDotedgeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -145,61 +146,66 @@ declare module '@tanstack/react-router' {
       id: '/assistant/{-$id}'
       path: '/assistant/{-$id}'
       fullPath: '/assistant/{-$id}'
-      preLoaderRoute: typeof AssistantDotChar123IdChar125RouteImport
+      preLoaderRoute: typeof DotDotAssistantAssistantRouteDotedgeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/assistant/conversations': {
       id: '/api/assistant/conversations'
       path: '/api/assistant/conversations'
       fullPath: '/api/assistant/conversations'
-      preLoaderRoute: typeof ApiAssistantConversationsRouteImport
+      preLoaderRoute: typeof DotDotAssistantConversationsRouteDotedgeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/assistant/questions': {
       id: '/api/assistant/questions'
       path: '/api/assistant/questions'
       fullPath: '/api/assistant/questions'
-      preLoaderRoute: typeof ApiAssistantQuestionsRouteImport
+      preLoaderRoute: typeof DotDotAssistantQuestionsRouteDotedgeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/assistant/conversations/$id': {
       id: '/api/assistant/conversations/$id'
       path: '/$id'
       fullPath: '/api/assistant/conversations/$id'
-      preLoaderRoute: typeof ApiAssistantConversationsDotidRouteImport
-      parentRoute: typeof ApiAssistantConversationsRoute
+      preLoaderRoute: typeof DotDotAssistantConversationRouteDotedgeRouteImport
+      parentRoute: typeof DotDotAssistantConversationsRouteDotedgeRoute
     }
     '/api/assistant/workspaces/$id': {
       id: '/api/assistant/workspaces/$id'
       path: '/api/assistant/workspaces/$id'
       fullPath: '/api/assistant/workspaces/$id'
-      preLoaderRoute: typeof ApiAssistantWorkspacesDotidRouteImport
+      preLoaderRoute: typeof DotDotAssistantWorkspaceRouteDotedgeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface ApiAssistantConversationsRouteChildren {
-  ApiAssistantConversationsDotidRoute: typeof ApiAssistantConversationsDotidRoute
+interface DotDotAssistantConversationsRouteDotedgeRouteChildren {
+  DotDotAssistantConversationRouteDotedgeRoute: typeof DotDotAssistantConversationRouteDotedgeRoute
 }
 
-const ApiAssistantConversationsRouteChildren: ApiAssistantConversationsRouteChildren =
+const DotDotAssistantConversationsRouteDotedgeRouteChildren: DotDotAssistantConversationsRouteDotedgeRouteChildren =
   {
-    ApiAssistantConversationsDotidRoute: ApiAssistantConversationsDotidRoute,
+    DotDotAssistantConversationRouteDotedgeRoute:
+      DotDotAssistantConversationRouteDotedgeRoute,
   }
 
-const ApiAssistantConversationsRouteWithChildren =
-  ApiAssistantConversationsRoute._addFileChildren(
-    ApiAssistantConversationsRouteChildren,
+const DotDotAssistantConversationsRouteDotedgeRouteWithChildren =
+  DotDotAssistantConversationsRouteDotedgeRoute._addFileChildren(
+    DotDotAssistantConversationsRouteDotedgeRouteChildren,
   )
 
 const rootRouteChildren: RootRouteChildren = {
   homeRouteDotedgeRoute: homeRouteDotedgeRoute,
   DotDotSearchSearchRouteDotedgeRoute: DotDotSearchSearchRouteDotedgeRoute,
-  AssistantDotChar123IdChar125Route: AssistantDotChar123IdChar125Route,
-  ApiAssistantConversationsRoute: ApiAssistantConversationsRouteWithChildren,
-  ApiAssistantQuestionsRoute: ApiAssistantQuestionsRoute,
-  ApiAssistantWorkspacesDotidRoute: ApiAssistantWorkspacesDotidRoute,
+  DotDotAssistantAssistantRouteDotedgeRoute:
+    DotDotAssistantAssistantRouteDotedgeRoute,
+  DotDotAssistantConversationsRouteDotedgeRoute:
+    DotDotAssistantConversationsRouteDotedgeRouteWithChildren,
+  DotDotAssistantQuestionsRouteDotedgeRoute:
+    DotDotAssistantQuestionsRouteDotedgeRoute,
+  DotDotAssistantWorkspaceRouteDotedgeRoute:
+    DotDotAssistantWorkspaceRouteDotedgeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

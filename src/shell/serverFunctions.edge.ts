@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { assistantApiUrl } from '../app/assistantApiUrl'
+import { assistantApiUrl } from '../assistant/assistantApiUrl.edge'
 import { manifest } from './wiring.server.edge'
 
 // The app's server functions: each runs on the server, and the browser calls it over the network.

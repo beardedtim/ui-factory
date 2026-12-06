@@ -1,4 +1,4 @@
-import type { AssistantEvent } from '../core/assistant'
+import type { AssistantEvent } from './assistant.logic'
 import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
 import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel.logic'
 import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput.logic'

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
+import { assistantEventTypes, type AssistantEvent } from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { readEvents } from './serverSentEvents.logic'

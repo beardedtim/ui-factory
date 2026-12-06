@@ -1,4 +1,4 @@
-import type { AssistantEvent } from '../core/assistant'
+import type { AssistantEvent } from './assistant.logic'
 import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'
 import { counted, type Engine, type ReplyTools, type ShownSearch, type WorkspaceSnapshot } from './engine.logic'
 

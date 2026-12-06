@@ -110,11 +110,10 @@ const onlyEdge = 'Only edge files may use packages, Node built-ins, fetch, the e
 
 // Each role but edge: the roles it may import from any feature, its own always (`typesFrom`: only `import type` from
 // those), the packages it may use, and the packages its tests and stories may use as well. An edge file may import
-// anything. Every other role imports nothing from the old Layers, but those it lists (`oldLayers`) until they are gone:
-// logic may import core, where the Assistant's types wait for feature-roles ticket 05. It keeps the logic rule: no
-// package and no Node built-in.
+// anything. Every other role imports nothing from the old Layers. A view may use the packages that format a Reply's
+// markdown, as the components Layer could.
 const roles = {
-  logic: { imports: [], oldLayers: ['core'], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
+  logic: { imports: [], packages: [], tests: ['vitest'], note: `Plain code. ${onlyEdge}` },
   session: {
     imports: ['logic'],
     packages: ['react', '@tanstack/react-query'],
@@ -124,7 +123,7 @@ const roles = {
   view: {
     imports: [],
     typesFrom: ['logic'],
-    packages: ['react', '@chakra-ui/react'],
+    packages: ['react', '@chakra-ui/react', 'react-markdown', 'remark-gfm', 'remend'],
     tests: storybook,
     note: `Takes a Screen as props, and may keep state about the look with useState, nothing else. ${onlyEdge}`,
   },
@@ -219,12 +218,8 @@ const featureImports = (name, { fromFeatures = ['logic'] }) =>
         },
       ]
 
-const describeRole = (role, { imports, typesFrom = [], oldLayers = [], packages, tests, note }) => {
-  const ours = [
-    ...[role, ...imports].map((other) => plural[other]),
-    ...typesFrom.map((other) => `types from ${other}`),
-    ...oldLayers.map((layer) => `the old ${layer} Layer`),
-  ]
+const describeRole = (role, { imports, typesFrom = [], packages, tests, note }) => {
+  const ours = [...[role, ...imports].map((other) => plural[other]), ...typesFrom.map((other) => `types from ${other}`)]
   return [
     `${a(role)} may import only ${list(ours)},`,
     packages.length ? `and use only the packages ${packages.join(', ')}` : 'and use no packages and no Node built-ins',
@@ -235,7 +230,7 @@ const describeRole = (role, { imports, typesFrom = [], oldLayers = [], packages,
 
 const rulesForRole = (role, spec) => {
   const rule = (r) => ({ ...r, severity: 'error', comment: describeRole(role, spec), from: r.from ?? { path: roleFile(role) } })
-  const { imports, typesFrom = [], oldLayers = [], packages, tests } = spec
+  const { imports, typesFrom = [], packages, tests } = spec
   const others = roleNames.filter((other) => other !== role && !imports.includes(other))
   const mayUse = (from, allowed) =>
     rule({ name: `${a(role)} may not use this package`, from, to: { pathNot: ['^src/', ...allowed.map(packagePattern)] } })
@@ -248,7 +243,7 @@ const rulesForRole = (role, spec) => {
           }
         : { name: `${a(role)} may not import ${a(other)}`, to: { path: roleFile(other) } },
     ),
-    { name: `${a(role)} may not import the old Layers`, to: { path: '^src/', pathNot: [inFeature, ...oldLayers.map(inFolder)] } },
+    { name: `${a(role)} may not import the old Layers`, to: { path: '^src/', pathNot: inFeature } },
   ]
     .map(rule)
     .concat([

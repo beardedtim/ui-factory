@@ -1,4 +1,6 @@
 import { createContext, use, type ReactNode } from 'react'
+import type { AssistantApi } from '../assistant/assistant.logic'
+import { AssistantOutside } from '../assistant/useAssistant.session'
 import type { SearchDocuments } from '../search/search.logic'
 import { SearchOutside } from '../search/useSearch.session'
 import type { Addresses } from './addresses.logic'
@@ -8,23 +10,27 @@ const ManifestContext = createContext<Manifest | undefined>(undefined)
 const AddressesContext = createContext<Addresses | undefined>(undefined)
 
 // The one provider: what every Session below it reaches outside. The app's root route fills it with the real things
-// (the Manifest the server answered, the app's Addresses and the app's search); the one Storybook decorator
-// (.storybook/withOutside.tsx) fills it with Fakes.
+// (the Manifest the server answered, the app's Addresses, the app's search and the Assistant API the server's settings
+// name); the one Storybook decorator (.storybook/withOutside.tsx) fills it with Fakes.
 export function Outside({
   manifest,
   addresses,
   searchDocuments,
+  assistantApi,
   children,
 }: {
   manifest: Manifest
   addresses: Addresses
   searchDocuments: SearchDocuments
+  assistantApi: AssistantApi
   children: ReactNode
 }) {
   return (
     <ManifestContext value={manifest}>
       <AddressesContext value={addresses}>
-        <SearchOutside searchDocuments={searchDocuments}>{children}</SearchOutside>
+        <SearchOutside searchDocuments={searchDocuments}>
+          <AssistantOutside assistantApi={assistantApi}>{children}</AssistantOutside>
+        </SearchOutside>
       </AddressesContext>
     </ManifestContext>
   )

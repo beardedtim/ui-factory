@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent } from '../core/assistant'
+import { assistantEventTypes, type AssistantEvent } from './assistant.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from './fakeOpenAiChat.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'

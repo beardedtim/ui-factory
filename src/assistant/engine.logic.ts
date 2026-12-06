@@ -1,4 +1,4 @@
-import type { AssistantEvent, OpenWorkspace, Widget, WorkspaceProposal, WorkspaceUpdate } from '../core/assistant'
+import type { AssistantEvent, OpenWorkspace, Widget, WorkspaceProposal, WorkspaceUpdate } from './assistant.logic'
 import type { Document } from '../search/search.logic'
 import type { ModelMessage } from './askModel.logic'
 import type { ModelTurn } from './modelInput.logic'

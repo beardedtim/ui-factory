@@ -11,19 +11,22 @@ what the file may import:
 | --- | --- | --- |
 | logic | Plain code: types, rules, the server's answers, and the Screen | logic; no package, no Node built-in, no `fetch`, no environment |
 | session | A hook that gives a live Screen | logic, sessions; React, TanStack Query |
-| view | Takes a Screen as props and draws it; may keep state about the look with `useState` | views, types from logic; React, Chakra |
+| view | Takes a Screen as props and draws it; may keep state about the look with `useState` | views, types from logic; React, Chakra, and what formats a Reply's markdown (react-markdown, remark-gfm, remend) |
 | page | Calls Sessions and arranges Views | views, sessions, types from logic; React, Chakra |
 | edge | Server functions, routes, Adapters: whatever touches the framework or the outside | anything |
 
 A role may always import the same role, in its own feature or another. A **Screen** is a feature's state plus the
 actions a person can take on it, each described in words beside its type (`searchActions`), so an assistant can later
 read them. A Session reaches the outside only through what one provider at the top hands it (the shell's `Outside`,
-which holds the Manifest, the Addresses and what Search searches with): the real things in the app, where the root
+which holds the Manifest, the Addresses, what Search searches with and the Assistant API): the real things in the app, where the root
 route fills it, Fakes in stories and tests. A Session takes per-page settings, such as the starting Query and
 a callback when it changes, as options: the route hands them to the page as props, and the Session never learns of
 the URL. Stories have two levels: a view story on a literal Screen, and a page story running real Sessions on Fakes,
 under the one Storybook decorator (`.storybook/withOutside.tsx`), which reads what the Fakes hold from the story's
-parameters. The decorator is Storybook config, a Guard file (ADR 0006), so `task boundaries` does not check it.
+parameters. The fake Assistant API has switches a story pulls as it plays, so a loader beside the decorator makes it
+afresh for each story, and the play function reaches it as `loaded.assistant`. Screens nest: the Assistant Screen
+carries a Search Screen for the Workspace, from a Search session the Assistant's own Session drives
+(`useSearchWith`), and the Assistant's view shows it with Search's view. The decorator is Storybook config, a Guard file (ADR 0006), so `task boundaries` does not check it.
 
 `task boundaries` keeps it as an allow-list, like [ADR 0006](./0006-layers.md): a file in a feature folder with no
 role fails, and so does any import its role does not allow, the old Layers included; only edge files may use the
@@ -49,16 +52,11 @@ across every feature: whoever owns the views owns the look of every feature.
 
 ## While both shapes stand
 
-`main` holds both shapes until the old Layers are gone (feature-roles ticket 07, which completes this ADR and replaces
-0006). Each shape keeps its own rules. An old Layer may import from a feature folder only the roles its entry lists
-(`fromFeatures`, by default logic; hooks also sessions, components also views, widgets both, the app everything). The
-other way, only edge files may import an old Layer, but for logic, which may import core, where the Assistant's types
-wait for ticket 05, and may use no package or Node built-in there either. The Assistant's server side is in its folder
-(the Assistant API's answers, the Engines, the model's input and the Conversation store as logic; the Adapter that
-asks a model, the choice of Engine from the settings and the HTTP routes as edge), and its screens are still in the
-old Layers. Its routes are still named for their Addresses in `src/app/routes/`, each file there only registering
-what an edge file exports (`assistantApiRoutes.edge.ts`); the shell's routes take in every route file there as it
-is, until the Assistant's screens move.
+Every file under `src/` is now in a feature folder: Search, the Assistant and the shell. The old Layers' rules, and
+what they say of the feature folders (`fromFeatures`), still stand in `.dependency-cruiser.cjs` and `eslint.config.js`,
+with nothing left to check, until feature-roles ticket 07 removes them, completes this ADR and replaces 0006. No role
+but edge may import an old Layer. The Assistant's routes, its page and its own API's four, are edge files in its
+folder, listed in the shell's routes like any other.
 
 ## Considered options
 

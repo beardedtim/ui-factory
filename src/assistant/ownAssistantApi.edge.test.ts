@@ -1,5 +1,5 @@
-import { assistantApiContract } from '../core/assistantApi.contract'
-import { assistantApi } from '../clients/assistantApi'
+import { assistantApiContract } from './assistantApi.logic.contract'
+import { assistantApiClient } from './assistantApiClient.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { allOff } from '../shell/devSwitches.logic'
@@ -28,4 +28,4 @@ const toApp = (): typeof fetch => {
   }
 }
 
-assistantApiContract("the client, talking to the app's own Assistant API,", () => assistantApi('/api/assistant', toApp()))
+assistantApiContract("the client, talking to the app's own Assistant API,", () => assistantApiClient('/api/assistant', toApp()))
