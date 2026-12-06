@@ -1,5 +1,6 @@
 import type { AssistantEvent, Widget } from '../assistant/assistant.logic'
 import { ran, replyEvents, say, think, type ScriptedReply, type WidgetScript } from '../assistant/scriptEngine.logic'
+import type { DocumentReference } from '../documents/document.logic'
 import type { FoundDocument } from './search.logic'
 import { counted, searching, searchWidget, type SearchWidgetState } from './searchWidget.logic'
 
@@ -14,6 +15,9 @@ const researchQuestion = /^research\s+(.+)$/i
 const thinkFirstQuestion = /^think\s+first$/i
 // "what am I looking at?", in any case, says what the Workspace shows, from the snapshot that comes with the Question.
 const lookingAtQuestion = /^what\s+am\s+i\s+looking\s+at\??$/i
+// "what is this about?" or "what is this?", in any case, while the user reads a document in Search, says which it is,
+// from its title and summary in the snapshot.
+const aboutQuestion = /^what\s+is\s+this(?:\s+about)?\??$/i
 
 const { shows, looksUp } = searchWidget.actions.search
 
@@ -26,8 +30,11 @@ export const searchScript: WidgetScript = {
     if (thinkFirstQuestion.test(question)) return thinkFirst(reply)
     const query = searchQuestion.exec(question)?.[1]
     if (query) return searchFor(query, reply)
-    if (lookingAtQuestion.test(question) && reply.workspace.widget === searchWidget.name)
-      return replyEvents({ text: lookingAt(reply.workspace as Partial<SearchWidgetState>), drops: reply.drops })
+    if (reply.workspace.widget !== searchWidget.name) return undefined
+    const workspace = reply.workspace as Partial<SearchWidgetState>
+    if (lookingAtQuestion.test(question)) return replyEvents({ text: lookingAt(workspace), drops: reply.drops })
+    if (aboutQuestion.test(question) && workspace.document)
+      return replyEvents({ text: about(workspace.document), drops: reply.drops })
     return undefined
   },
 }
@@ -56,6 +63,9 @@ function lookingAt({ query, results = [] }: Partial<SearchWidgetState>): string 
   if (results.length === 0) return `You're looking at no results for "${query}".`
   return `You're looking at ${results.length} ${results.length === 1 ? 'result' : 'results'} for "${query}".`
 }
+
+// What the document the user is reading is about, from the reference to it the snapshot carries.
+const about = ({ title, type, summary }: DocumentReference): string => `You're reading **${title}** (${type}). ${summary}`
 
 // The Reply to "research X", made as it is sent: it says it will look, looks the Query up in one Step, and, if it found
 // any, reads the first in a second, then answers from what it found, each Step worded for the UI to show as it is. A

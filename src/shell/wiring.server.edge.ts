@@ -48,16 +48,20 @@ const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngin
 // picked here.
 const find = fixtureDocuments()
 
+// Where documents are read: the fixture. A real documents API is an Adapter of its own, an edge file in src/documents,
+// picked here.
+const read = fixtureReadDocument()
+
 // The app's own Assistant API: its Replies come from the Engine, and it keeps Conversations in memory, so a restart
 // forgets them. It is handed the Widgets the app has, each by its declaration, as served for the request being
-// answered (Search finds documents with the Dev switches of the request), and of those only the ones the Manifest
-// turns on for this user. A feature becomes a Widget by adding its declaration here, and in the root route for the
-// browser. It answers each HTTP request at the default Assistant API base URL, with the Dev switches of the request.
+// answered (Search finds and reads documents with the Dev switches of the request), and of those only the ones the
+// Manifest turns on for this user. A feature becomes a Widget by adding its declaration here, and in the root route for
+// the browser. It answers each HTTP request at the default Assistant API base URL, with the Dev switches of the request.
 export const assistant = assistantApiAnswer(
   ownAssistantApi({
     engine,
     widgets: async () => {
-      const declared = [servedSearchWidget({ find, switches: switches(), paces })]
+      const declared = [servedSearchWidget({ find, read, switches: switches(), paces })]
       const on: string[] = await manifest()
       return declared.filter(({ name }) => on.includes(name))
     },
@@ -68,10 +72,6 @@ export const assistant = assistantApiAnswer(
 
 // The search answer, with the Dev switches of the request.
 export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { find, switches: switches(), paces })
-
-// Where documents are read: the fixture. A real documents API is an Adapter of its own, an edge file in src/documents,
-// picked here.
-const read = fixtureReadDocument()
 
 // The document answer, with the Dev switches of the request. Documents is core: it answers whatever the Manifest says.
 export const readDocument = (id: string): Promise<Document | null> =>

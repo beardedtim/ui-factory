@@ -5,6 +5,7 @@ import type { ModelTurn } from '../src/assistant/modelInput.logic'
 import { modelEngine } from '../src/assistant/modelEngine.logic'
 import { scriptEngine } from '../src/assistant/scriptEngine.logic'
 import { fixtureDocuments } from '../src/search/fixtureDocuments.edge'
+import { fixtureReadDocument } from '../src/documents/fixtureDocuments.edge'
 import type { FoundDocument } from '../src/search/search.logic'
 import { searchScript } from '../src/search/searchScript.logic'
 import { servedSearchWidget } from '../src/search/searchWidget.logic'
@@ -104,7 +105,7 @@ async function replyTo(question: string, { turns, workspace }: Asked, longest: n
   const since = () => performance.now() - sent
   const events: { event: EngineEvent; at: number }[] = []
   let version = workspace.version ?? 0
-  const widgets = [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })]
+  const widgets = [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })]
   const tools = replyTools(widgets, (found) => ({ type: 'workspace.update', id: 'compared', version: (version += 1), ...found }))
   let failed: string | undefined
   try {

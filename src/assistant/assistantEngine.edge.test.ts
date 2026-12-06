@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantApi, AssistantEvent } from './assistant.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
+import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from './fakeOpenAiChat.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import type { Engine } from './engine.logic'
@@ -24,7 +25,7 @@ const key = 'test-key-not-real'
 const app = (engine?: Engine) =>
   ownAssistantApi({
     engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
-    widgets: () => [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })],
+    widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })],
     store: inMemoryStore(),
   })
 

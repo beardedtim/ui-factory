@@ -41,9 +41,9 @@ export type ServedWidget = WidgetDeclaration & {
   guidance?: string
   // What the Workspace shows while this Widget is open, in words the model reads, from the Context snapshot.
   seen: (snapshot: Partial<Widget>) => string
-  // The Widget's state once the user sets this part of it, or nothing if it is no part of the Widget. Fails if the
-  // Edit cannot be made.
-  edit: (edit: WorkspaceEdit) => Promise<Widget> | undefined
+  // The Widget's state once the user sets this part of it, given the Widget the Workspace holds (`kept`), or nothing if
+  // it is no part of the Widget. Fails if the Edit cannot be made.
+  edit: (edit: WorkspaceEdit, kept: Widget) => Promise<Widget> | undefined
 }
 
 // An action as the app's own Assistant API takes it for the assistant.

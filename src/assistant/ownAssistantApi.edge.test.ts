@@ -3,6 +3,7 @@ import { assistantApiAnswer } from './assistantApiAnswer.logic'
 import { assistantApiClient } from './assistantApiClient.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
+import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { allOff } from '../shell/devSwitches.logic'
 import { scriptEngine } from './scriptEngine.logic'
 import { searchScript } from '../search/searchScript.logic'
@@ -14,7 +15,7 @@ const toApp = (): typeof fetch => {
   const answer = assistantApiAnswer(
     ownAssistantApi({
       engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
-      widgets: () => [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })],
+      widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })],
       store: inMemoryStore(),
     }),
     { base: '/api/assistant', switches: () => allOff },

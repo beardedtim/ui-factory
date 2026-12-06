@@ -6,6 +6,7 @@ import type { ModelScript } from './askModel.logic.contract'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
+import { fakeReadDocument } from '../documents/fakeReadDocument.logic'
 import { fakeModel, type FakeAnswer } from './fakeModel.logic'
 import type { Engine } from './engine.logic'
 import { engineContract } from './engine.logic.contract'
@@ -28,7 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-const search = (switches: DevSwitches) => servedSearchWidget({ find, switches })
+const search = (switches: DevSwitches) => servedSearchWidget({ find, read: fakeReadDocument(), switches })
 const api = (
   switches: DevSwitches,
   engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript] }),

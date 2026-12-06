@@ -107,8 +107,9 @@ reads. Those actions are all the assistant's tools for it, and the **Manifest** 
 _Avoid_: tool, panel, card, view (a **View** shows a **Widget**, but a **Widget** is not one)
 
 **Edit**:
-The user's own change to the **Widget** in the **Workspace**, such as typing a new **Query**. It goes to the
-**Assistant API**, never starts a **Turn**, and the **Widget** shows what the API makes of it.
+The user's own change to the **Widget** in the **Workspace**, such as typing a new **Query** or opening a
+**Document** among the results. It goes to the **Assistant API**, never starts a **Turn**, and the **Widget** shows
+what the API makes of it.
 _Avoid_: user update, change request
 
 **Proposal**:

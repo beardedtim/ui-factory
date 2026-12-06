@@ -9,6 +9,16 @@ export type Document = {
   body: DocumentBody
 }
 
+// A document as another feature's state refers to it, such as the one open in Search as a Widget: everything but its
+// text, which is read only to show it.
+export type DocumentReference = Omit<Document, 'body'>
+
+// The reference to a document, leaving its text out.
+export const referenceTo = ({ id, title, type, summary }: Document): DocumentReference => ({ id, title, type, summary })
+
+// What the assistant is told of the document the user is reading: its title and summary, never its text.
+export const reading = ({ title, summary }: DocumentReference): string => `Reading Document: "${title}". ${summary}`
+
 // A document's whole text, in its format: markdown today. Another format, such as PDF, is another member here, and a
 // way to draw it in DocumentText.view.tsx.
 export type DocumentBody = { format: 'markdown'; text: string }

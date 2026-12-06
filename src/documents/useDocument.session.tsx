@@ -27,22 +27,26 @@ export function useDocument({
   documentId,
   onDocumentChange,
 }: { documentId?: string; onDocumentChange?: (id: string | undefined) => void } = {}): DocumentScreen {
-  const readDocument = use(ReadDocumentContext)
-  if (!readDocument) throw new Error('useDocument needs a DocumentsOutside above it')
   const [id, setId] = useState(documentId)
-  const options = documentQueryOptions(readDocument, id ?? '')
-  const { data, isError } = useQuery({ ...options, enabled: id !== undefined })
-  const queryClient = useQueryClient()
   const change = (next: string | undefined) => {
     setId(next)
     onDocumentChange?.(next)
   }
+  return { ...useDocumentById(id), open: change, close: () => change(undefined) }
+}
+
+// The document with this id, read as every Documents session reads it, for a session that holds which document is open
+// elsewhere, as Search as a Widget does in the Assistant API: its Document state, and Try again.
+export function useDocumentById(id: string | undefined): Pick<DocumentScreen, 'state' | 'opened' | 'retry'> {
+  const readDocument = use(ReadDocumentContext)
+  if (!readDocument) throw new Error('useDocument needs a DocumentsOutside above it')
+  const options = documentQueryOptions(readDocument, id ?? '')
+  const { data, isError } = useQuery({ ...options, enabled: id !== undefined })
+  const queryClient = useQueryClient()
   const state = documentState(id, { result: data, failed: isError })
   return {
     state,
     opened: openDocumentId(state),
-    open: change,
-    close: () => change(undefined),
     // Forgets the failure, so it is loading until the document arrives.
     retry: () => void queryClient.resetQueries({ queryKey: options.queryKey }),
   }

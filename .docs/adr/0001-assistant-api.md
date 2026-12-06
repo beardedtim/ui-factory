@@ -69,9 +69,13 @@ Every change of the Widget, the assistant's or the user's, bumps the Workspace's
 `workspace.update` and the answer to an Edit carry it, and the UI sends it back, untouched, in the Context snapshot of
 each Question, so the API knows which state the Question saw. The UI never compares or makes up versions either.
 
-| Widget   | Data                                                                                                                                            | Shows                                      |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `search` | `{ "id": string, "version": number, "widget": "search", "query": string, "results": Document[] }`, each Document `{ id, title, type, snippet }` | The Query, and its results as on `/search` |
+| Widget   | Data                                                                                                                                                                                       | Shows                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `search` | `{ "id": string, "version": number, "widget": "search", "query": string, "results": Document[], "document"?: { id, title, type, summary } }`, each Document `{ id, title, type, snippet }` | The Query, and its results as on `/search`; or, with `"document"`, that document in their place |
+
+`"document"` is the one the user opened among the results, by reference: never its text. Which document is open is
+the API's to say, like the Query: the UI shows the one the latest `workspace.update` or answer to an Edit names, and
+reads its text as `/search` does, by its id. The assistant's own search has none, so it closes the document.
 
 The results come through the stream because what a search is belongs to the Assistant API; the mock searches the
 same documents as `/search`, so both agree for the same Query. A Workspace Event may come anywhere in the Reply, where
@@ -162,13 +166,20 @@ The user can change the Widget too, but only through the Assistant API, so it st
 Edit is `PUT <base URL>/workspaces/<id>`, `<id>` being the Workspace's id from `workspace.update`, with the part of
 the Widget the user sets. The API applies it, keeps the result as the Widget's state, and answers `200` with the
 Workspace's whole state as JSON, in the same shape as the `workspace.update` data. The UI shows that answer; any
-non-2xx status means the Edit failed and the API kept the Widget as it was (`404` for a Workspace it does not know).
+non-2xx status means the Edit failed and the API kept the Widget as it was (`404` for a Workspace it does not know,
+`400` for an Edit it refuses, `409` if the Workspace changed while the Edit was being made, by the assistant or by a
+later Edit that was answered first, so that the API never keeps a state made from one that is out of date).
 An Edit is never a Question: it starts no Turn and streams nothing. There is nothing to Edit before the assistant
 opens a Widget, so the Workspace always has its id by then.
 
-| Widget   | Edit                                      | Answer                                                                                            |
-| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `search` | `{ "widget": "search", "query": string }` | `{ "id": string, "version": number, "widget": "search", "query": string, "results": Document[] }` |
+| Widget   | Edit                                                 | Answer                                                                                                                    |
+| -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `search` | `{ "widget": "search", "query": string }`            | `{ "id": string, "version": number, "widget": "search", "query": string, "results": Document[] }`                         |
+| `search` | `{ "widget": "search", "document": string \| null }` | The same, with the Query and results it held, and `"document"` the one with that id, or none for `null` (Back to results) |
+
+A new Query closes the document. Opening one fails while `documents.fails` is on, and is refused if no document has
+the id. While the API has not answered the Edit that opens a document, the UI shows the document loading; if the Edit
+fails, it says the document couldn't be loaded, and Try again sends the Edit again.
 
 The mock makes a new Workspace when it searches for a Question that carries none, and keeps each one in server
 memory by its id, with its version, updated by the assistant's searches and the user's Edits alike; a restart forgets

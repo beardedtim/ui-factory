@@ -1,12 +1,15 @@
-import type { Widget } from '../assistant/assistant.logic'
+import { Refused, type Widget } from '../assistant/assistant.logic'
 import type { ServedWidget, Shown, WidgetAction, WidgetDeclaration } from '../assistant/widget.logic'
+import { documentAnswer, type DocumentNeeds } from '../documents/documentAnswer.logic'
+import { reading, referenceTo, type DocumentReference } from '../documents/document.logic'
 import type { FoundDocument, SearchScreen } from './search.logic'
 import { documentsFor, searchAnswer, type SearchNeeds } from './searchAnswer.logic'
 // How the model is to use Search's tools, in a file of its own so it can be edited without touching code.
 import guidance from './searchWidgetGuidance.logic.md?raw'
 
-// Search's whole state as a Widget: its Query, and the documents the Query found.
-export type SearchWidgetState = { widget: 'search'; query: string; results: FoundDocument[] }
+// Search's whole state as a Widget: its Query, the documents the Query found, and the one of them the user is reading,
+// if any, as a reference: never its text.
+export type SearchWidgetState = { widget: 'search'; query: string; results: FoundDocument[]; document?: DocumentReference }
 
 // The Widget's state, read as Search's: the Assistant hands back what this declaration gave it.
 const searchOf = (state: Partial<Widget>) => state as Partial<SearchWidgetState>
@@ -42,11 +45,18 @@ export const searchWidget = {
   applies: (proposed) => ({ widget: 'search', query: searchOf(proposed).query }),
 } satisfies WidgetDeclaration
 
-// Search as the app's own Assistant API serves it, searching as the app gives it: the documents `find` finds, with the
-// Dev switches of the request being answered. The assistant's search fails while `search.fails` is on; the user's
-// Edit, like a search on /search, also takes its pace while `search.slow` is on, and an empty Query searches nothing.
-export function servedSearchWidget(needs: SearchNeeds): ServedWidget {
+// Search as the app's own Assistant API serves it, searching and reading documents as the app gives it: the documents
+// `find` finds and `read` reads, with the Dev switches of the request being answered. The assistant's search fails
+// while `search.fails` is on; the user's Edit, like a search on /search, also takes its pace while `search.slow` is on,
+// and an empty Query searches nothing. The user opening a document fails while `documents.fails` is on.
+export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds): ServedWidget {
   const searched = (query: string, results: FoundDocument[]): SearchWidgetState => ({ widget: 'search', query, results })
+  // The document with this id, as Search's state refers to it. Opening one no document has the id of is refused.
+  const referenceOf = async (id: string) => {
+    const document = await documentAnswer(id, needs)
+    if (!document) throw new Refused(`No document has the id ${id}`)
+    return referenceTo(document)
+  }
   return {
     ...searchWidget,
     guidance,
@@ -71,13 +81,23 @@ export function servedSearchWidget(needs: SearchNeeds): ServedWidget {
       },
     },
     seen: (snapshot) => {
-      const { query, results } = searchOf(snapshot)
-      if (!query) return 'The Workspace beside the chat shows Search, with no Query yet.'
-      return `The Workspace beside the chat shows Search for "${query}", which finds: ${documents(results)}`
+      const { query, results, document } = searchOf(snapshot)
+      const shows = query
+        ? `The Workspace beside the chat shows Search for "${query}", which finds: ${documents(results)}`
+        : 'The Workspace beside the chat shows Search, with no Query yet.'
+      return document ? `${shows} ${reading(document)}` : shows
     },
-    edit: ({ query }) => {
-      if (typeof query !== 'string') return undefined
-      return (async () => searched(query, query ? (await searchAnswer(query, needs)).documents : []))()
+    // The user sets a new Query, which closes any document; or opens one of the results (`document`, its id), or goes
+    // back to them (`document: null`), keeping the Query and results. A document opens only in Search.
+    edit: ({ query, document }, kept) => {
+      if (typeof query === 'string')
+        return (async () => searched(query, query ? (await searchAnswer(query, needs)).documents : []))()
+      if (kept.widget !== searchWidget.name) return undefined
+      const { query: shown = '', results = [] } = searchOf(kept)
+      if (document === null) return Promise.resolve(searched(shown, results))
+      if (typeof document === 'string')
+        return (async () => ({ ...searched(shown, results), document: await referenceOf(document) }))()
+      return undefined
     },
   }
 }

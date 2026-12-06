@@ -1,4 +1,4 @@
-import { NotFound, Refused, type AssistantApi, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
+import { NotFound, Outdated, Refused, type AssistantApi, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
 import { eventStream } from './serverSentEvents.logic'
 import type { DevSwitches } from '../shell/devSwitches.logic'
 
@@ -8,8 +8,8 @@ export type AnswerNeeds = { base: string; switches: () => DevSwitches }
 
 // The Assistant API's answer to each HTTP request of it (.docs/adr/0001-assistant-api.md), the other end of
 // assistantApiClient.edge.ts: it reads the request, asks `api`, and says what came of it as HTTP does. Refused is a
-// `400`, NotFound a `404`, any other failure a `500` naming its cause. Every request fails while the Dev switch
-// `assistant.fails` is on:
+// `400`, NotFound a `404`, Outdated a `409`, any other failure a `500` naming its cause. Every request fails while the
+// Dev switch `assistant.fails` is on:
 // - `POST <base>/questions` with `{ "question": string, "conversation"?: id, "workspace"?: snapshot }`: the Reply's
 //   Events, as a stream, once the first is ready, so a Question that fails before its Reply begins fails the request;
 // - `PUT <base>/workspaces/<id>` with the user's Edit: the Workspace's whole state;
@@ -90,6 +90,7 @@ const body = (request: Request): Promise<Record<string, unknown>> =>
 function failed(error: unknown, stopped?: AbortSignal): Response {
   if (error instanceof Refused) return new Response(error.message, { status: 400 })
   if (error instanceof NotFound) return new Response(error.message, { status: 404 })
+  if (error instanceof Outdated) return new Response(error.message, { status: 409 })
   const message = `Assistant failed: ${cause(error)}`
   if (stopped && !stopped.aborted) console.error(message)
   return new Response(message, { status: 500 })

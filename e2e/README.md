@@ -40,6 +40,8 @@ A new action in `src/hooks`, or on a feature's Screen, gets a row and a journey.
 | `open` a document (`useDocument`), on Search   | `SearchResults`         | `search.spec.ts`: clicking "Incident Report: Website Outage" opens it beside the results    |
 | `retry` (`useDocument`)                         | `DocumentView`          | `search.spec.ts`: a document that couldn't be loaded, then Try again                        |
 | `close` (`useDocument`)                         | `DocumentView`          | `search.spec.ts`: clicking "Close the document"                                             |
+| `open` a document (`useSearchWidgetDocument`)   | `SearchResults`         | `assistant-workspace-search.spec.ts`: clicking "Incident Report: Website Outage"            |
+| `close` (`useSearchWidgetDocument`)             | `SearchWidget`          | `assistant-workspace-search.spec.ts`: clicking "Back to results"                            |
 | `ask` (`useAssistant`)                          | `AssistantChat`         | `assistant.spec.ts`: typing "hello" and pressing Enter (and nearly every assistant journey) |
 | `stop` (`useAssistant`)                         | `AssistantChat`         | `assistant-reopened-timeline.spec.ts`: a "think first" stopped partway                      |
 | `retry` (`useAssistant`)                        | `AssistantChat`         | `assistant.spec.ts`: once the API works again, Retry asks "hello" again                     |

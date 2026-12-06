@@ -1,21 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NotFound, Refused, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
+import { NotFound, Outdated, Refused, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
 import { assistantApiContract } from './assistantApi.logic.contract'
 import type { FoundDocument } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
+import type { Document } from '../documents/document.logic'
+import { fakeReadDocument } from '../documents/fakeReadDocument.logic'
 import { scriptEngine } from './scriptEngine.logic'
 import { searchScript } from '../search/searchScript.logic'
 import { servedSearchWidget } from '../search/searchWidget.logic'
 
-// The documents the tests search: the sample, a copy of the fixture's.
+// The documents the tests search: the sample, a copy of the fixture's; and the one they read, the outage report.
 const find = fakeDocuments()
+const outage: Document = {
+  id: '9',
+  title: 'Incident Report: Website Outage',
+  type: 'Report',
+  summary: 'An expired certificate took the website down for two hours.',
+  body: { format: 'markdown', text: '## What happened' },
+}
+const read = fakeReadDocument({ documents: [outage] })
 
 assistantApiContract("the app's own Assistant API", () =>
   ownAssistantApi({
     engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
-    widgets: () => [servedSearchWidget({ find, switches: allOff })],
+    widgets: () => [servedSearchWidget({ find, read, switches: allOff })],
     store: inMemoryStore(),
   }),
 )
@@ -29,7 +39,7 @@ beforeEach(() => {
 const api = (switches: DevSwitches = allOff) =>
   ownAssistantApi({
     engine: scriptEngine({ switches: () => switches, scripts: [searchScript] }),
-    widgets: () => [servedSearchWidget({ find, switches })],
+    widgets: () => [servedSearchWidget({ find, read, switches })],
     store,
   })
 
@@ -257,7 +267,7 @@ describe('asking a Question', () => {
     const received: AssistantEvent['type'][] = []
     const paced = ownAssistantApi({
       engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript] }),
-      widgets: () => [servedSearchWidget({ find, switches: slow, paces })],
+      widgets: () => [servedSearchWidget({ find, read, switches: slow, paces })],
       store,
     })
     const reading = (async () => {
@@ -438,6 +448,138 @@ describe("the user's Edit of the Workspace", () => {
 
   it('does not know a Workspace it never made', async () => {
     await expect(editTo('never-made', 'report')).rejects.toThrow(NotFound)
+  })
+})
+
+describe("reading a document in the Workspace's Search", () => {
+  const theOutage = { id: '9', title: 'Incident Report: Website Outage', type: 'Report', summary: outage.summary }
+
+  // A Conversation in which the assistant showed Search for "report" and the user opened the outage report there: its
+  // id, and its Workspace as the API answered the user's Edit.
+  async function readingTheOutage(switches = allOff) {
+    const conversation = await conversationMadeBy('search for report')
+    const { id } = (await record(conversation))!.workspace!
+    const workspace = await api(switches).editWorkspace(id, { widget: 'search', document: '9' })
+    return { conversation, workspace }
+  }
+
+  it('opening a result: the Workspace keeps the search and refers to the document, without its text', async () => {
+    const { workspace } = await readingTheOutage()
+
+    expect(workspace).toMatchObject({ version: 2, widget: 'search', query: 'report', document: theOutage })
+    expect(workspace.results).toHaveLength(5)
+  })
+
+  it('back to results: the Workspace shows the same search, with no document', async () => {
+    const { workspace } = await readingTheOutage()
+
+    const back = await api().editWorkspace(workspace.id, { widget: 'search', document: null })
+
+    expect(back).toMatchObject({ version: 3, query: 'report', results: workspace.results })
+    expect(back).not.toHaveProperty('document')
+  })
+
+  it('the assistant knows what I am reading: "what is this about?" answers from its title and summary', async () => {
+    const { conversation, workspace } = await readingTheOutage()
+
+    const events = await ask('what is this about?', { conversation, workspace })
+
+    expect(replyText(events)).toBe(
+      "You're reading **Incident Report: Website Outage** (Report). An expired certificate took the website down for two hours.",
+    )
+  })
+
+  it("the assistant's new search: shows its results, and the document is closed", async () => {
+    const { conversation, workspace } = await readingTheOutage()
+
+    const events = await ask('search for policy', { conversation, workspace })
+
+    const update = events.find(({ type }) => type === 'workspace.update')
+    expect(update).toMatchObject({ version: 3, query: 'policy' })
+    expect(update).not.toHaveProperty('document')
+  })
+
+  it("the assistant's search while I'm reading: keeps the document I opened, and proposes the search", async () => {
+    const conversation = await conversationMadeBy('search for report')
+    const report = (await record(conversation))!.workspace!
+    vi.useFakeTimers()
+    const reply = ask('search for policy', { conversation, workspace: report, switches: { ...allOff, 'assistant.slow': true } })
+
+    // The Reply has begun, but the assistant has not shown its search yet.
+    await vi.advanceTimersByTimeAsync(100)
+    await api().editWorkspace(report.id, { widget: 'search', document: '9' })
+    await vi.advanceTimersByTimeAsync(3000)
+    const events = await reply
+
+    expect(events).toContainEqual(expect.objectContaining({ type: 'workspace.proposal', query: 'policy' }))
+    expect((await record(conversation))?.workspace).toMatchObject({ query: 'report', document: theOutage })
+  })
+
+  it('reopening the Conversation: its Workspace still has the document open', async () => {
+    const { conversation } = await readingTheOutage()
+
+    expect((await record(conversation))?.workspace).toMatchObject({ version: 2, query: 'report', document: theOutage })
+  })
+
+  it("the document can't be loaded: opening it fails while documents.fails is on, and the Workspace keeps the search", async () => {
+    const conversation = await conversationMadeBy('search for report')
+    const { id } = (await record(conversation))!.workspace!
+
+    await expect(api({ ...allOff, 'documents.fails': true }).editWorkspace(id, { widget: 'search', document: '9' })).rejects.toThrow()
+    expect((await record(conversation))?.workspace).not.toHaveProperty('document')
+  })
+
+  it('refuses opening a document no document has the id of', async () => {
+    const conversation = await conversationMadeBy('search for report')
+    const { id } = (await record(conversation))!.workspace!
+
+    await expect(api().editWorkspace(id, { widget: 'search', document: '99' })).rejects.toThrow(Refused)
+  })
+})
+
+describe('an Edit made while the Workspace changed', () => {
+  // The app's own Assistant API, sharing the tests' store, whose reading of a document answers only once `answer()` is
+  // called: the user's opening of a document waits on it.
+  function readingSlowly() {
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    const slowRead: typeof read = async (id) => {
+      await answered
+      return read(id)
+    }
+    const slow = ownAssistantApi({
+      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+      widgets: () => [servedSearchWidget({ find, read: slowRead, switches: allOff })],
+      store,
+    })
+    return { api: slow, answer }
+  }
+
+  it('a faster "Back to results" lands while the document is read: the opening is refused as out of date, and the Workspace keeps the results', async () => {
+    const conversation = await conversationMadeBy('search for report')
+    const { id } = (await record(conversation))!.workspace!
+    const slow = readingSlowly()
+
+    const opening = slow.api.editWorkspace(id, { widget: 'search', document: '9' })
+    const back = await api().editWorkspace(id, { widget: 'search', document: null })
+    slow.answer()
+
+    await expect(opening).rejects.toThrow(Outdated)
+    expect((await record(conversation))?.workspace).toEqual(back)
+  })
+
+  it("the assistant's search lands while the document is read: the opening is refused as out of date, and the Workspace keeps the assistant's search", async () => {
+    const conversation = await conversationMadeBy('search for report')
+    const report = (await record(conversation))!.workspace!
+    const slow = readingSlowly()
+
+    const opening = slow.api.editWorkspace(report.id, { widget: 'search', document: '9' })
+    await ask('search for policy', { conversation, workspace: report })
+    slow.answer()
+
+    await expect(opening).rejects.toThrow(Outdated)
+    expect((await record(conversation))?.workspace).toMatchObject({ version: 2, query: 'policy' })
+    expect((await record(conversation))?.workspace).not.toHaveProperty('document')
   })
 })
 
@@ -874,7 +1016,7 @@ describe('asking a Question, thinking first', () => {
 
 describe("the app's own Assistant API, given what it needs", () => {
   const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
-  const widgets = () => [servedSearchWidget({ find, switches: allOff })]
+  const widgets = () => [servedSearchWidget({ find, read, switches: allOff })]
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
@@ -890,7 +1032,7 @@ describe("the app's own Assistant API, given what it needs", () => {
     const onlyOne: FoundDocument = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
     const given = ownAssistantApi({
       engine: script,
-      widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), switches: allOff })],
+      widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), read, switches: allOff })],
       store: inMemoryStore(),
     })
 

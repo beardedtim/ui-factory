@@ -1,5 +1,6 @@
 import {
   NotFound,
+  Outdated,
   Refused,
   type AssistantApi,
   type AssistantEvent,
@@ -135,14 +136,18 @@ function newConversation(question: string): KeptConversation {
 }
 
 // The user's Edit of the Widget, which names the Widget and the part of it the user sets: the Widget says what its
-// state is then, which is kept as the Workspace's, and given back whole. It refuses an Edit that names no Widget it was
-// given, or no part of that Widget, and fails whenever the Widget cannot make it.
+// state is then, from the state the Workspace holds, which is kept as the Workspace's, and given back whole. It
+// refuses an Edit that names no Widget it was given, or no part of that Widget, and one the Workspace changed under
+// while the Widget made it (`Outdated`), saving nothing; and fails whenever the Widget cannot make it.
 async function workspaceEdit(workspaceId: string, edit: WorkspaceEdit, { widgets, store }: AssistantApiNeeds) {
   const served = await widgets()
-  if (!store.workspaces.has(workspaceId)) throw new NotFound('No such Workspace')
-  const edited = served.find(({ name }) => name === edit?.widget)?.edit(edit)
+  const kept = store.workspaces.get(workspaceId)
+  if (!kept) throw new NotFound('No such Workspace')
+  const edited = served.find(({ name }) => name === edit?.widget)?.edit(edit, kept)
   if (!edited) throw new Refused('Change the Widget in the Workspace')
-  return keep(workspaceId, await edited, store)
+  const widget = await edited
+  if (changedSince(workspaceId, kept.version, store)) throw new Outdated('The Workspace changed meanwhile')
+  return keep(workspaceId, widget, store)
 }
 
 // The one rule of Edits and Proposals, for every Widget: whoever changed the Widget last keeps it. The assistant puts
@@ -161,7 +166,7 @@ function shown(
   return { type: 'workspace.update', ...keep(id, state, store) }
 }
 
-// Whether the user changed the Workspace with this id since the version a Question saw.
+// Whether the Workspace with this id changed since the version a Question, or the Widget making an Edit, saw.
 const changedSince = (id: string, version: number | undefined, { workspaces }: ConversationStore): boolean => {
   const kept = workspaces.get(id)
   return kept !== undefined && kept.version !== version

@@ -6,6 +6,7 @@ import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { readEvents } from './serverSentEvents.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
+import { fakeReadDocument } from '../documents/fakeReadDocument.logic'
 import { scriptEngine } from './scriptEngine.logic'
 import { searchScript } from '../search/searchScript.logic'
 import { servedSearchWidget } from '../search/searchWidget.logic'
@@ -16,7 +17,7 @@ function app({ switches = allOff, engine }: { switches?: DevSwitches; engine?: E
   const answer = assistantApiAnswer(
     ownAssistantApi({
       engine: engine ?? scriptEngine({ switches: () => switches, scripts: [searchScript] }),
-      widgets: () => [servedSearchWidget({ find: fakeDocuments(), switches })],
+      widgets: () => [servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument(), switches })],
       store: inMemoryStore(),
     }),
     { base: '/api/assistant', switches: () => switches },
@@ -239,6 +240,18 @@ describe("the user's Edits over HTTP", () => {
     switches['search.fails'] = true
 
     expect((await request('PUT', `/workspaces/${workspace}`, { widget: 'search', query: 'report' })).status).toBe(500)
+  })
+
+  it('refuses an Edit the Workspace changed under while it was made, with a 409', async () => {
+    const request = app({ switches: { ...allOff, 'search.slow': true } })
+    const { workspace } = await started(request, 'search for policy')
+    vi.useFakeTimers()
+
+    const slow = request('PUT', `/workspaces/${workspace}`, { widget: 'search', query: 'report' })
+    await request('PUT', `/workspaces/${workspace}`, { widget: 'search', query: '' })
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect((await slow).status).toBe(409)
   })
 })
 
