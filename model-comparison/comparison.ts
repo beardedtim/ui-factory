@@ -105,7 +105,7 @@ async function replyTo(question: string, { turns, workspace }: Asked, longest: n
   const since = () => performance.now() - sent
   const events: { event: EngineEvent; at: number }[] = []
   let version = workspace.version ?? 0
-  const widgets = [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })]
+  const widgets = [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff }, { shows: true })]
   const tools = replyTools(widgets, (found) => ({ type: 'workspace.update', id: 'compared', version: (version += 1), ...found }))
   let failed: string | undefined
   try {

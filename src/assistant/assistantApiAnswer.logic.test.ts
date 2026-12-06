@@ -17,7 +17,7 @@ function app({ switches = allOff, engine }: { switches?: DevSwitches; engine?: E
   const answer = assistantApiAnswer(
     ownAssistantApi({
       engine: engine ?? scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
-      widgets: () => [servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument(), switches })],
+      widgets: () => [servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument(), switches }, { shows: true })],
       store: inMemoryStore(),
     }),
     { base: '/api/assistant', switches: () => switches },

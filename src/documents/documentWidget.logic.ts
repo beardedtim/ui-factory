@@ -9,7 +9,8 @@ import guidance from './documentWidgetGuidance.logic.md?raw'
 export type DocumentWidgetState = { widget: 'document'; document: DocumentReference }
 
 // What the assistant's reading a document out of sight gives: the document whole, text and all, which only the model
-// is told. The Workspace never holds it.
+// is told. The Workspace never holds it; the Conversation keeps it as it is, text and all, among the states the
+// assistant has seen, on the server only.
 export type ReadDocumentState = { widget: 'document'; document: Document }
 
 // Which documents the assistant has found in a Conversation, given every state of a Widget it has seen there, oldest

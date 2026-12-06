@@ -25,7 +25,7 @@ const read = fakeReadDocument({ documents: [outage] })
 assistantApiContract("the app's own Assistant API", () =>
   ownAssistantApi({
     engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
-    widgets: () => [servedSearchWidget({ find, read, switches: allOff })],
+    widgets: () => [servedSearchWidget({ find, read, switches: allOff }, { shows: true })],
     store: inMemoryStore(),
   }),
 )
@@ -39,7 +39,7 @@ beforeEach(() => {
 const api = (switches: DevSwitches = allOff) =>
   ownAssistantApi({
     engine: scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
-    widgets: () => [servedSearchWidget({ find, read, switches })],
+    widgets: () => [servedSearchWidget({ find, read, switches }, { shows: true })],
     store,
   })
 
@@ -267,7 +267,7 @@ describe('asking a Question', () => {
     const received: AssistantEvent['type'][] = []
     const paced = ownAssistantApi({
       engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript()] }),
-      widgets: () => [servedSearchWidget({ find, read, switches: slow, paces })],
+      widgets: () => [servedSearchWidget({ find, read, switches: slow, paces }, { shows: true })],
       store,
     })
     const reading = (async () => {
@@ -549,7 +549,7 @@ describe('an Edit made while the Workspace changed', () => {
     }
     const slow = ownAssistantApi({
       engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
-      widgets: () => [servedSearchWidget({ find, read: slowRead, switches: allOff })],
+      widgets: () => [servedSearchWidget({ find, read: slowRead, switches: allOff }, { shows: true })],
       store,
     })
     return { api: slow, answer }
@@ -1016,7 +1016,7 @@ describe('asking a Question, thinking first', () => {
 
 describe("the app's own Assistant API, given what it needs", () => {
   const script = scriptEngine({ switches: () => allOff, scripts: [searchScript()] })
-  const widgets = () => [servedSearchWidget({ find, read, switches: allOff })]
+  const widgets = () => [servedSearchWidget({ find, read, switches: allOff }, { shows: true })]
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
@@ -1032,7 +1032,7 @@ describe("the app's own Assistant API, given what it needs", () => {
     const onlyOne: FoundDocument = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
     const given = ownAssistantApi({
       engine: script,
-      widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), read, switches: allOff })],
+      widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), read, switches: allOff }, { shows: true })],
       store: inMemoryStore(),
     })
 

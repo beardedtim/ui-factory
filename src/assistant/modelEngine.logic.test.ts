@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-const search = (switches: DevSwitches) => servedSearchWidget({ find, read: fakeReadDocument(), switches })
+const search = (switches: DevSwitches) => servedSearchWidget({ find, read: fakeReadDocument(), switches }, { shows: true })
 const api = (
   switches: DevSwitches,
   engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
@@ -634,8 +634,8 @@ describe('the model Engine and the Widgets it is given', () => {
     await eventsOf(ask(api(allOff, engine, [search(allOff)]), question('hello')))
 
     const [system] = asked[0].messages
-    expect(system.content.startsWith('You are a test assistant.\n\nSearch gives you two tools:\n\n- `search_documents` looks up')).toBe(true)
-    expect(system.content).toContain('- `show_search` opens Search for a query in the Workspace')
+    expect(system.content.startsWith('You are a test assistant.\n\nSearch gives you `search_documents`: it looks up')).toBe(true)
+    expect(system.content).toContain('Search also gives you `show_search`: it opens Search for a query in the Workspace')
     expect(offered(asked[0])).toEqual(['search_documents', 'show_search'])
   })
 

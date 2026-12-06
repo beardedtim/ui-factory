@@ -70,8 +70,8 @@ const read = fixtureReadDocument()
 // forgets them. It is handed the Widgets the app serves this user, as served for the request being answered
 // (servedWidgets.logic.ts): the assistant always searches out of sight and opens documents, and shows Search only to a
 // user whose Manifest lists Search. A feature becomes a Widget by adding its declaration there, and in the root route
-// for the browser. It answers each HTTP request at the default
-// Assistant API base URL, with the Dev switches of the request.
+// for the browser. It answers each HTTP request at the default Assistant API base URL, with the Dev switches of the
+// request.
 export const assistant = assistantApiAnswer(
   ownAssistantApi({
     engine,

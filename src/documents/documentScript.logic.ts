@@ -1,5 +1,5 @@
 import type { AssistantEvent, Widget } from '../assistant/assistant.logic'
-import { alreadyShown, type Used } from '../assistant/engine.logic'
+import { alreadyShown, type Used, type WorkspaceSnapshot } from '../assistant/engine.logic'
 import { ran, replyEvents, type ScriptedReply, type ToolCall, type WidgetScript } from '../assistant/scriptEngine.logic'
 import { about, titled, wordsOf, type Document } from './document.logic'
 import { documentWidget, notFound, type DocumentWidgetState, type FoundIn, type ReadDocumentState } from './documentWidget.logic'
@@ -15,8 +15,8 @@ const openQuestion = /^(?:show\s+me|open)\s+the\s+(.+?)\??$/i
 // "what does the X say?", in any case, reads the document X names, found as "open the X" finds it, out of sight, and
 // answers with its first paragraph.
 const readQuestion = /^what\s+does\s+the\s+(.+?)\s+say\??$/i
-// "what does it say about X?", in any case, while a document is open, reads it out of sight, and answers with its first
-// line that has every word of X.
+// "what does it say about X?", in any case, while a document is open, as the Document Widget or inside another Widget
+// such as Search, reads it out of sight, and answers with its first line that has every word of X.
 const detailQuestion = /^what\s+does\s+it\s+say\s+about\s+(.+?)\??$/i
 // "what is this about?" or "what is this?", in any case, while a document is open, says which it is, from its title
 // and summary in the snapshot.
@@ -37,14 +37,23 @@ export const documentScript = (needs: DocumentScriptNeeds): WidgetScript => ({
     if (wanted) return opening(wanted, needs, reply)
     const named = readQuestion.exec(question)?.[1]
     if (named) return reading(named, firstParagraph, needs, reply)
+    const open = openIn(reply.workspace, needs.found)
+    const detail = detailQuestion.exec(question)?.[1]
+    if (detail && open) return reading(open.title, lineAbout(detail), needs, reply)
     const { widget, document } = reply.workspace as Partial<DocumentWidgetState>
     if (widget !== documentWidget.name || !document) return undefined
-    const detail = detailQuestion.exec(question)?.[1]
-    if (detail) return reading(document.title, lineAbout(detail), needs, reply)
     if (aboutQuestion.test(question)) return replyEvents({ text: about(document), drops: reply.drops })
     return undefined
   },
 })
+
+// The document open in the Workspace as the Question is asked, as the Document Widget or inside another Widget: the
+// snapshot's `document`, if the rule of what the assistant has found says the Workspace shows it.
+function openIn(workspace: WorkspaceSnapshot, found: FoundIn): Pick<Document, 'id' | 'title'> | undefined {
+  const { document } = workspace as { document?: Pick<Document, 'id'> }
+  if (!workspace.widget || !document) return undefined
+  return found([workspace as Widget]).find(({ id }) => id === document.id)
+}
 
 // The Reply to "open the X": it finds the document, then opens it, deciding whether the Workspace changes or the
 // opening is proposed once the Reply has begun, and says what became of it; or says it hasn't found it.
@@ -74,9 +83,8 @@ async function* reading(
     yield* replyEvents({ text: unfound(words, 'read'), drops: reply.drops, started: true })
     return
   }
-  const { state } = yield* reply.tool(looksUp.tool, { id: document.id })
-  const text = state ? says((state as ReadDocumentState).document, answer) : couldNotRead(document)
-  yield* replyEvents({ text, drops: reply.drops, started: true })
+  const used = yield* reply.tool(looksUp.tool, { id: document.id })
+  yield* replyEvents({ text: read(document, answer, used), drops: reply.drops, started: true })
 }
 
 // The document whose title has every word of these: one the Workspace shows as the Question is asked, or else the
@@ -100,15 +108,24 @@ async function* finding(
 const unfound = (words: string, doing: 'open' | 'read'): string =>
   `I haven't found "${words}" in this conversation. Search for it first, then I can ${doing} it.`
 
+// What the script says of the document it read, from what the tool told it, as a model would: what `answer` takes
+// from its text, or that it hasn't found it, or couldn't read it.
+function read(
+  { id, title }: Pick<Document, 'id' | 'title'>,
+  answer: (text: string) => string | undefined,
+  { state, told }: Used,
+): string {
+  if (state) return says((state as ReadDocumentState).document, answer)
+  // Depends on the exact wording of `notFound`: the script reads what the model is told.
+  if (told === notFound(id, 'read')) return `I haven't found **${title}** in this conversation.`
+  return `I couldn't read **${title}**: reading documents isn't working right now, so I can only go by its title.`
+}
+
 // What the script says the document it read says, from what `answer` takes from its text.
 function says({ title, body }: Document, answer: (text: string) => string | undefined): string {
   const said = answer(body.text)
   return said ? `**${title}** says: "${said}"` : `**${title}** doesn't say.`
 }
-
-// What the script says when the document it found couldn't be read.
-const couldNotRead = ({ title }: Pick<Document, 'title'>): string =>
-  `I couldn't read **${title}**: reading documents isn't working right now, so I can only go by its title.`
 
 // A text's first paragraph, on one line.
 const firstParagraph = (text: string): string | undefined => text.trim().split(/\n\s*\n/)[0]?.replace(/\s+/g, ' ')

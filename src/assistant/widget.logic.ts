@@ -22,7 +22,8 @@ export type WidgetDeclaration = {
 
 // One action of a Widget's Screen, described in words the model reads: the arguments it takes, as a JSON Schema; if
 // the assistant may take it in the Workspace, for the user to see, the tool that does; and, if it may take it out of
-// sight, to read what the Widget would show, the tool that does, a Lookup. An action has at least one of the two.
+// sight, the tool that does, a Lookup, which reads what the Widget would show, or the whole of what its state refers
+// to. An action has at least one of the two.
 export type WidgetAction = { parameters: ModelTool['parameters']; shows?: ToolWords; looksUp?: ToolWords }
 
 // A tool as the model reads it: its name, and what it does.

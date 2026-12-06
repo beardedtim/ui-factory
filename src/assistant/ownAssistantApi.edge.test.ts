@@ -15,7 +15,7 @@ const toApp = (): typeof fetch => {
   const answer = assistantApiAnswer(
     ownAssistantApi({
       engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
-      widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })],
+      widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff }, { shows: true })],
       store: inMemoryStore(),
     }),
     { base: '/api/assistant', switches: () => allOff },

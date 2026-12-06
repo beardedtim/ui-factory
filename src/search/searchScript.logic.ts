@@ -1,5 +1,5 @@
 import type { AssistantEvent, Widget } from '../assistant/assistant.logic'
-import { alreadyShown } from '../assistant/engine.logic'
+import { alreadyShown, type Used } from '../assistant/engine.logic'
 import { ran, replyEvents, say, think, type ScriptedReply, type ToolCall, type WidgetScript } from '../assistant/scriptEngine.logic'
 import { about, titled } from '../documents/document.logic'
 import type { FoundDocument } from './search.logic'
@@ -7,8 +7,9 @@ import { counted, searching, searchWidget, type SearchWidgetState } from './sear
 
 // The part of the mock assistant's script that tries Search, with the tools the Search Widget declares, and, if the
 // app hands it how, opening a document another Widget's way (`open`), by its id.
-// "search for Q and open the X", in any case, while it can show Search and open a document, shows Search for Q, then
-// tries to open the result whose title has every word of X, which it may not: it can show only one thing per Reply.
+// "search for Q and open the X", in any case, while it can open a document, shows Search for Q, then tries to open the
+// result whose title has every word of X, which it may not: it can show only one thing per Reply. While the Reply has
+// no tool that shows Search, it looks Q up out of sight, in a Step, and opening the document is its one show.
 const searchAndOpenQuestion = /^search\s+for\s+(.+?)\s+and\s+open\s+the\s+(.+?)\??$/i
 // "search for X" or "find X", in any case, shows Search for the Query X in the Workspace; or, while the Reply has no
 // tool that shows Search, looks X up in a Step the Reply shows, and says which documents it found.
@@ -34,7 +35,7 @@ export const searchScript = ({ open }: { open?: (id: string) => ToolCall } = {})
   widget: searchWidget.name,
   otherwise: 'I can search the documents for you. Try "search for policy".',
   replies(question, reply) {
-    const both = open && reply.has(shows.tool) && searchAndOpenQuestion.exec(question)
+    const both = open && searchAndOpenQuestion.exec(question)
     if (both) return searchingAndOpening(both[1]!, both[2]!, open, reply)
     const researched = researchQuestion.exec(question)?.[1]
     if (researched) return research(researched, reply)
@@ -70,34 +71,40 @@ async function* lookingFor(query: string, { tool, drops }: ScriptedReply): Async
   yield* replyEvents({ text: foundOutOfSight(query, results), drops, started: true })
 }
 
-// The Reply to "search for Q and open the X": it shows the search, then tries to open the document it found, which it
-// may not, having shown the search, and says so.
+// The Reply to "search for Q and open the X": it shows the search, or, while the Reply has no tool that shows Search,
+// looks it up out of sight, in a Step; then tries to open the document it found, which it may not, having shown the
+// search, and says what became of it.
 async function* searchingAndOpening(
   query: string,
   words: string,
   open: (id: string) => ToolCall,
-  { tool, drops }: ScriptedReply,
+  { tool, has, drops }: ScriptedReply,
 ): AsyncGenerator<AssistantEvent> {
   yield { type: 'message.start', id: crypto.randomUUID() }
-  const [searched, sent] = await ran(tool(shows.tool, { query }))
+  const showsSearch = has(shows.tool)
+  const [searched, sent] = showsSearch ? await ran(tool(shows.tool, { query })) : [yield* tool(looksUp.tool, { query }), []]
   const results = found(searched.state)
   if (!results) {
     yield* replyEvents({ text: `I could not search for "${query}": the search failed.`, sent, drops, started: true })
     return
   }
+  const did = showsSearch ? `I showed the search for "${query}"` : `I searched for "${query}"`
   const document = titled(words, results)
   if (!document) {
-    yield* replyEvents({ text: `I showed the search for "${query}", but it didn't find "${words}".`, sent, drops, started: true })
+    yield* replyEvents({ text: `${did}, but it didn't find "${words}".`, sent, drops, started: true })
     return
   }
   const opening = open(document.id)
-  const [{ told }, alsoSent] = await ran(tool(opening.tool, opening.args))
+  const [opened, alsoSent] = await ran(tool(opening.tool, opening.args))
+  yield* replyEvents({ text: searchedAndOpened(did, document.title, opened), sent: [...sent, ...alsoSent], drops, started: true })
+}
+
+// What the script says became of the document it tried to open once it searched (`did`), from what the tool told it,
+// as a model would.
+function searchedAndOpened(did: string, title: string, { state, told }: Used): string {
   // Depends on the exact wording of `alreadyShown`: the script reads what the model is told.
-  const text =
-    told === alreadyShown
-      ? `I showed the search for "${query}". I can show only one thing at a time: ask me again to open **${document.title}**.`
-      : `I showed the search for "${query}".`
-  yield* replyEvents({ text, sent: [...sent, ...alsoSent], drops, started: true })
+  if (told === alreadyShown) return `${did}. I can show only one thing at a time: ask me again to open **${title}**.`
+  return state ? `${did} and opened **${title}**.` : `${did}, but I couldn't open **${title}**.`
 }
 
 // What the script says once it showed a search.

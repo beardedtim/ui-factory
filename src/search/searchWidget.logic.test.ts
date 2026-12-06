@@ -16,7 +16,7 @@ const outage: Document = {
   body: { format: 'markdown', text: '## What happened' },
 }
 const served = (switched = switches) =>
-  servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument({ documents: [outage] }), switches: switched })
+  servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument({ documents: [outage] }), switches: switched }, { shows: true })
 
 // Search for "report" as the Workspace holds it, with one of its results.
 const report = {

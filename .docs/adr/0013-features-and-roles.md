@@ -59,14 +59,14 @@ there outside tests and stories (`nothingAboutFeatures.edge.test.ts`).
 - **The Manifest turns on showing it, never the Lookup.** The shell hands the declaration over in two places. The
   server's wiring hands the app's own Assistant API every Widget, as served for the user, and makes the cut where it
   reads their Manifest, in one function (`src/shell/servedWidgets.logic.ts`). A feature in the Manifest is the
-  user's own: its page, its link, and the assistant showing its Widget in the Workspace. Without it, the Widget's
-  actions keep only their Lookups: the assistant still searches out of sight, as a Step, for everyone, but has no
-  tool that shows Search, is told of none, and an Edit of Search is refused, so the Workspace never shows it. So an
-  action may declare a Lookup, a way to show, or both, and the Assistant offers a tool only for what is there.
-  Document, which has no Lookup, is always served whole: Documents is core. The root route hands the provider every
-  Widget the app has, so the app draws what the Assistant API opens, also when that API is another's
-  ([ADR 0001](./0001-assistant-api.md)); an Event naming a Widget with no declaration leaves the Workspace as it was,
-  and one naming Search never comes to a user without it.
+  user's own: its page, its link, and the assistant showing its Widget in the Workspace. Without it, the Widget keeps
+  only its Lookups: the assistant has no tool that shows it, is told of none, and an Edit of it is refused. So Search
+  without the Manifest is searched out of sight, as a Step, and never shown. An action may declare a Lookup, a way to
+  show, or both, and the Assistant offers a tool only for what is there. Document is always served whole, its Lookup
+  and its showing: Documents is core. The root route hands the provider every Widget the app has, so the app draws
+  what the Assistant API opens, also when that API is another's ([ADR 0001](./0001-assistant-api.md)): an Event
+  naming a Widget with no declaration leaves the Workspace as it was. So the app's own Assistant API never shows
+  Search to a user without it; another's may.
 - **One rule for Edits and Proposals, for every Widget**, written once in the Assistant: whoever changed the Widget
   last keeps it. The assistant's change of a Widget the user changed since the Question becomes a Proposal.
 - **The Widget draws itself.** The Workspace part of the Assistant Screen holds the Widget's state and the user's

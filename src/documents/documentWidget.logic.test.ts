@@ -224,11 +224,15 @@ describe('the assistant opens a document for you', () => {
     expect(replyText(events)).toBe("I haven't found \"budget memo\" in this conversation. Search for it first, then I can open it.")
   })
 
-  it('with Search off, "search for report and open the outage report" gets a whole Reply, and opens nothing', async () => {
+  it('with Search off, "search for report and open the outage report" searches out of sight, then opens the document, its one show', async () => {
     const events = await theApp({ search: false }).ask('search for report and open the outage report')
 
-    expect(workspaceEvents(events)).toEqual([])
-    expect(events.at(-1)).toEqual({ type: 'message.end' })
+    expect(events.filter(({ type }) => type.startsWith('step.'))).toEqual([
+      expect.objectContaining({ type: 'step.start', title: 'Searching for "report"' }),
+      expect.objectContaining({ type: 'step.end', title: 'Searched for "report" · 5 documents' }),
+    ])
+    expect(workspaceEvents(events)).toEqual([expect.objectContaining({ type: 'workspace.update', widget: 'document', document: theOutage })])
+    expect(replyText(events)).toBe('I searched for "report" and opened **Incident Report: Website Outage**.')
   })
 
   it('opening while I changed the Workspace: keeps my search, proposes the document, and applying the Proposal opens it', async () => {
@@ -480,13 +484,37 @@ describe('the assistant reads a document to answer', () => {
     expect(workspaceEvents(events)).toEqual([])
   })
 
-  it("a document it can't find: with Search off, it reads nothing, and says it hasn't found it", async () => {
-    const events = await theApp({ search: false }).ask('what does the outage report say?')
+  it('reading what is open inside Search: "what does it say about the status page?" reads the document open there, and answers from it', async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+    const reading = await app.api().editWorkspace(workspace.id, { widget: 'search', document: '9' })
+
+    const events = await app.ask('what does it say about the status page?', { conversation, workspace: reading })
+
+    expect(stepTitles(events)).toEqual([
+      "Reading 'Incident Report: Website Outage'",
+      "Read 'Incident Report: Website Outage'",
+    ])
+    expect(replyText(events)).toBe(
+      '**Incident Report: Website Outage** says: "The status page moved to a separate provider."',
+    )
+    expect(workspaceEvents(events)).toEqual([])
+  })
+
+  it('a document it can\'t find: "what does the budget memo say?" searches for it, finds nothing, reads nothing, and says it hasn\'t found it', async () => {
+    const events = await theApp().ask('what does the budget memo say?')
+
+    expect(stepTitles(events)).toEqual(['Searching for "budget"', 'Searched for "budget" · no documents'])
+    expect(replyText(events)).toBe("I haven't found \"budget memo\" in this conversation. Search for it first, then I can read it.")
+  })
+
+  it("a document the Workspace shows that the assistant hasn't found in this Conversation: it reads nothing, and says it hasn't found it", async () => {
+    const shown: Workspace = { id: 'w1', version: 1, widget: 'search', query: 'outage', results: [{ ...theOutage, snippet: 'The website was down.' }] }
+
+    const events = await theApp().ask('what does the outage report say?', { workspace: shown })
 
     expect(steps(events)).toEqual([])
-    expect(replyText(events)).toBe(
-      "I haven't found \"outage report\" in this conversation. Search for it first, then I can read it.",
-    )
+    expect(replyText(events)).toBe("I haven't found **Incident Report: Website Outage** in this conversation.")
   })
 
   it("the document can't be read: while documents.fails is on, the Step says so, and so does the assistant", async () => {
@@ -535,6 +563,19 @@ describe('what the model is told when it reads a document', () => {
         'On the 14th of May, the website was down from 09:10 to 11:12.\n\n## What happened\n\nThe certificate expired ' +
         'overnight.\n\n## What we changed\n\n- The status page moved to a separate provider.',
     )
+  })
+
+  it('reads a document open as the Document Widget, and the Workspace still shows it', async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+    const [opened] = workspaceEvents(await app.ask('show me the outage report', { conversation, workspace }))
+    const model = readsTheOutage()
+
+    const events = await app.ask('what happened?', { conversation, workspace: opened as unknown as OpenWorkspace, engine: model.engine })
+
+    expect(model.told()).toMatch(/^The whole text of "Incident Report: Website Outage"/)
+    expect(workspaceEvents(events)).toEqual([])
+    expect((await app.api().getConversation(conversation))?.workspace).toEqual(expect.objectContaining({ widget: 'document', document: theOutage }))
   })
 
   it('reads a document the user opened in Search', async () => {

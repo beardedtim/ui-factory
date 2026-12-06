@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Refused, type AssistantEvent } from '../assistant/assistant.logic'
+import type { ModelSaid } from '../assistant/askModel.logic'
 import type { Engine } from '../assistant/engine.logic'
 import { fakeModel } from '../assistant/fakeModel.logic'
 import { modelEngine } from '../assistant/modelEngine.logic'
@@ -50,11 +51,17 @@ const workspaceEvents = (events: AssistantEvent[]) => events.filter(({ type }) =
 const replyText = (events: AssistantEvent[]) =>
   events.flatMap((event) => (event.type === 'text.delta' ? [event.text] : [])).join('')
 
-// A model that answers at once; and what it was asked.
-function answers() {
-  const model = fakeModel({ says: [{ type: 'text', text: 'Hi.' }] })
+// A model that answers at once, or first says these, such as a tool call; and what it was asked, and what it was told
+// last.
+function answers(first?: ModelSaid[]) {
+  const model = fakeModel(...(first ? [{ says: first }] : []), { says: [{ type: 'text', text: 'Hi.' }] })
   const asked = () => model.asked[0]!
-  return { engine: modelEngine(model.ask), offered: () => asked().tools?.map(({ name }) => name), told: () => JSON.stringify(asked().messages) }
+  return {
+    engine: modelEngine(model.ask),
+    offered: () => asked().tools?.map(({ name }) => name),
+    told: () => JSON.stringify(asked().messages),
+    toldLast: () => model.asked.at(-1)?.messages.at(-1)?.content,
+  }
 }
 
 describe('with the Assistant but not Search, the assistant searches without a search page', () => {
@@ -85,13 +92,13 @@ describe('with the Assistant but not Search, the assistant searches without a se
     )
   })
 
-  it('the model is offered the search out of sight and opening a document, never showing Search, and is told nothing of it', async () => {
+  it('the model is offered the search out of sight, and reading and opening a document, never showing Search, and is told nothing of it', async () => {
     const model = answers()
 
     await ask(assistantOnly, 'hello', model.engine)
 
-    expect(model.offered()).toEqual(['search_documents', 'open_document'])
-    expect(model.told()).toContain('Search gives you one tool, `search_documents`')
+    expect(model.offered()).toEqual(['search_documents', 'read_document', 'open_document'])
+    expect(model.told()).toContain('Search gives you `search_documents`: it looks up')
     expect(model.told()).not.toContain('show_search')
   })
 
@@ -101,8 +108,27 @@ describe('with the Assistant but not Search, the assistant searches without a se
     for await (const event of api.ask('show me the outage report', undefined)) events.push(event)
     const [opened] = workspaceEvents(events)
     const workspace = opened?.type === 'workspace.update' ? opened.id : ''
+    const conversation = events[0]?.type === 'conversation.start' ? events[0].id : ''
 
     await expect(api.editWorkspace(workspace, { widget: 'search', query: 'report' })).rejects.toThrow(Refused)
+    expect((await api.getConversation(conversation))?.workspace).toEqual({
+      id: workspace,
+      version: 1,
+      widget: 'document',
+      document: { id: '9', title: 'Incident Report: Website Outage', type: 'Report', summary: 'The website was down for two hours.' },
+    })
+  })
+
+  it('a model that shows Search anyway shows nothing, and is told there is no such tool', async () => {
+    const model = answers([{ type: 'tool call', id: 'call_1', name: 'show_search', arguments: { query: 'report' } }])
+
+    const events = await ask(assistantOnly, 'search for report', model.engine)
+
+    expect(workspaceEvents(events)).toEqual([])
+    expect(model.toldLast()).toBe(
+      'There is no tool "show_search" that takes these arguments. Use search_documents or read_document or ' +
+        'open_document, with the arguments it asks for.',
+    )
   })
 })
 
@@ -121,7 +147,7 @@ describe('with Search and the Assistant, nothing changes', () => {
 
     await ask(both, 'hello', model.engine)
 
-    expect(model.offered()).toEqual(['search_documents', 'show_search', 'open_document'])
-    expect(model.told()).toContain('`show_search` opens Search')
+    expect(model.offered()).toEqual(['search_documents', 'show_search', 'read_document', 'open_document'])
+    expect(model.told()).toContain('Search also gives you `show_search`: it opens Search')
   })
 })

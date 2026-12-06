@@ -101,6 +101,8 @@ export function replyTools(
         yield { type: 'step.end', id, title: looksUp.failed(args, seen), failed: true }
         return { told: looksUp.told(undefined), counted: true }
       }
+      // Seen as the Lookup gave it, whole: even all of a text the Workspace only refers to. `seen` stays on the server,
+      // with the Conversation, and is never sent to the user.
       seen.push(state)
       yield { type: 'step.end', id, ...looksUp.done(state) }
       return { told: looksUp.told(state), counted: true, state }
