@@ -3,9 +3,9 @@ import type { Widget, WorkspaceEdit } from './assistant.logic'
 
 // What a feature declares to be a Widget, which the assistant can open in the Workspace. The Assistant knows a Widget
 // only by its declaration, which the shell hands it: the server's wiring hands the app's own Assistant API each Widget
-// the user's Manifest turns on, as it is served, and the one provider hands the Assistant's Sessions each Widget the
-// app has, with what draws it (useAssistant.session.tsx). Adding a Widget is writing its declaration and handing it
-// over in those two places.
+// as it is served to the user, with only the actions their Manifest lets the assistant take, and the one provider
+// hands the Assistant's Sessions each Widget the app has, with what draws it (useAssistant.session.tsx). Adding a
+// Widget is writing its declaration and handing it over in those two places.
 export type WidgetDeclaration = {
   // The Widget's name: in the Assistant API's Events and Edits, and the feature the Manifest turns on.
   name: string
@@ -20,10 +20,10 @@ export type WidgetDeclaration = {
   applies: (proposed: Widget) => WorkspaceEdit
 }
 
-// One action of a Widget's Screen, described in words the model reads: the arguments it takes, as a JSON Schema; the
-// tool that takes it in the Workspace, for the user to see; and, if the assistant may also take it out of sight, to
-// read what the Widget would show, the tool that does, a Lookup.
-export type WidgetAction = { parameters: ModelTool['parameters']; shows: ToolWords; looksUp?: ToolWords }
+// One action of a Widget's Screen, described in words the model reads: the arguments it takes, as a JSON Schema; if
+// the assistant may take it in the Workspace, for the user to see, the tool that does; and, if it may take it out of
+// sight, to read what the Widget would show, the tool that does, a Lookup. An action has at least one of the two.
+export type WidgetAction = { parameters: ModelTool['parameters']; shows?: ToolWords; looksUp?: ToolWords }
 
 // A tool as the model reads it: its name, and what it does.
 export type ToolWords = { tool: string; description: string }
@@ -55,7 +55,7 @@ export type ServedAction = WidgetAction & {
   // Widget's whole state, or fails if it cannot be taken.
   take: (args: Record<string, unknown>, seen: readonly Widget[]) => (() => Promise<Widget>) | string | undefined
   // `told`: what the model is told became of the action.
-  shows: ToolWords & { told: (shown: Shown) => string }
+  shows?: ToolWords & { told: (shown: Shown) => string }
   // The Step a Lookup shows, worded for the UI to show as it is: `running` and `failed` from the action's arguments,
   // `done` from the state it gave, with what it found, one line each. `told`: what the model is told it found, or,
   // without a state, that it failed.

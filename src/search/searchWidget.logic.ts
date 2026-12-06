@@ -4,8 +4,10 @@ import { documentAnswer, type DocumentNeeds } from '../documents/documentAnswer.
 import { reading, referenceTo, type DocumentReference } from '../documents/document.logic'
 import type { FoundDocument, SearchScreen } from './search.logic'
 import { documentsFor, searchAnswer, type SearchNeeds } from './searchAnswer.logic'
-// How the model is to use Search's tools, in a file of its own so it can be edited without touching code.
+// How the model is to use Search's tools, each in a file of its own so it can be edited without touching code: both
+// tools, or, while the assistant may not show Search, its Lookup alone.
 import guidance from './searchWidgetGuidance.logic.md?raw'
+import lookupGuidance from './searchWidgetLookupGuidance.logic.md?raw'
 
 // Search's whole state as a Widget: its Query, the documents the Query found, and the one of them the user is reading,
 // if any, as a reference: never its text.
@@ -48,8 +50,10 @@ export const searchWidget = {
 // Search as the app's own Assistant API serves it, searching and reading documents as the app gives it: the documents
 // `find` finds and `read` reads, with the Dev switches of the request being answered. The assistant's search fails
 // while `search.fails` is on; the user's Edit, like a search on /search, also takes its pace while `search.slow` is on,
-// and an empty Query searches nothing. The user opening a document fails while `documents.fails` is on.
-export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds): ServedWidget {
+// and an empty Query searches nothing. The user opening a document fails while `documents.fails` is on. Unless it
+// `shows`, the assistant only searches out of sight, with its Lookup: it has no tool that shows Search, is told of none,
+// and the user's Edit, which only Search in the Workspace makes, is no part of it.
+export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds, { shows = true } = {}): ServedWidget {
   const searched = (query: string, results: FoundDocument[]): SearchWidgetState => ({ widget: 'search', query, results })
   // The document with this id, as Search's state refers to it. Opening one no document has the id of is refused.
   const referenceOf = async (id: string) => {
@@ -57,17 +61,18 @@ export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds): ServedWi
     if (!document) throw new Refused(`No document has the id ${id}`)
     return referenceTo(document)
   }
+  const { parameters, shows: showing } = searchWidget.actions.search
   return {
     ...searchWidget,
-    guidance,
+    guidance: shows ? guidance : lookupGuidance,
     actions: {
       search: {
-        ...searchWidget.actions.search,
+        parameters,
         take: (args) => {
           const query = queryIn(args)
           return query ? async () => searched(query, await documentsFor(query, needs)) : undefined
         },
-        shows: { ...searchWidget.actions.search.shows, told: shownSearch },
+        ...(shows && { shows: { ...showing, told: shownSearch } }),
         looksUp: {
           ...searchWidget.actions.search.looksUp,
           running: (args) => searching(queryIn(args)),
@@ -90,6 +95,7 @@ export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds): ServedWi
     // The user sets a new Query, which closes any document; or opens one of the results (`document`, its id), or goes
     // back to them (`document: null`), keeping the Query and results. A document opens only in Search.
     edit: ({ query, document }, kept) => {
+      if (!shows) return undefined
       if (typeof query === 'string')
         return (async () => searched(query, query ? (await searchAnswer(query, needs)).documents : []))()
       if (kept.widget !== searchWidget.name) return undefined

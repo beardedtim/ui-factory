@@ -8,9 +8,9 @@ import { inMemoryStore, ownAssistantApi } from '../assistant/ownAssistantApi.log
 import { scriptEngine } from '../assistant/scriptEngine.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
 import { lookingUpDocuments, searchScript } from '../search/searchScript.logic'
-import { servedSearchWidget } from '../search/searchWidget.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { foundDocuments } from '../shell/foundDocuments.logic'
+import { servedWidgets } from '../shell/servedWidgets.logic'
 import type { Document } from './document.logic'
 import { documentScript, openingDocument } from './documentScript.logic'
 import { documentWidget, servedDocumentWidget, type FoundIn } from './documentWidget.logic'
@@ -85,7 +85,7 @@ describe('Document as the Assistant API serves it', () => {
   })
 
   it('tells the model what became of the document it opened', () => {
-    const { told } = served().actions.open.shows
+    const { told } = served().actions.open.shows!
     const state = { widget: 'document', document: theOutage }
 
     expect(told({ outcome: 'shown', state })).toBe(
@@ -123,8 +123,8 @@ describe('Document as the Assistant API serves it', () => {
   })
 })
 
-// The app's own Assistant API as the app's wiring puts it together: Search, unless the Manifest leaves it off, and
-// Document as its Widgets, over the fake documents, Document opening only what the app's rule says the assistant has
+// The app's own Assistant API as the app's wiring puts it together: the Widgets it serves a user whose Manifest lists
+// Search, or leaves it off, over the fake documents, Document opening only what the app's rule says the assistant has
 // found, with these Dev switches and the scripted Engine, with its parts for both Widgets, or another; every Question
 // of one app shares its store.
 function theApp({ search = true } = {}) {
@@ -138,10 +138,7 @@ function theApp({ search = true } = {}) {
   const api = (switches: DevSwitches = allOff, engine: Engine = scripted(switches)) =>
     ownAssistantApi({
       engine,
-      widgets: () => [
-        ...(search ? [servedSearchWidget({ find: fakeDocuments(), read, switches })] : []),
-        servedDocumentWidget({ read, switches, found: foundDocuments }),
-      ],
+      widgets: () => servedWidgets(search ? ['search', 'assistant'] : ['assistant'], { find: fakeDocuments(), read, switches }),
       store,
     })
   // The Events of the Reply to this Question, in this Conversation, with this Workspace snapshot.
@@ -210,13 +207,15 @@ describe('the assistant opens a document for you', () => {
     expect(replyText(events)).toBe("Here's **Incident Report: Website Outage**.")
   })
 
-  it("a document it can't find: with Search off, \"open the outage report\" before any search opens nothing, and says it hasn't found it", async () => {
-    const events = await theApp({ search: false }).ask('open the outage report')
+  it('a document it can\'t find: "open the budget memo" searches for it, finds nothing, opens nothing, and says it hasn\'t found it', async () => {
+    const events = await theApp().ask('open the budget memo')
 
+    expect(events.filter(({ type }) => type.startsWith('step.'))).toEqual([
+      expect.objectContaining({ type: 'step.start', title: 'Searching for "budget"' }),
+      expect.objectContaining({ type: 'step.end', title: 'Searched for "budget" · no documents' }),
+    ])
     expect(workspaceEvents(events)).toEqual([])
-    expect(replyText(events)).toBe(
-      "I haven't found \"outage report\" in this conversation. Search for it first, then I can open it.",
-    )
+    expect(replyText(events)).toBe("I haven't found \"budget memo\" in this conversation. Search for it first, then I can open it.")
   })
 
   it('with Search off, "search for report and open the outage report" gets a whole Reply, and opens nothing', async () => {

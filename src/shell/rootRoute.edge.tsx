@@ -61,8 +61,8 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 // The Widgets the app has: each by its declaration, with what draws it in the Workspace. A feature becomes a Widget by
-// adding its declaration here, and in the server's wiring, where the Manifest turns it on: here the app draws whatever
-// Widget the Assistant API opens, as that API may be another's (ADR 0001).
+// adding its declaration here, and in the server's wiring, where the Manifest says what the assistant may do with it:
+// here the app draws whatever Widget the Assistant API opens, as that API may be another's (ADR 0001).
 const widgets: ShownWidget[] = [
   { ...searchWidget, show: (widget) => <SearchWidget {...widget} /> },
   { ...documentWidget, show: (widget) => <DocumentWidget {...widget} /> },
