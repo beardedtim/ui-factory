@@ -21,7 +21,12 @@ const outage: Document = {
   title: 'Incident Report: Website Outage',
   type: 'Report',
   summary: 'The website was down for two hours.',
-  body: { format: 'markdown', text: '## What happened' },
+  body: {
+    format: 'markdown',
+    text:
+      'On the 14th of May, the website was down from 09:10 to 11:12.\n\n## What happened\n\nThe certificate expired ' +
+      'overnight.\n\n## What we changed\n\n- The status page moved to a separate provider.',
+  },
 }
 const theOutage = { id: '9', title: 'Incident Report: Website Outage', type: 'Report', summary: 'The website was down for two hours.' }
 
@@ -39,10 +44,11 @@ const opening = (args: Record<string, unknown>, seen: Widget[] = seenTheOutage, 
   served(fails).actions.open.take(args, seen)
 
 describe('Document is a Widget by one declaration', () => {
-  it("the assistant's one tool opens a document, by its id; it has no Lookup", () => {
+  it("the assistant's tools read a document out of sight, a Lookup, and open one, each by its id", () => {
     const tools = replyTools([served()], (state) => ({ type: 'workspace.update', id: 'w1', version: 1, ...state }))
 
     expect(tools.map(({ name, widget, parameters }) => ({ name, widget, required: parameters.required }))).toEqual([
+      { name: 'read_document', widget: 'document', required: ['id'] },
       { name: 'open_document', widget: 'document', required: ['id'] },
     ])
   })
@@ -417,5 +423,164 @@ describe('the assistant opens only documents found in this Conversation, whoever
     const events = await app.ask('open the outage report', { conversation, workspace: typed, engine: opensTheOutage().engine })
 
     expect(workspaceEvents(events)).toEqual([expect.objectContaining({ widget: 'document', document: theOutage })])
+  })
+})
+
+// The Steps among these Events.
+const steps = (events: AssistantEvent[]) => events.filter(({ type }) => type.startsWith('step.'))
+// The titles of these Events' Steps, as they start and end.
+const stepTitles = (events: AssistantEvent[]) =>
+  events.flatMap((event) => (event.type === 'step.start' || event.type === 'step.end' ? [event.title] : []))
+
+describe('the assistant reads a document to answer', () => {
+  it('reading out of sight: "what does the outage report say?" reads it in a Step, answers from its text, and leaves the Workspace as it was', async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+
+    const events = await app.ask('what does the outage report say?', { conversation, workspace })
+
+    expect(steps(events)).toEqual([
+      expect.objectContaining({ type: 'step.start', title: "Reading 'Incident Report: Website Outage'" }),
+      { type: 'step.end', id: expect.any(String), title: "Read 'Incident Report: Website Outage'" },
+    ])
+    expect(replyText(events)).toBe(
+      '**Incident Report: Website Outage** says: "On the 14th of May, the website was down from 09:10 to 11:12."',
+    )
+    expect(workspaceEvents(events)).toEqual([])
+    expect((await app.api().getConversation(conversation))?.workspace).toEqual(workspace)
+  })
+
+  it("a document it hasn't found yet: it searches for it first, out of sight, then reads it", async () => {
+    const events = await theApp().ask('What does the outage report say')
+
+    expect(stepTitles(events)).toEqual([
+      'Searching for "outage"',
+      'Searched for "outage" · 1 document',
+      "Reading 'Incident Report: Website Outage'",
+      "Read 'Incident Report: Website Outage'",
+    ])
+  })
+
+  it('reading what is open: "what does it say about the status page?" reads the open document, and answers from it', async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+    const [opened] = workspaceEvents(await app.ask('show me the outage report', { conversation, workspace }))
+
+    const events = await app.ask('what does it say about the status page?', {
+      conversation,
+      workspace: opened as unknown as OpenWorkspace,
+    })
+
+    expect(stepTitles(events)).toEqual([
+      "Reading 'Incident Report: Website Outage'",
+      "Read 'Incident Report: Website Outage'",
+    ])
+    expect(replyText(events)).toBe(
+      '**Incident Report: Website Outage** says: "The status page moved to a separate provider."',
+    )
+    expect(workspaceEvents(events)).toEqual([])
+  })
+
+  it("a document it can't find: with Search off, it reads nothing, and says it hasn't found it", async () => {
+    const events = await theApp({ search: false }).ask('what does the outage report say?')
+
+    expect(steps(events)).toEqual([])
+    expect(replyText(events)).toBe(
+      "I haven't found \"outage report\" in this conversation. Search for it first, then I can read it.",
+    )
+  })
+
+  it("the document can't be read: while documents.fails is on, the Step says so, and so does the assistant", async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+
+    const events = await app.ask('what does the outage report say?', {
+      conversation,
+      workspace,
+      switches: { ...allOff, 'documents.fails': true },
+    })
+
+    expect(steps(events)).toEqual([
+      expect.objectContaining({ type: 'step.start', title: "Reading 'Incident Report: Website Outage'" }),
+      expect.objectContaining({ type: 'step.end', title: "Couldn't read 'Incident Report: Website Outage'", failed: true }),
+    ])
+    expect(replyText(events)).toBe(
+      "I couldn't read **Incident Report: Website Outage**: reading documents isn't working right now, so I can only " +
+        'go by its title.',
+    )
+  })
+})
+
+describe('what the model is told when it reads a document', () => {
+  // A model that reads the outage report by its id, then answers; and what it was told of the reading.
+  function readsTheOutage() {
+    const call: ModelSaid = { type: 'tool call', id: 'call_1', name: 'read_document', arguments: { id: '9' } }
+    const model = fakeModel({ says: [call] }, { says: [{ type: 'text', text: 'Done.' }] })
+    return { engine: modelEngine(model.ask), told: () => model.asked[1]?.messages.at(-1)?.content }
+  }
+
+  it("the document's whole text, in a Step, while the Workspace is unchanged", async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+    const model = readsTheOutage()
+
+    const events = await app.ask('what does the outage report say?', { conversation, workspace, engine: model.engine })
+
+    expect(stepTitles(events)).toEqual([
+      "Reading 'Incident Report: Website Outage'",
+      "Read 'Incident Report: Website Outage'",
+    ])
+    expect(workspaceEvents(events)).toEqual([])
+    expect(model.told()).toBe(
+      'The whole text of "Incident Report: Website Outage", which only you see:\n\n' +
+        'On the 14th of May, the website was down from 09:10 to 11:12.\n\n## What happened\n\nThe certificate expired ' +
+        'overnight.\n\n## What we changed\n\n- The status page moved to a separate provider.',
+    )
+  })
+
+  it('reads a document the user opened in Search', async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('policy')
+    await app.api().editWorkspace(workspace.id, { widget: 'search', query: 'outage' })
+    const reading = await app.api().editWorkspace(workspace.id, { widget: 'search', document: '9' })
+    const model = readsTheOutage()
+
+    await app.ask('what happened?', { conversation, workspace: reading, engine: model.engine })
+
+    expect(model.told()).toMatch(/^The whole text of "Incident Report: Website Outage"/)
+  })
+
+  it("a document it hasn't found: no Step, and the model is told to say so and offer to search", async () => {
+    const model = readsTheOutage()
+
+    const events = await theApp().ask('what does the outage report say?', { engine: model.engine })
+
+    expect(steps(events)).toEqual([])
+    expect(model.told()).toBe(
+      "Not read: you haven't found a document with the id 9 in this conversation, so nothing was read. Tell the " +
+        "user you haven't found that document, and offer to search for it.",
+    )
+  })
+
+  it("the document can't be read: the model is told to say so, and answer as best it can", async () => {
+    const app = theApp()
+    const { conversation, workspace } = await app.searchedFor('report')
+    const model = readsTheOutage()
+
+    const events = await app.ask('what does the outage report say?', {
+      conversation,
+      workspace,
+      switches: { ...allOff, 'documents.fails': true },
+      engine: model.engine,
+    })
+
+    expect(stepTitles(events)).toEqual([
+      "Reading 'Incident Report: Website Outage'",
+      "Couldn't read 'Incident Report: Website Outage'",
+    ])
+    expect(model.told()).toBe(
+      "The document couldn't be read: reading documents is not working right now, so nothing was read. Do not try " +
+        "again: tell the user you couldn't read it, and answer as best you can without it.",
+    )
   })
 })

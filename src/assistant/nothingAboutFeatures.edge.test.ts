@@ -9,8 +9,8 @@ const folder = 'src/assistant'
 const triesTheAssistant = /\.(test|stories|contract)\.tsx?$/
 const generalWording = 'assistantSystemPrompt.logic.md'
 
-// Search's and Documents' names, wherever they stand (so their tools too, `show_search`, `search_documents` and
-// `open_document`), and Search's Query as a word of its own, which TanStack Query's names (`useQuery`,
+// Search's and Documents' names, wherever they stand (so their tools too, `show_search`, `search_documents`,
+// `open_document`, `read_document`), and Search's Query as a word of its own, which TanStack Query's names (`useQuery`,
 // `@tanstack/react-query`) are not.
 const aboutAFeature = /search|document|(?<![\w-])query(?![\w-])/i
 

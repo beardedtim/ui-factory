@@ -79,7 +79,9 @@ there outside tests and stories (`nothingAboutFeatures.edge.test.ts`).
 Adding a Widget is writing its declaration and handing it over in those two places; nothing in `src/assistant/`
 changes. Document, the second Widget, came that way: what it needed of the Assistant was general (each action is given
 what the assistant has seen in the Conversation; an action may tell the model why it is not taken; the one show per
-Reply is worded once, for every Widget). We did not build more than that: no registry, and the Widgets are listed
+Reply is worded once, for every Widget; a Lookup may take its action its own way, as reading a document gives its
+whole text where opening it gives a reference, and its Step is worded from what the assistant has seen too, as
+"Reading '<title>'" from the id it is given). We did not build more than that: no registry, and the Widgets are listed
 where they are handed over.
 
 ## Two levels of story

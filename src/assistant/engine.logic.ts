@@ -63,7 +63,8 @@ export const alreadyShown =
 // the tool that shows, each given every state of a Widget the assistant has seen in the Conversation so far (`seen`),
 // to which each adds the state it gives, whether it looked it up, showed it or proposed it. The rules are the same for
 // every Widget, and written here once:
-// - A Lookup takes the action out of sight, as a Step, worded by the Widget, and never changes the Workspace.
+// - A Lookup takes the action out of sight, as a Step, worded by the Widget, and never changes the Workspace: the
+//   Widget may take it its own way out of sight, such as reading what its state only refers to.
 // - Showing takes the action for the user to see: `show` gives the Workspace Event that puts the state it gave in the
 //   Workspace, or proposes it. The Workspace has one spot, so the assistant shows at most once per Reply, whichever
 //   Widget: a second time is refused, and the Workspace keeps the first.
@@ -86,16 +87,16 @@ export function replyTools(
     parameters,
     widget,
     async *use(args) {
-      const taken = take(args, seen)
+      const taken = (looksUp.take ?? take)(args, seen)
       if (!taken) return misused(looksUp.tool)
       if (typeof taken === 'string') return { told: taken, counted: true }
       const id = crypto.randomUUID()
-      yield { type: 'step.start', id, title: looksUp.running(args) }
+      yield { type: 'step.start', id, title: looksUp.running(args, seen) }
       let state: Widget
       try {
         state = await taken()
       } catch {
-        yield { type: 'step.end', id, title: looksUp.failed(args), failed: true }
+        yield { type: 'step.end', id, title: looksUp.failed(args, seen), failed: true }
         return { told: looksUp.told(undefined), counted: true }
       }
       seen.push(state)

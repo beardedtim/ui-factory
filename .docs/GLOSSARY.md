@@ -85,8 +85,8 @@ _Avoid_: tool call, action, activity
 
 **Lookup**:
 The assistant taking an action a **Widget** declares out of sight, for itself, to answer from what it finds, such as
-searching the documents: a **Step** in the **Reply**, which never changes the **Workspace**. Showing is the other way
-the assistant takes an action: in the **Workspace**, for the user to see, at most once per **Reply**.
+searching the documents or reading one: a **Step** in the **Reply**, which never changes the **Workspace**. Showing is
+the other way the assistant takes an action: in the **Workspace**, for the user to see, at most once per **Reply**.
 _Avoid_: tool call, retrieval, search (for a **Lookup**)
 
 **Thinking**:

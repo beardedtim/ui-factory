@@ -82,7 +82,9 @@ The assistant opens a `document` in place of whatever the Workspace showed, as i
 found in the Conversation: one the assistant has seen there, among a search's results or open, whoever searched, in
 the Workspace or in its own searches out of sight (a Lookup, or a search it could only propose). The user cannot
 change it, but by applying the assistant's Proposal to open it (see Edits below), or by asking for something else.
-Like Search's `"document"`, it is a reference, and the UI reads the text by its id.
+Like Search's `"document"`, it is a reference, and the UI reads the text by its id. To answer from a document's whole
+text, the assistant reads it out of sight instead, by the same rule: a Step, "Reading '<title>'", with no Workspace
+Event, so its text never reaches the Workspace.
 
 The results come through the stream because what a search is belongs to the Assistant API; the mock searches the
 same documents as `/search`, so both agree for the same Query. A Workspace Event may come anywhere in the Reply, where

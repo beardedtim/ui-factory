@@ -56,12 +56,15 @@ export type ServedAction = WidgetAction & {
   take: (args: Record<string, unknown>, seen: readonly Widget[]) => (() => Promise<Widget>) | string | undefined
   // `told`: what the model is told became of the action.
   shows: ToolWords & { told: (shown: Shown) => string }
-  // The Step a Lookup shows, worded for the UI to show as it is: `running` and `failed` from the action's arguments,
-  // `done` from the state it gave, with what it found, one line each. `told`: what the model is told it found, or,
-  // without a state, that it failed.
+  // The Step a Lookup shows, worded for the UI to show as it is: `running` and `failed` from the action's arguments and
+  // every state of a Widget the assistant has seen in the Conversation, `done` from the state it gave, with what it
+  // found, one line each. `told`: what the model is told it found, or, without a state, that it failed. `take`, if
+  // given, takes the action out of sight in place of the action's own, as the action's does: such as reading the whole
+  // text of what the Widget's state only refers to, which the Workspace never holds.
   looksUp?: ToolWords & {
-    running: (args: Record<string, unknown>) => string
-    failed: (args: Record<string, unknown>) => string
+    take?: ServedAction['take']
+    running: (args: Record<string, unknown>, seen: readonly Widget[]) => string
+    failed: (args: Record<string, unknown>, seen: readonly Widget[]) => string
     done: (state: Widget) => { title: string; detail?: string[] }
     told: (state: Widget | undefined) => string
   }
