@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test'
 
 // The Dev switches, as the app names them. The suite imports nothing from the app, so it keeps its own list.
-export type DevSwitch = 'search.fails' | 'search.slow' | 'assistant.fails' | 'assistant.slow' | 'assistant.drops'
+export type DevSwitch =
+  | 'search.fails'
+  | 'search.slow'
+  | 'assistant.fails'
+  | 'assistant.slow'
+  | 'assistant.drops'
+  | 'documents.fails'
 
 // Turns this Dev switch on or off for this test only, from its browser's next request: the switch is a cookie of the
 // test's own browser context, `dev-switch.<switch>=on`, which every request it makes to the suite's servers carries,

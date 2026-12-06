@@ -1,12 +1,12 @@
 import type { Widget } from '../assistant/assistant.logic'
 import type { ServedWidget, Shown, WidgetAction, WidgetDeclaration } from '../assistant/widget.logic'
-import type { Document, SearchScreen } from './search.logic'
+import type { FoundDocument, SearchScreen } from './search.logic'
 import { documentsFor, searchAnswer, type SearchNeeds } from './searchAnswer.logic'
 // How the model is to use Search's tools, in a file of its own so it can be edited without touching code.
 import guidance from './searchWidgetGuidance.logic.md?raw'
 
 // Search's whole state as a Widget: its Query, and the documents the Query found.
-export type SearchWidgetState = { widget: 'search'; query: string; results: Document[] }
+export type SearchWidgetState = { widget: 'search'; query: string; results: FoundDocument[] }
 
 // The Widget's state, read as Search's: the Assistant hands back what this declaration gave it.
 const searchOf = (state: Partial<Widget>) => state as Partial<SearchWidgetState>
@@ -46,7 +46,7 @@ export const searchWidget = {
 // Dev switches of the request being answered. The assistant's search fails while `search.fails` is on; the user's
 // Edit, like a search on /search, also takes its pace while `search.slow` is on, and an empty Query searches nothing.
 export function servedSearchWidget(needs: SearchNeeds): ServedWidget {
-  const searched = (query: string, results: Document[]): SearchWidgetState => ({ widget: 'search', query, results })
+  const searched = (query: string, results: FoundDocument[]): SearchWidgetState => ({ widget: 'search', query, results })
   return {
     ...searchWidget,
     guidance,
@@ -89,11 +89,11 @@ const queryIn = (args: Record<string, unknown>): string => (typeof args.query ==
 export const searching = (query: string): string => `Searching for "${query}"`
 
 // How many documents these are, in words: "no documents", "1 document", "5 documents".
-export const counted = (found: Document[]): string =>
+export const counted = (found: FoundDocument[]): string =>
   found.length === 0 ? 'no documents' : found.length === 1 ? '1 document' : `${found.length} documents`
 
 // Documents as the model reads them: their title, type and snippet, as JSON.
-const documents = (found: Document[] = []): string =>
+const documents = (found: FoundDocument[] = []): string =>
   JSON.stringify(found.map(({ title, type, snippet }) => ({ title, type, snippet })))
 
 // What the model is told when its Lookup failed.

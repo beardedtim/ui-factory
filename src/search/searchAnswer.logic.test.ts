@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Document } from './search.logic'
+import type { FoundDocument } from './search.logic'
 import { fakeDocuments } from './fakeDocuments.logic'
 import { documentsFor, searchAnswer } from './searchAnswer.logic'
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
-const annualReport: Document = { id: '2', title: 'Annual Report', type: 'Report', snippet: 'Covers the travel policy.' }
-const onboarding: Document = { id: '3', title: 'Onboarding Guide', type: 'Guide', snippet: 'Your first week.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const annualReport: FoundDocument = { id: '2', title: 'Annual Report', type: 'Report', snippet: 'Covers the travel policy.' }
+const onboarding: FoundDocument = { id: '3', title: 'Onboarding Guide', type: 'Guide', snippet: 'Your first week.' }
 const allOff = { 'search.fails': false, 'search.slow': false }
 const find = fakeDocuments([leavePolicy, annualReport, onboarding])
 

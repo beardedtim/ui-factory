@@ -77,7 +77,7 @@ const ask = async (server: BuiltServer, question: string, headers: Record<string
 
 // Every Dev switch on, by its env var, as the server starts.
 function everyDevSwitchOn() {
-  for (const name of ['SEARCH_FAILS', 'SEARCH_SLOW', 'ASSISTANT_FAILS', 'ASSISTANT_SLOW', 'ASSISTANT_DROPS'])
+  for (const name of ['SEARCH_FAILS', 'SEARCH_SLOW', 'ASSISTANT_FAILS', 'ASSISTANT_SLOW', 'ASSISTANT_DROPS', 'DOCUMENTS_FAILS'])
     vi.stubEnv(name, '1')
 }
 

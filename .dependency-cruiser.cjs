@@ -23,7 +23,17 @@ const roles = {
   view: {
     imports: [],
     typesFrom: ['logic'],
-    packages: ['react', '@chakra-ui/react', 'react-markdown', 'remark-gfm', 'remend'], // the last three format a Reply's markdown
+    // react-markdown, remark-gfm and remend format a Reply's markdown; the TipTap packages show a Document's text.
+    packages: [
+      'react',
+      '@chakra-ui/react',
+      'react-markdown',
+      'remark-gfm',
+      'remend',
+      '@tiptap/react',
+      '@tiptap/starter-kit',
+      '@tiptap/markdown',
+    ],
     tests: storybook,
     note: `Takes a Screen as props, and may keep state about the look with useState, nothing else. ${onlyEdge}`,
   },

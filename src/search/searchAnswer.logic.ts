@@ -1,5 +1,5 @@
 import type { FindDocuments } from './findDocuments.logic'
-import type { Document, SearchResult } from './search.logic'
+import type { FoundDocument, SearchResult } from './search.logic'
 
 // The Dev switches a search heeds, as they are for this request.
 export type SearchSwitches = { 'search.fails': boolean; 'search.slow': boolean }
@@ -17,7 +17,7 @@ export async function searchAnswer(query: string, needs: SearchNeeds): Promise<S
 
 // The documents found for the Query, without the search's pace. Every search fails while the Dev switch
 // `search.fails` is on, so the error state can be tried by hand. An empty Query finds nothing.
-export async function documentsFor(query: string, { find, switches }: Omit<SearchNeeds, 'paces'>): Promise<Document[]> {
+export async function documentsFor(query: string, { find, switches }: Omit<SearchNeeds, 'paces'>): Promise<FoundDocument[]> {
   if (switches['search.fails']) throw new Error('Search failed: the Dev switch search.fails is on')
   return query ? find(query) : []
 }

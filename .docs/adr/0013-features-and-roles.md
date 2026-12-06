@@ -16,7 +16,7 @@ Every file carries one of five roles in its name, before its extension and befor
 | --- | --- | --- | --- |
 | logic | Plain code: types, rules, the server's answers, and the Screen | logic | no package, no Node built-in, no `fetch`, no environment |
 | session | A hook that gives a live Screen | logic, sessions | React, TanStack Query |
-| view | Takes a Screen, or part of one, as props and draws it; may keep state about the look with `useState` | views, types from logic | React, Chakra, and what formats a Reply's markdown (react-markdown, remark-gfm, remend) |
+| view | Takes a Screen, or part of one, as props and draws it; may keep state about the look with `useState` | views, types from logic | React, Chakra, what formats a Reply's markdown (react-markdown, remark-gfm, remend), and what shows a Document's text (TipTap: `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/markdown`) |
 | page | Calls Sessions and arranges views | views, sessions, pages, types from logic | React, Chakra |
 | edge | Server functions, routes, Adapters, wiring: whatever touches the Framework or the outside | every role | anything |
 
@@ -33,7 +33,7 @@ described in words beside its type, so an assistant can later read them. It is w
 two sides of a feature meet there and nowhere else:
 
 - a **Session** is a hook that gives a live Screen. It reaches the outside only through what one provider at the top
-  hands it (the shell's `Outside`: the Manifest, the Addresses, what Search searches with, the Assistant API): the
+  hands it (the shell's `Outside`: the Manifest, the Addresses, what Search searches with, what Documents reads with, the Assistant API): the
   real things in the app, where the root route fills it, Fakes in stories and tests. It takes per-page settings, such
   as the starting Query, as options, and never learns of the URL;
 - a **view** takes a Screen as props and draws it. It imports only types from logic, so it can decide nothing;

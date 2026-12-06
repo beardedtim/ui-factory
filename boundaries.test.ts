@@ -166,6 +166,17 @@ describe('task boundaries: a role may use only the packages it lists', () => {
     expect(passed).toBe(true)
   })
 
+  it("passes when a view shows a Document's text with TipTap", () => {
+    const { passed, output } = checkBoundaries({
+      ...allowedTree,
+      'src/search/Extra.view.tsx':
+        "import { Markdown } from '@tiptap/markdown'\nimport { EditorContent, useEditor } from '@tiptap/react'\nimport StarterKit from '@tiptap/starter-kit'\nexport const Extra = () => <EditorContent editor={useEditor({ extensions: [StarterKit, Markdown] })} />\n",
+    })
+
+    expect(output).toContain('no dependency violations found')
+    expect(passed).toBe(true)
+  })
+
   it('fails when a view uses a package not on its list, naming the packages it may use', () => {
     const { passed, output } = checkBoundaries({
       ...allowedTree,

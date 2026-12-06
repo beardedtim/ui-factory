@@ -1,6 +1,6 @@
 import type { AssistantEvent, Widget } from '../assistant/assistant.logic'
 import { ran, replyEvents, say, think, type ScriptedReply, type WidgetScript } from '../assistant/scriptEngine.logic'
-import type { Document } from './search.logic'
+import type { FoundDocument } from './search.logic'
 import { counted, searching, searchWidget, type SearchWidgetState } from './searchWidget.logic'
 
 // The part of the mock assistant's script that tries Search, with the tools the Search Widget declares.
@@ -45,7 +45,7 @@ async function* searchFor(query: string, { tool, drops }: ScriptedReply): AsyncG
 }
 
 // What the script says once it showed a search.
-function foundFor(query: string, results: Document[] | undefined): string {
+function foundFor(query: string, results: FoundDocument[] | undefined): string {
   if (!results) return `I could not search for "${query}": the search failed.`
   return results.length === 0 ? `I found no documents for "${query}".` : `I found ${counted(results)} for "${query}".`
 }

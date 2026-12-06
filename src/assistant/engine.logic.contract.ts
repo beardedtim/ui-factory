@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import type { Engine, EngineEvent, ReplyTool } from './engine.logic'
 
 // What a test asks an Engine to do with one Question: answer it without a tool, look the Query up, or show Search for
@@ -12,7 +12,7 @@ export type EngineTask = { does: 'answers' } | { does: 'looks up' | 'shows a sea
 // `engineContract('the scripted Engine', (task) => ({ engine: scriptEngine(...), question: '...' }))`.
 // `engineThat` gives the Engine, and the Question that has it do the task.
 export function engineContract(implementation: string, engineThat: (task: EngineTask) => { engine: Engine; question: string }) {
-  const policy: Document = { id: 'p', title: 'Leave Policy', type: 'Policy', snippet: 'Annual leave is 25 days.' }
+  const policy: FoundDocument = { id: 'p', title: 'Leave Policy', type: 'Policy', snippet: 'Annual leave is 25 days.' }
 
   // Tools that find the one policy, and note each use: the Events they send are the only ones an Engine can get them
   // from.

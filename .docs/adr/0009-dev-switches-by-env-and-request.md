@@ -5,7 +5,7 @@ switch left on could be committed, and a switch the end-to-end suite turned on r
 the suite had to run one test at a time and reset the file after each spec. Now there is no file:
 
 - **For the developer**, each switch has an env var that turns it on for every request when the app starts:
-  `SEARCH_FAILS`, `SEARCH_SLOW`, `ASSISTANT_FAILS`, `ASSISTANT_SLOW`, `ASSISTANT_DROPS` (on unless unset, empty, `0`
+  `SEARCH_FAILS`, `SEARCH_SLOW`, `ASSISTANT_FAILS`, `ASSISTANT_SLOW`, `ASSISTANT_DROPS`, `DOCUMENTS_FAILS` (on unless unset, empty, `0`
   or `false`), e.g. `SEARCH_SLOW=1 task dev`.
 - **For an end-to-end test**, a request turns on the switches its cookies name, `dev-switch.<switch>=on`, for itself
   only. A test sets them in its own browser context (`setDevSwitch(page, 'search.fails', true)` in

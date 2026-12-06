@@ -1,6 +1,9 @@
 import { getRequest } from '@tanstack/react-start/server'
 import type { Manifest } from './manifest.logic'
 import type { SearchResult } from '../search/search.logic'
+import type { Document } from '../documents/document.logic'
+import { documentAnswer } from '../documents/documentAnswer.logic'
+import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { assistantApiAnswer } from '../assistant/assistantApiAnswer.logic'
 import { inMemoryStore, ownAssistantApi } from '../assistant/ownAssistantApi.logic'
 import { assistantEngine } from '../assistant/assistantEngine.edge'
@@ -65,6 +68,14 @@ export const assistant = assistantApiAnswer(
 
 // The search answer, with the Dev switches of the request.
 export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { find, switches: switches(), paces })
+
+// Where documents are read: the fixture. A real documents API is an Adapter of its own, an edge file in src/documents,
+// picked here.
+const read = fixtureReadDocument()
+
+// The document answer, with the Dev switches of the request. Documents is core: it answers whatever the Manifest says.
+export const readDocument = (id: string): Promise<Document | null> =>
+  documentAnswer(id, { read, switches: switches() })
 
 // Where the Manifest is read: the features the FEATURES setting names (comma-separated, empty means none), if it is
 // set, or else the fixture. A real Manifest API is an Adapter of its own, an edge file beside it, picked here.

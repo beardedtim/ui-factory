@@ -5,7 +5,7 @@ import type { ModelTurn } from '../src/assistant/modelInput.logic'
 import { modelEngine } from '../src/assistant/modelEngine.logic'
 import { scriptEngine } from '../src/assistant/scriptEngine.logic'
 import { fixtureDocuments } from '../src/search/fixtureDocuments.edge'
-import type { Document } from '../src/search/search.logic'
+import type { FoundDocument } from '../src/search/search.logic'
 import { searchScript } from '../src/search/searchScript.logic'
 import { servedSearchWidget } from '../src/search/searchWidget.logic'
 import { openAiChat } from '../src/assistant/openAiChat.edge'
@@ -156,7 +156,7 @@ function timing(events: { event: EngineEvent; at: number }[]): { firstWords?: nu
 // every document its rule says.
 function scored({ question, uses = [], mentions = [], shows = [] }: Question, reply: Reply): Answer {
   const called = new Set(reply.calls.map(([name]) => name))
-  const found = ((reply.workspace?.results ?? []) as Document[]).map(({ title }) => title)
+  const found = ((reply.workspace?.results ?? []) as FoundDocument[]).map(({ title }) => title)
   // Some models write a no-break space between words, as gpt-oss does in "Annual Report\u202f2025".
   const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ')
   const named = (words: string) => plain(reply.text).includes(plain(words))

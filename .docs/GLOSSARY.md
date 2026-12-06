@@ -18,6 +18,28 @@ What a **Search session** tells the user: the prompt, results, no results, or th
 a search is running.
 _Avoid_: search status, view state
 
+**Found document**:
+A **Document** as **Search** found it, shown as a result: its title and type, and a snippet of its text.
+_Avoid_: search result document, hit
+
+## Documents
+
+**Document**:
+One of the organisation's documents: its title, its type (such as Policy or Report), a short summary written with it,
+and its whole text, formatted. Documents is core, on whatever the **Manifest** says: **Search** finds documents,
+showing each as a result with a snippet; Documents shows one whole, read-only.
+_Avoid_: file, page, article, result (a result is how **Search** shows a **Document** it found)
+
+**Documents session**:
+The **Session** of Documents: the one **Document** open in one place on screen, if any, and its **Document state**. A
+**Page** may choose to mirror which **Document** is open in the URL.
+_Avoid_: document viewer, reader
+
+**Document state**:
+What a **Documents session** tells the user: no **Document** open, or that the open one is loading, shown, doesn't
+exist, or couldn't be loaded.
+_Avoid_: document status
+
 ## Assistant
 
 **Assistant**:

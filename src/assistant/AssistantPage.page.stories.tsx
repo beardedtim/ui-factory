@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import type { ConversationRecord } from './assistant.logic'
 import { AssistantPage } from './AssistantPage.page'
 import type { FakeAssistantApi } from './fakeAssistantApi.logic'
@@ -15,7 +15,7 @@ const meta = {
 } satisfies Meta<typeof AssistantPage>
 export default meta
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 const policy: ConversationRecord = { id: 'c1', title: 'search for policy', turns: [], workspace: undefined }
 
 // The Assistant API with one Conversation, "search for policy", whose assistant opens Search for "policy" when asked

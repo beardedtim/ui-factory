@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AssistantEvent, OpenWorkspace } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import { assistantApiClient } from './assistantApiClient.edge'
 import { eventStream } from './serverSentEvents.logic'
 
-const annualReport: Document = { id: '6', title: 'Annual Report 2025', type: 'Report', snippet: 'Revenue.' }
+const annualReport: FoundDocument = { id: '6', title: 'Annual Report 2025', type: 'Report', snippet: 'Revenue.' }
 
 // A network where a server answers every request with these Events.
 const toServerSending = (events: AssistantEvent[]) =>

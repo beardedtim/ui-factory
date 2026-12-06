@@ -4,6 +4,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } f
 import { useMemo, type ReactNode } from 'react'
 import { assistantApiClient } from '../assistant/assistantApiClient.edge'
 import type { ShownWidget } from '../assistant/useAssistant.session'
+import { readDocumentOnServer } from '../documents/readDocumentOnServer.edge'
 import { searchDocuments } from '../search/searchDocuments.edge'
 import { SearchWidget } from '../search/SearchWidget.page'
 import { searchWidget } from '../search/searchWidget.logic'
@@ -63,8 +64,8 @@ function Document({ children }: { children: ReactNode }) {
 const widgets: ShownWidget[] = [{ ...searchWidget, show: (widget) => <SearchWidget {...widget} /> }]
 
 // The app: every page in the shell, under the one provider, which hands the Sessions the real outside: the Manifest
-// the server answered, the app's Addresses, the app's search, the Assistant API at the base URL the server answered,
-// and the app's Widgets.
+// the server answered, the app's Addresses, the app's search, how the app reads documents, the Assistant API at the
+// base URL the server answered, and the app's Widgets.
 function App() {
   const { manifest, assistantApiUrl } = Route.useRouteContext()
   const assistantApi = useMemo(() => assistantApiClient(assistantApiUrl), [assistantApiUrl])
@@ -73,6 +74,7 @@ function App() {
       manifest={manifest}
       addresses={addresses}
       searchDocuments={searchDocuments}
+      readDocument={readDocumentOnServer}
       assistantApi={assistantApi}
       widgets={widgets}
     >

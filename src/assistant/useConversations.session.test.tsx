@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { fakeReadDocument } from '../documents/fakeReadDocument.logic'
 import { fakeSearchDocuments } from '../search/fakeSearchDocuments.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import { searchWidget } from '../search/searchWidget.logic'
 import { fakeAddresses } from '../shell/fakeAddresses.logic'
 import { Outside } from '../shell/outside.session'
@@ -15,8 +16,8 @@ import { useConversations } from './useConversations.session'
 // A part of a Reply that is text.
 const said = (text: string): ReplyPart => ({ type: 'text', text })
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
-const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const salesReport: FoundDocument = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
 
 const policy: ConversationRecord = {
   id: 'c1',
@@ -65,6 +66,7 @@ function renderAssistant(api: AssistantApi, conversationId?: string) {
       manifest={[]}
       addresses={fakeAddresses}
       searchDocuments={fakeSearchDocuments()}
+      readDocument={fakeReadDocument()}
       assistantApi={api}
       widgets={[{ ...searchWidget, show: () => null }]}
     >

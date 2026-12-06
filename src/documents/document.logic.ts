@@ -1,0 +1,59 @@
+// One of the organisation's documents. Search finds them; Documents shows one whole.
+export type Document = {
+  id: string
+  title: string
+  // What kind of document it is, for example "Policy" or "Report".
+  type: string
+  // A few sentences on what the document is about, written with it.
+  summary: string
+  body: DocumentBody
+}
+
+// A document's whole text, in its format: markdown today. Another format, such as PDF, is another member here, and a
+// way to draw it in DocumentText.view.tsx.
+export type DocumentBody = { format: 'markdown'; text: string }
+
+// What a Documents session tells the user about the document open in it, each with the open document's id: none
+// open, loading it, showing it, that no document has its id, or that it couldn't be loaded.
+export type DocumentState =
+  | { kind: 'closed' }
+  | { kind: 'loading'; id: string }
+  | { kind: 'shown'; id: string; document: Document }
+  | { kind: 'missing'; id: string }
+  | { kind: 'failed'; id: string }
+
+// The Document Screen: the Document state, the id of the document open in it, and the actions a person can take on it.
+export type DocumentScreen = {
+  state: DocumentState
+  // The id of the document open, whether it is loading, shown, missing or failed; none when no document is open.
+  opened: string | undefined
+  open: (id: string) => void
+  close: () => void
+  retry: () => void
+}
+
+// What each action of the Document Screen does, in words, for whoever acts on the Screen without seeing it.
+export const documentActions = {
+  open: 'Opens the document with this id, in place of the one open before.',
+  close: 'Closes the open document, so none is open.',
+  retry: 'Loads the open document again, after loading it failed.',
+} satisfies Record<Exclude<keyof DocumentScreen, 'state' | 'opened'>, string>
+
+// What a Documents session shows for the document open in it, if any, given the document as loaded (`null` when no
+// document has its id), if it has arrived yet, and whether loading it failed. Until it arrives, it is loading.
+export function documentState(
+  id: string | undefined,
+  { result, failed }: { result?: Document | null; failed: boolean },
+): DocumentState {
+  if (id === undefined) return { kind: 'closed' }
+  if (failed) return { kind: 'failed', id }
+  if (result === undefined) return { kind: 'loading', id }
+  if (result === null) return { kind: 'missing', id }
+  return { kind: 'shown', id, document: result }
+}
+
+// The id of the document open in a Documents session, whether it is loading, shown, missing or failed; none when
+// closed.
+export function openDocumentId(state: DocumentState): string | undefined {
+  return state.kind === 'closed' ? undefined : state.id
+}

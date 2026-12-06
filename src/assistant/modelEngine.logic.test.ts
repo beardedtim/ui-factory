@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantApi, AssistantEvent, OpenWorkspace } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import type { Asked, ModelSaid } from './askModel.logic'
 import type { ModelScript } from './askModel.logic.contract'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
@@ -335,7 +335,7 @@ describe('the model looks things up and shows searches', () => {
       { type: 'message.end' },
     ])
     const { workspace, turns } = await assistantApiConversation(startedBy(events))
-    expect((workspace?.results as Document[]).map(({ title }) => title)).toEqual([
+    expect((workspace?.results as FoundDocument[]).map(({ title }) => title)).toEqual([
       'Annual Report 2025',
       'Quarterly Sales Report',
       'Incident Report: Website Outage',

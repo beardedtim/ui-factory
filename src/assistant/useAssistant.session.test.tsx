@@ -2,7 +2,7 @@
 import { act, render } from '@testing-library/react'
 import { Fragment } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Document, SearchScreen } from '../search/search.logic'
+import type { FoundDocument, SearchScreen } from '../search/search.logic'
 import { searchWidget } from '../search/searchWidget.logic'
 import { useSearchWidget } from '../search/useSearchWidget.session'
 import type { Ask, AssistantEvent, ConversationRecord, EditWorkspace, ReplyPart } from './assistant.logic'
@@ -15,7 +15,7 @@ const said = (text: string): ReplyPart => ({ type: 'text', text })
 
 const reply = 'I can search the documents for you. Try "search for policy".'
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 
 // The one fake Assistant API, with these switches, answering every Question with the default Reply: its `ask`,
 // recording the Questions, and its switches.
@@ -386,12 +386,12 @@ describe('useAssistant', () => {
 })
 
 describe('the Search widget in the Workspace', () => {
-  const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
+  const salesReport: FoundDocument = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
 
-  const auditPlan: Document = { id: '3', title: 'Audit Plan', type: 'Plan', snippet: 'What we check this year.' }
+  const auditPlan: FoundDocument = { id: '3', title: 'Audit Plan', type: 'Plan', snippet: 'What we check this year.' }
 
   // The documents each Query finds in these tests.
-  const found = (query: string): Document[] =>
+  const found = (query: string): FoundDocument[] =>
     ({ policy: [leavePolicy], report: [salesReport], audit: [auditPlan] })[query] ?? []
 
   // The Workspace's version, which each change bumps, as the Assistant API counts it, in the order it gets them.

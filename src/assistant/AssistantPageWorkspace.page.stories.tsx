@@ -1,16 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import type { AssistantEvent } from './assistant.logic'
 import { AssistantPage } from './AssistantPage.page'
 import type { FakeAssistantApi } from './fakeAssistantApi.logic'
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
-const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
-const auditPlan: Document = { id: '3', title: 'Audit Plan', type: 'Plan', snippet: 'What we check this year.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const salesReport: FoundDocument = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
+const auditPlan: FoundDocument = { id: '3', title: 'Audit Plan', type: 'Plan', snippet: 'What we check this year.' }
 
 // The documents each Query finds in these stories.
-const results: Record<string, Document[]> = {
+const results: Record<string, FoundDocument[]> = {
   policy: [leavePolicy],
   report: [salesReport],
   audit: [auditPlan],

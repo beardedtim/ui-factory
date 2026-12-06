@@ -3,14 +3,14 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { act, render, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Document, SearchResult } from './search.logic'
+import type { FoundDocument, SearchResult } from './search.logic'
 import { SearchOutside, searchQueryOptions, useSearch } from './useSearch.session'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
-const annualReport: Document = { id: '2', title: 'Annual Report', type: 'Report', snippet: 'Revenue for the year.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const annualReport: FoundDocument = { id: '2', title: 'Annual Report', type: 'Report', snippet: 'Revenue for the year.' }
 
 // A search service over two documents.
 const fakeSearch = () =>

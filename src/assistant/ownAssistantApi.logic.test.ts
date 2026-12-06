@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotFound, Refused, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
 import { assistantApiContract } from './assistantApi.logic.contract'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
@@ -114,7 +114,7 @@ describe('asking a Question', () => {
       { type: 'text.delta', text: 'documents for "policy".' },
       { type: 'message.end' },
     ])
-    const [, , , update] = events as [unknown, unknown, unknown, { results: Document[] }]
+    const [, , , update] = events as [unknown, unknown, unknown, { results: FoundDocument[] }]
     expect(update.results.map(({ title }) => title)).toEqual([
       'Annual Leave Policy',
       'Remote Working Policy',
@@ -378,7 +378,7 @@ describe("the user's Edit of the Workspace", () => {
     const { widget, query, results, ...workspace } = await editTo(id, 'report')
 
     expect({ ...workspace, widget, query }).toEqual({ id, version: 2, widget: 'search', query: 'report' })
-    expect((results as Document[]).map(({ title }) => title)).toEqual([
+    expect((results as FoundDocument[]).map(({ title }) => title)).toEqual([
       'Annual Report 2025',
       'Quarterly Sales Report',
       'Incident Report: Website Outage',
@@ -887,7 +887,7 @@ describe("the app's own Assistant API, given what it needs", () => {
   })
 
   it('serves each Widget as it is given: Search finds documents as it was given', async () => {
-    const onlyOne: Document = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
+    const onlyOne: FoundDocument = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
     const given = ownAssistantApi({
       engine: script,
       widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), switches: allOff })],

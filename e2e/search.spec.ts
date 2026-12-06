@@ -90,3 +90,33 @@ test('a shared link to a search that fails says so with Retry, and once searches
   await expectResults(page, policyTitles)
   await expect(page).toHaveURL(/\/search\?q=policy$/)
 })
+
+test("a result opens its document beside the results, which the link keeps on reload, until it's closed", async ({
+  page,
+}) => {
+  const panel = page.getByRole('complementary', { name: 'Document' })
+  const outage = results(page).filter({ hasText: 'Incident Report: Website Outage' })
+  await setDevSwitch(page, 'documents.fails', true)
+  await open(page, '/search?q=report')
+
+  await page.getByRole('button', { name: 'Incident Report: Website Outage' }).click()
+  await expect(panel.getByText("This document couldn't be loaded", { exact: true })).toBeVisible()
+  await expect(results(page)).toHaveCount(reportTitles.length)
+  await setDevSwitch(page, 'documents.fails', false)
+  await panel.getByRole('button', { name: 'Try again' }).click()
+
+  await expect(panel.getByRole('heading', { name: 'Incident Report: Website Outage' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'What happened' })).toBeVisible()
+  await expect(outage).toHaveAttribute('aria-current', 'true')
+  await expect(page).toHaveURL(/\/search\?q=report&document=9$/)
+
+  await page.reload()
+  await expect(box(page)).toHaveValue('report')
+  await expect(panel.getByRole('heading', { name: 'What happened' })).toBeVisible()
+  await expect(outage).toHaveAttribute('aria-current', 'true')
+
+  await panel.getByRole('button', { name: 'Close the document' }).click()
+  await expect(panel).toBeHidden()
+  await expect(outage).not.toHaveAttribute('aria-current')
+  await expect(page).toHaveURL(/\/search\?q=report$/)
+})

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent, Workspace } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import { declaredWorkspace, receiveProposal, updateWorkspace } from './workspace.logic'
 
 // The Widgets declared in these tests: Search alone.
 const declared = ['search']
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
-const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const salesReport: FoundDocument = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
 
 const showingPolicy: Workspace = { id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] }
 
