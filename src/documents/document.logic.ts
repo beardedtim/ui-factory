@@ -19,6 +19,18 @@ export const referenceTo = ({ id, title, type, summary }: Document): DocumentRef
 // What the assistant is told of the document the user is reading: its title and summary, never its text.
 export const reading = ({ title, summary }: DocumentReference): string => `Reading Document: "${title}". ${summary}`
 
+// What the mock assistant says the document the user is reading is about, from the reference to it.
+export const about = ({ title, type, summary }: DocumentReference): string =>
+  `You're reading **${title}** (${type}). ${summary}`
+
+// The words a person names a document by, as they asked for it: in lower case, without "the".
+export const wordsOf = (asked: string): string[] =>
+  asked.toLowerCase().split(/\s+/).filter((word) => word && word !== 'the')
+
+// The first of these documents whose title has every word a person named it by.
+export const titled = <Named extends Pick<Document, 'id' | 'title'>>(asked: string, among: readonly Named[]) =>
+  among.find(({ title }) => wordsOf(asked).every((word) => title.toLowerCase().includes(word)))
+
 // A document's whole text, in its format: markdown today. Another format, such as PDF, is another member here, and a
 // way to draw it in DocumentText.view.tsx.
 export type DocumentBody = { format: 'markdown'; text: string }

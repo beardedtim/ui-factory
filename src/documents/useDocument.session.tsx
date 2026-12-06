@@ -1,6 +1,8 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, use, useState, type ReactNode } from 'react'
+import type { Widget } from '../assistant/assistant.logic'
 import { documentState, openDocumentId, type DocumentScreen } from './document.logic'
+import type { DocumentWidgetState } from './documentWidget.logic'
 import type { ReadDocument } from './readDocument.logic'
 
 const ReadDocumentContext = createContext<ReadDocument | undefined>(undefined)
@@ -50,4 +52,11 @@ export function useDocumentById(id: string | undefined): Pick<DocumentScreen, 's
     // Forgets the failure, so it is loading until the document arrives.
     retry: () => void queryClient.resetQueries({ queryKey: options.queryKey }),
   }
+}
+
+// The Documents session of the Document Widget in the Assistant's Workspace: the document the `state` the Widget was
+// sent with refers to, read as every Documents session reads it, and Try again. Which document is open is the
+// Assistant API's to say; the user has no way to close it or open another here.
+export function useDocumentWidget({ state }: { state: Widget }): Pick<DocumentScreen, 'state' | 'retry'> {
+  return useDocumentById((state as Partial<DocumentWidgetState>).document?.id)
 }

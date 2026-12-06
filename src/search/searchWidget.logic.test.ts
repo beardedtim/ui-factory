@@ -114,13 +114,13 @@ describe('Search as the Assistant API serves it', () => {
 
     expect(served().seen(reading)).toBe(
       'The Workspace beside the chat shows Search for "report", which finds: ' +
-        '[{"title":"Incident Report: Website Outage","type":"Report","snippet":"Down for two hours."}] ' +
+        '[{"id":"9","title":"Incident Report: Website Outage","type":"Report","snippet":"Down for two hours."}] ' +
         'Reading Document: "Incident Report: Website Outage". Down for two hours.',
     )
   })
 
   it('the search action is not taken without a Query', () => {
-    expect(served().actions.search.take({})).toBeUndefined()
-    expect(served().actions.search.take({ query: '   ' })).toBeUndefined()
+    expect(served().actions.search.take({}, [])).toBeUndefined()
+    expect(served().actions.search.take({ query: '   ' }, [])).toBeUndefined()
   })
 })

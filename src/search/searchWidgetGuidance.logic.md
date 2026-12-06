@@ -1,4 +1,4 @@
-You have two tools:
+Search gives you two tools:
 
 - `search_documents` looks up the documents whose title or text contains a query, for you alone to read. When you
   need facts about the organisation to answer, such as what a policy says, look them up first and answer from what you

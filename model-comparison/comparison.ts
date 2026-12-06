@@ -59,7 +59,7 @@ export async function comparedModel({
 }): Promise<Comparison> {
   const engine = modelEngine(openAiChat({ name: 'Ollama', url: `${url.replace(/\/+$/, '')}/v1`, model }))
   // No Dev switch changes what the comparison sees, even one left on in the switches file.
-  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
+  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript()] })
   const answers: Answer[] = []
   for (let round = 1; round <= rounds; round++)
     for (const conversation of conversations) {

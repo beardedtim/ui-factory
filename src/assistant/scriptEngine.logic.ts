@@ -9,19 +9,25 @@ import type { Engine, ReplyTool, Used, WorkspaceSnapshot } from './engine.logic'
 export type WidgetScript = {
   // The name of the Widget it tries.
   widget: string
-  // What the script says to a Question it does not recognise, while the Widget is on.
-  otherwise: string
+  // What the script says to a Question it does not recognise, while the Widget is on, if it says anything.
+  otherwise?: string
   // The Reply's Events, from message.start, to a Question this part recognises, or nothing to one it does not.
   replies: (question: string, reply: ScriptedReply) => Iterable<AssistantEvent> | AsyncIterable<AssistantEvent> | undefined
 }
 
 // What a part of the script is given for one Reply: the Workspace snapshot that came with the Question, a way to use
-// one of its Widget's tools, by the tool's name and with its arguments, and whether the Reply drops.
+// one of the Reply's tools, by the tool's name and with its arguments, whether the Reply has a tool, by its name, and
+// whether the Reply drops.
 export type ScriptedReply = {
   workspace: WorkspaceSnapshot
   tool: (tool: string, args: Record<string, unknown>) => AsyncGenerator<AssistantEvent, Used>
+  has: (tool: string) => boolean
   drops: boolean
 }
+
+// One use of another Widget's tool, as the app's wiring hands it to a part of the script: the tool's name, and its
+// arguments. So a part uses another Widget's tool without knowing what arguments it takes.
+export type ToolCall = { tool: string; args: Record<string, unknown> }
 
 // What the mock assistant says to a Question it does not recognise, with no Widget on.
 const defaultReply = 'I have nothing to show you here yet. Try "show me formatting".'
@@ -72,17 +78,21 @@ export const scriptEngine =
   async ({ question, workspace, tools }) => {
     const now = switches()
     const on = scripts.filter(({ widget }) => tools.some((tool) => tool.widget === widget))
-    return paced(now['assistant.slow'] && paces, scripted(question, on, { workspace, tool: using(tools), drops: now['assistant.drops'] }))
+    const has = (name: string) => tools.some((tool) => tool.name === name)
+    return paced(
+      now['assistant.slow'] && paces,
+      scripted(question, on, { workspace, tool: using(tools), has, drops: now['assistant.drops'] }),
+    )
   }
 
 // The script's Reply to this Question, made as it is sent: what the first of these parts to recognise it replies, or
-// else one of the Replies in markdown, or else what the first part says otherwise.
+// else one of the Replies in markdown, or else what the first part that says anything otherwise says.
 function scripted(question: string, scripts: readonly WidgetScript[], reply: ScriptedReply) {
   for (const script of scripts) {
     const events = script.replies(question, reply)
     if (events) return events
   }
-  const text = scriptedReplies[question.toLowerCase()]?.join('\n') ?? scripts[0]?.otherwise ?? defaultReply
+  const text = scriptedReplies[question.toLowerCase()]?.join('\n') ?? scripts.find(({ otherwise }) => otherwise)?.otherwise ?? defaultReply
   return replyEvents({ text, drops: reply.drops })
 }
 

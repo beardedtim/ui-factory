@@ -465,3 +465,92 @@ export const TheDocumentCantBeLoaded: Story = {
     await expect(await search.findByRole('heading', { name: 'Sales Report' })).toBeVisible()
   },
 }
+
+// The Sales Report as the Document Widget's state refers to it: never its text.
+const salesReportOpened = {
+  widget: 'document',
+  document: { id: '2', title: 'Sales Report', type: 'Report', summary: 'Sales by region for the quarter.' },
+}
+
+// An assistant that opens Search for "search for X", and the Sales Report for "show me the sales report"; or, as if the
+// user had changed the Workspace while it replied, proposes opening it for "open the sales report". Applying the
+// Proposal opens it.
+const openingDocuments: FakeAssistantApi = {
+  workspace: (question) => {
+    if (question === 'show me the sales report') return [{ type: 'workspace.update', id: 'w1', version: 2, ...salesReportOpened }]
+    if (question === 'open the sales report') return [{ type: 'workspace.proposal', id: 'w1', ...salesReportOpened }]
+    return searching.workspace!(question)
+  },
+  edited: (edit, kept) => (edit.widget === 'document' ? salesReportOpened : edited(edit, kept)),
+}
+
+export const TheAssistantOpensADocument: Story = {
+  parameters: { assistant: openingDocuments, documents: reading },
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for report')
+
+    await ask(canvas, userEvent, 'show me the sales report')
+
+    const shown = workspace(canvas)
+    await expect(shown.getByRole('heading', { name: 'Document' })).toBeVisible()
+    await expect(await shown.findByRole('heading', { name: 'Sales Report' })).toBeVisible()
+    await expect(shown.getByText('Report', { exact: true })).toBeVisible()
+    await expect(await shown.findByRole('heading', { name: 'By region' })).toBeVisible()
+    await expect(shown.queryByRole('searchbox', { name: 'Search' })).toBeNull()
+    await expect(shown.queryByRole('button', { name: 'Back to results' })).toBeNull()
+    await expect(shown.queryByRole('button', { name: 'Close the document' })).toBeNull()
+  },
+}
+
+// Its Fake proposes no matter what: documentWidget.logic.test.ts proves the user's Edit is what causes the Proposal.
+export const TheAssistantProposesADocument: Story = {
+  parameters: { assistant: openingDocuments, documents: reading },
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for report')
+    await ask(canvas, userEvent, 'open the sales report')
+    const shown = workspace(canvas)
+
+    await expect(shown.getByRole('alert')).toHaveTextContent("The assistant wants to open 'Sales Report'")
+    await expect(shown.getByRole('heading', { name: 'Search' })).toBeVisible()
+
+    await userEvent.click(shown.getByRole('button', { name: 'Apply' }))
+
+    await expect(await shown.findByRole('heading', { name: 'Document' })).toBeVisible()
+    await expect(await shown.findByRole('heading', { name: 'Sales Report' })).toBeVisible()
+    await expect(shown.queryByRole('alert')).toBeNull()
+  },
+}
+
+export const DismissingTheDocument: Story = {
+  parameters: { assistant: openingDocuments, documents: reading },
+  play: async ({ canvas, userEvent }) => {
+    await ask(canvas, userEvent, 'search for report')
+    await ask(canvas, userEvent, 'open the sales report')
+    const shown = workspace(canvas)
+
+    await userEvent.click(shown.getByRole('button', { name: 'Dismiss' }))
+
+    await expect(shown.queryByRole('alert')).toBeNull()
+    await expect(shown.getByRole('heading', { name: 'Search' })).toBeVisible()
+    await expect(shown.getByRole('searchbox', { name: 'Search' })).toHaveValue('report')
+  },
+}
+
+// A Conversation left with the Sales Report open in its Workspace, as the Document Widget.
+const leftWithADocument: ConversationRecord = {
+  id: 'c1',
+  title: 'show me the sales report',
+  turns: [{ question: 'show me the sales report', parts: [{ type: 'text', text: 'Done.' }] }],
+  workspace: { id: 'w1', version: 2, ...salesReportOpened },
+}
+
+export const ReopeningWithADocumentOpen: Story = {
+  args: { conversationId: 'c1' },
+  parameters: { assistant: { conversations: [leftWithADocument] } satisfies FakeAssistantApi, documents: reading },
+  play: async ({ canvas }) => {
+    const shown = within(await canvas.findByRole('region', { name: 'Workspace' }))
+
+    await expect(shown.getByRole('heading', { name: 'Document' })).toBeVisible()
+    await expect(await shown.findByRole('heading', { name: 'Sales Report' })).toBeVisible()
+  },
+}

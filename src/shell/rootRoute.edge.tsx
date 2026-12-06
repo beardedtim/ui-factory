@@ -4,6 +4,8 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } f
 import { useMemo, type ReactNode } from 'react'
 import { assistantApiClient } from '../assistant/assistantApiClient.edge'
 import type { ShownWidget } from '../assistant/useAssistant.session'
+import { DocumentWidget } from '../documents/DocumentWidget.page'
+import { documentWidget } from '../documents/documentWidget.logic'
 import { readDocumentOnServer } from '../documents/readDocumentOnServer.edge'
 import { searchDocuments } from '../search/searchDocuments.edge'
 import { SearchWidget } from '../search/SearchWidget.page'
@@ -61,7 +63,10 @@ function Document({ children }: { children: ReactNode }) {
 // The Widgets the app has: each by its declaration, with what draws it in the Workspace. A feature becomes a Widget by
 // adding its declaration here, and in the server's wiring, where the Manifest turns it on: here the app draws whatever
 // Widget the Assistant API opens, as that API may be another's (ADR 0001).
-const widgets: ShownWidget[] = [{ ...searchWidget, show: (widget) => <SearchWidget {...widget} /> }]
+const widgets: ShownWidget[] = [
+  { ...searchWidget, show: (widget) => <SearchWidget {...widget} /> },
+  { ...documentWidget, show: (widget) => <DocumentWidget {...widget} /> },
+]
 
 // The app: every page in the shell, under the one provider, which hands the Sessions the real outside: the Manifest
 // the server answered, the app's Addresses, the app's search, how the app reads documents, the Assistant API at the

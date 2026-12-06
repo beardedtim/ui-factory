@@ -24,7 +24,7 @@ const key = 'test-key-not-real'
 // Without an Engine named, the scripted Engine, as the app's wiring picks it.
 const app = (engine?: Engine) =>
   ownAssistantApi({
-    engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+    engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
     widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })],
     store: inMemoryStore(),
   })

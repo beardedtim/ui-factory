@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Document } from './document.logic'
 import { fakeReadDocument } from './fakeReadDocument.logic'
 import type { ReadDocument } from './readDocument.logic'
-import { documentQueryOptions, DocumentsOutside, useDocument } from './useDocument.session'
+import { documentQueryOptions, DocumentsOutside, useDocument, useDocumentWidget } from './useDocument.session'
 
 const outage: Document = {
   id: '9',
@@ -123,6 +123,21 @@ describe('useDocument', () => {
     await vi.waitFor(() => expect(session.current.state).toEqual({ kind: 'failed', id: '9' }))
 
     act(() => session.current.retry())
+
+    await vi.waitFor(() => expect(session.current.state).toEqual({ kind: 'shown', id: '9', document: outage }))
+  })
+})
+
+describe('useDocumentWidget', () => {
+  it('shows the document the Document Widget was sent with, by its reference', async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <DocumentsOutside readDocument={fakeReadDocument({ documents: [outage] })}>{children}</DocumentsOutside>
+      </QueryClientProvider>
+    )
+    const state = { widget: 'document', document: { id: '9', title: outage.title, type: outage.type, summary: outage.summary } }
+
+    const session = renderHook(() => useDocumentWidget({ state }), { wrapper }).result
 
     await vi.waitFor(() => expect(session.current.state).toEqual({ kind: 'shown', id: '9', document: outage }))
   })

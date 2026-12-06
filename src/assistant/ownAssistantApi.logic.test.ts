@@ -24,7 +24,7 @@ const read = fakeReadDocument({ documents: [outage] })
 
 assistantApiContract("the app's own Assistant API", () =>
   ownAssistantApi({
-    engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+    engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
     widgets: () => [servedSearchWidget({ find, read, switches: allOff })],
     store: inMemoryStore(),
   }),
@@ -38,7 +38,7 @@ beforeEach(() => {
 })
 const api = (switches: DevSwitches = allOff) =>
   ownAssistantApi({
-    engine: scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+    engine: scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
     widgets: () => [servedSearchWidget({ find, read, switches })],
     store,
   })
@@ -266,7 +266,7 @@ describe('asking a Question', () => {
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
     const paced = ownAssistantApi({
-      engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript] }),
+      engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript()] }),
       widgets: () => [servedSearchWidget({ find, read, switches: slow, paces })],
       store,
     })
@@ -548,7 +548,7 @@ describe('an Edit made while the Workspace changed', () => {
       return read(id)
     }
     const slow = ownAssistantApi({
-      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
       widgets: () => [servedSearchWidget({ find, read: slowRead, switches: allOff })],
       store,
     })
@@ -1015,7 +1015,7 @@ describe('asking a Question, thinking first', () => {
 })
 
 describe("the app's own Assistant API, given what it needs", () => {
-  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
+  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript()] })
   const widgets = () => [servedSearchWidget({ find, read, switches: allOff })]
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
@@ -1046,7 +1046,7 @@ describe("the app's own Assistant API, for a user whose Manifest leaves out Sear
   // As the app's wiring hands it over: the script has its part for Search, but the API is given no Widget.
   const withoutSearch = () =>
     ownAssistantApi({
-      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
       widgets: () => [],
       store,
     })

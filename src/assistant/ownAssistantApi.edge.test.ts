@@ -14,7 +14,7 @@ import { servedSearchWidget } from '../search/searchWidget.logic'
 const toApp = (): typeof fetch => {
   const answer = assistantApiAnswer(
     ownAssistantApi({
-      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
       widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff })],
       store: inMemoryStore(),
     }),

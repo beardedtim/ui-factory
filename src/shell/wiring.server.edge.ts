@@ -3,6 +3,8 @@ import type { Manifest } from './manifest.logic'
 import type { SearchResult } from '../search/search.logic'
 import type { Document } from '../documents/document.logic'
 import { documentAnswer } from '../documents/documentAnswer.logic'
+import { documentScript, openingDocument } from '../documents/documentScript.logic'
+import { servedDocumentWidget } from '../documents/documentWidget.logic'
 import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { assistantApiAnswer } from '../assistant/assistantApiAnswer.logic'
 import { inMemoryStore, ownAssistantApi } from '../assistant/ownAssistantApi.logic'
@@ -14,8 +16,9 @@ import { manifestAnswer } from './manifestAnswer.logic'
 import type { ReadManifest } from './readManifest.logic'
 import { scriptEngine } from '../assistant/scriptEngine.logic'
 import { searchAnswer } from '../search/searchAnswer.logic'
-import { searchScript } from '../search/searchScript.logic'
+import { lookingUpDocuments, searchScript } from '../search/searchScript.logic'
 import { servedSearchWidget } from '../search/searchWidget.logic'
+import { foundDocuments } from './foundDocuments.logic'
 
 // The server's wiring: the one place in the shell that reads settings and chooses Adapters, putting the server's
 // answers together once with what they need. Routes and server functions use only these.
@@ -41,8 +44,20 @@ const switches = production ? () => allOff : () => devSwitches(process.env, getR
 const paces = devPaces(process.env)
 
 // The Engine that writes the Replies: the one ASSISTANT_ENGINE names, or, but in a production build, the mock
-// assistant's script, with the part that tries each Widget, which heeds the slow and dropped Reply switches.
-const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces, scripts: [searchScript] }))
+// assistant's script, with the part that tries each Widget, which heeds the slow and dropped Reply switches. Each part
+// is handed what it uses of the other Widget: Documents' part, the rule of what the assistant has found, and how to
+// look documents up with Search; Search's, how to open a document.
+const engine = production
+  ? requiredEngine()
+  : (assistantEngine() ??
+    scriptEngine({
+      switches,
+      paces,
+      scripts: [
+        documentScript({ found: foundDocuments, lookUp: lookingUpDocuments }),
+        searchScript({ open: openingDocument }),
+      ],
+    }))
 
 // Where documents are found: the fixture. A real documents API is an Adapter of its own, an edge file in src/search,
 // picked here.
@@ -55,15 +70,18 @@ const read = fixtureReadDocument()
 // The app's own Assistant API: its Replies come from the Engine, and it keeps Conversations in memory, so a restart
 // forgets them. It is handed the Widgets the app has, each by its declaration, as served for the request being
 // answered (Search finds and reads documents with the Dev switches of the request), and of those only the ones the
-// Manifest turns on for this user. A feature becomes a Widget by adding its declaration here, and in the root route for
-// the browser. It answers each HTTP request at the default Assistant API base URL, with the Dev switches of the request.
+// Manifest turns on for this user, and Document, always: Documents is core. Document opens only the documents the
+// app's one rule says the assistant has found in the Conversation (foundDocuments.logic.ts). A feature becomes a Widget
+// by adding its declaration here, and in the root route for the browser. It answers each HTTP request at the default
+// Assistant API base URL, with the Dev switches of the request.
 export const assistant = assistantApiAnswer(
   ownAssistantApi({
     engine,
     widgets: async () => {
-      const declared = [servedSearchWidget({ find, read, switches: switches(), paces })]
+      const now = switches()
+      const declared = [servedSearchWidget({ find, read, switches: now, paces })]
       const on: string[] = await manifest()
-      return declared.filter(({ name }) => on.includes(name))
+      return [...declared.filter(({ name }) => on.includes(name)), servedDocumentWidget({ read, switches: now, found: foundDocuments })]
     },
     store: inMemoryStore(),
   }),

@@ -32,7 +32,7 @@ afterEach(() => {
 const search = (switches: DevSwitches) => servedSearchWidget({ find, read: fakeReadDocument(), switches })
 const api = (
   switches: DevSwitches,
-  engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+  engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
   widgets: ServedWidget[] = [{ ...search(switches), guidance: undefined }],
 ) => ownAssistantApi({ engine, widgets: () => widgets, store })
 const ask = (assistantApi: AssistantApi, { said, workspace, conversation, signal }: Question) =>
@@ -100,7 +100,7 @@ engineContract('the model Engine, with a fake model', (task) => ({
 }))
 
 const travelGuidelines = JSON.stringify([
-  { title: 'Travel Guidelines', type: 'Guide', snippet: 'Booking trains and hotels in line with the travel policy.' },
+  { id: '4', title: 'Travel Guidelines', type: 'Guide', snippet: 'Booking trains and hotels in line with the travel policy.' },
 ])
 
 describe('the Assistant API with a model Engine', () => {
@@ -428,7 +428,7 @@ describe('the model looks things up and shows searches', () => {
     expect(asked[2].messages.at(-1)).toEqual({
       role: 'tool',
       callId: 'call_2',
-      content: expect.stringContaining('you already showed Search for "report"'),
+      content: expect.stringContaining('you already showed something in the Workspace in this answer'),
     })
   })
 
@@ -450,7 +450,7 @@ describe('the model looks things up and shows searches', () => {
 
     expect(asked[2].messages[0].content).toBe(
       'You are a test assistant.\n\nThe Workspace beside the chat shows Search for "risk", which finds: ' +
-        '[{"title":"Risk Register","type":"Report","snippet":"The top risks to the business and who owns each one."}]',
+        '[{"id":"18","title":"Risk Register","type":"Report","snippet":"The top risks to the business and who owns each one."}]',
     )
   })
 
@@ -634,7 +634,7 @@ describe('the model Engine and the Manifest', () => {
     await eventsOf(ask(api(allOff, engine, [search(allOff)]), question('hello')))
 
     const [system] = asked[0].messages
-    expect(system.content.startsWith('You are a test assistant.\n\nYou have two tools:\n\n- `search_documents` looks up')).toBe(true)
+    expect(system.content.startsWith('You are a test assistant.\n\nSearch gives you two tools:\n\n- `search_documents` looks up')).toBe(true)
     expect(system.content).toContain('- `show_search` opens Search for a query in the Workspace')
     expect(offered(asked[0])).toEqual(['search_documents', 'show_search'])
   })

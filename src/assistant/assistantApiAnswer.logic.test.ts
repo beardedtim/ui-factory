@@ -16,7 +16,7 @@ import { servedSearchWidget } from '../search/searchWidget.logic'
 function app({ switches = allOff, engine }: { switches?: DevSwitches; engine?: Engine } = {}) {
   const answer = assistantApiAnswer(
     ownAssistantApi({
-      engine: engine ?? scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+      engine: engine ?? scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
       widgets: () => [servedSearchWidget({ find: fakeDocuments(), read: fakeReadDocument(), switches })],
       store: inMemoryStore(),
     }),
@@ -258,7 +258,7 @@ describe("the user's Edits over HTTP", () => {
 describe('the Assistant API over HTTP', () => {
   it('fails every request with a 500 while assistant.fails is on, without asking the Engine, and a Question then makes no Conversation', async () => {
     const switches = { ...allOff }
-    const script = scriptEngine({ switches: () => switches, scripts: [searchScript] })
+    const script = scriptEngine({ switches: () => switches, scripts: [searchScript()] })
     let asked = 0
     const request = app({ switches, engine: (reply) => ((asked += 1), script(reply)) })
     const { conversation, workspace } = await started(request, 'search for policy')

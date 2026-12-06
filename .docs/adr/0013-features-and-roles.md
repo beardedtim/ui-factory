@@ -47,17 +47,19 @@ Screen without touching a view.
 The assistant can open a feature in the Workspace, see it as the user does, and act on it as the user could. What makes
 a feature able to is one declaration in its own folder, in logic (`src/search/searchWidget.logic.ts`): the Widget's
 name, the Workspace's heading, the Proposal's wording, and each action of its Screen the assistant may take, described
-in words the model reads. The Assistant's folder says nothing of any feature: it knows a Widget only by the declaration
-the shell hands it, typed in `src/assistant/widget.logic.ts`, and a test fails if Search's name, its Query or its tools
-appear there outside tests and stories.
+in words the model reads. Search and Document are the two (`src/documents/documentWidget.logic.ts`). The Assistant's
+folder says nothing of any feature: it knows a Widget only by the declaration the shell hands it, typed in
+`src/assistant/widget.logic.ts`, and a test fails if Search's or Documents' names, Search's Query or their tools appear
+there outside tests and stories (`nothingAboutFeatures.edge.test.ts`).
 
 - **The assistant's tools are exactly the declared actions.** Each is taken in the Workspace, for the user to see, or,
   where the declaration allows it, out of sight as a Step, a Lookup. So the assistant can do nothing with a Widget
   that a person could not do by hand. What the model is told about the tools, and the part of the mock assistant's
   script that tries the Widget, live beside the declaration.
-- **The Manifest turns it on.** The shell hands the declaration over in two places. The server's wiring hands the
-  app's own Assistant API only the Widgets whose name the user's Manifest lists: without it the assistant has no tools
-  for the Widget, and opens none. The root route hands the provider every Widget the app has, so the app draws what
+- **The Manifest turns it on**, but for a core feature. The shell hands the declaration over in two places. The
+  server's wiring hands the app's own Assistant API only the Widgets whose name the user's Manifest lists: without it
+  the assistant has no tools for the Widget, and opens none. Document is the exception: Documents is core, so the
+  wiring always hands it over. The root route hands the provider every Widget the app has, so the app draws what
   the Assistant API opens, also when that API is another's ([ADR 0001](./0001-assistant-api.md)); an Event naming a
   Widget with no declaration leaves the Workspace as it was.
 - **One rule for Edits and Proposals, for every Widget**, written once in the Assistant: whoever changed the Widget
@@ -65,8 +67,20 @@ appear there outside tests and stories.
 - **The Widget draws itself.** The Workspace part of the Assistant Screen holds the Widget's state and the user's
   Edit; the feature's own Session and View draw it from them, the same ones as on its page.
 
+- **A rule one Widget needs from another is handed over by the wiring.** Document opens only documents the assistant
+  has found in the Conversation, which other Widgets show. The Assistant API keeps, on the Conversation, every state
+  of a Widget the assistant has seen there, without reading them: each its Workspace showed, whoever changed it, and
+  each the assistant's Lookups found and its Proposals offered, out of sight; and it gives each action that list. The
+  rule of what counts as found is one function in the shell (`src/shell/foundDocuments.logic.ts`), asking each
+  feature which documents a state of its Widget shows, and the wiring hands it to Documents. So Documents imports
+  nothing of Search, and the rule changes in one place. The mock assistant's script is handed over the same way: each
+  Widget's part gets from the wiring how to use the other's tool, never its arguments.
+
 Adding a Widget is writing its declaration and handing it over in those two places; nothing in `src/assistant/`
-changes. We did not build more than that: no registry, and no second Widget until a feature needs one.
+changes. Document, the second Widget, came that way: what it needed of the Assistant was general (each action is given
+what the assistant has seen in the Conversation; an action may tell the model why it is not taken; the one show per
+Reply is worded once, for every Widget). We did not build more than that: no registry, and the Widgets are listed
+where they are handed over.
 
 ## Two levels of story
 

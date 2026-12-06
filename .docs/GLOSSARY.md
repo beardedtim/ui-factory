@@ -27,7 +27,9 @@ _Avoid_: search result document, hit
 **Document**:
 One of the organisation's documents: its title, its type (such as Policy or Report), a short summary written with it,
 and its whole text, formatted. Documents is core, on whatever the **Manifest** says: **Search** finds documents,
-showing each as a result with a snippet; Documents shows one whole, read-only.
+showing each as a result with a snippet; Documents shows one whole, read-only. The assistant opens one in the
+**Workspace** only if it has found it in the **Conversation**: if it has seen it there, among a search's results or
+open, whoever searched, in the **Workspace** or in its own searches out of sight.
 _Avoid_: file, page, article, result (a result is how **Search** shows a **Document** it found)
 
 **Documents session**:
@@ -100,10 +102,11 @@ first opens a **Widget** there.
 _Avoid_: canvas, artifact panel, side panel
 
 **Widget**:
-What the assistant opens in the **Workspace**, by a name the **Assistant API** gives, such as Search: a **Search
-session** whose **Query** the assistant sets and the user can change with an **Edit**. A feature becomes one by a
-declaration in its own folder: its name, and each action of its **Screen** the assistant may take, in words the model
-reads. Those actions are all the assistant's tools for it, and the **Manifest** turns it on for a user.
+What the assistant opens in the **Workspace**, by a name the **Assistant API** gives: Search, a **Search session**
+whose **Query** the assistant sets and the user can change with an **Edit**; or Document, one **Document** the
+assistant opened, which the user cannot change. A feature becomes one by a declaration in its own folder: its name, and
+each action of its **Screen** the assistant may take, in words the model reads. Those actions are all the assistant's
+tools for it, and the **Manifest** turns it on for a user, but Document, which is core.
 _Avoid_: tool, panel, card, view (a **View** shows a **Widget**, but a **Widget** is not one)
 
 **Edit**:

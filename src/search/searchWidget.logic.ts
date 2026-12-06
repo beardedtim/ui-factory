@@ -102,6 +102,13 @@ export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds): ServedWi
   }
 }
 
+// The documents seen in a state of Search: its results, and the one open among them, if any; none for another Widget's.
+export const documentsSeenInSearch = (state: Widget): Pick<FoundDocument, 'id' | 'title'>[] => {
+  if (state.widget !== searchWidget.name) return []
+  const { results = [], document } = searchOf(state)
+  return [...results, ...(document ? [document] : [])].map(({ id, title }) => ({ id, title }))
+}
+
 // The Query among a tool's arguments, as the model gave them: trimmed, and empty if it gave none.
 const queryIn = (args: Record<string, unknown>): string => (typeof args.query === 'string' ? args.query.trim() : '')
 
@@ -112,9 +119,9 @@ export const searching = (query: string): string => `Searching for "${query}"`
 export const counted = (found: FoundDocument[]): string =>
   found.length === 0 ? 'no documents' : found.length === 1 ? '1 document' : `${found.length} documents`
 
-// Documents as the model reads them: their title, type and snippet, as JSON.
+// Documents as the model reads them: their id, by which it opens one, title, type and snippet, as JSON.
 const documents = (found: FoundDocument[] = []): string =>
-  JSON.stringify(found.map(({ title, type, snippet }) => ({ title, type, snippet })))
+  JSON.stringify(found.map(({ id, title, type, snippet }) => ({ id, title, type, snippet })))
 
 // What the model is told when its Lookup failed.
 const lookupFailed =
@@ -133,11 +140,6 @@ function shownSearch(shown: Shown): string {
         `Not shown: the user changed the Workspace themselves while you were answering, so it still shows their own ` +
         `search. Yours, Search for "${query}", is offered to them as a suggestion they can apply or ` +
         `dismiss: tell them so, and do not say the Workspace shows it. It would find: ${documents(results)}`
-      )
-    case 'already shown':
-      return (
-        `Not shown: you already showed Search for "${query}" in this answer, and can show only one. ` +
-        'Do not try again: answer the user.'
       )
   }
 }
