@@ -627,7 +627,7 @@ describe('the model looks things up and shows searches', () => {
   })
 })
 
-describe('the model Engine and the Manifest', () => {
+describe('the model Engine and the Widgets it is given', () => {
   it("Search is on: the model is told how to use Search's tools, after the system prompt, and is offered them", async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
@@ -639,7 +639,7 @@ describe('the model Engine and the Manifest', () => {
     expect(offered(asked[0])).toEqual(['search_documents', 'show_search'])
   })
 
-  it('the Manifest turns it on: without Search, the model is offered no tools and told of none', async () => {
+  it('without Search, the model is offered no tools and told of none', async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
     await eventsOf(ask(api(allOff, engine, []), question('hello')))
@@ -648,7 +648,7 @@ describe('the model Engine and the Manifest', () => {
     expect(asked[0].tools).toBeUndefined()
   })
 
-  it('the Manifest turns it on: without Search, a model that calls its tools anyway opens no Widget, looks nothing up, and is told there is no such tool', async () => {
+  it('without Search, a model that calls its tools anyway opens no Widget, looks nothing up, and is told there is no such tool', async () => {
     const { engine, asked } = model(
       says(call('call_1', 'show_search', 'policy'), call('call_2', 'search_documents', 'policy')),
       says(text('I cannot search.')),

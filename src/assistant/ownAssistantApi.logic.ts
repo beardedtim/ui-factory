@@ -38,9 +38,9 @@ export type ConversationStore = {
 // A Conversation store in memory only, so a restart forgets it.
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
-// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets the Manifest
-// turns on for the user whose request is being answered, each as it is served for that request, and where it keeps
-// Conversations. It knows no Widget but these.
+// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets it serves the
+// user whose request is being answered, each as it is served for that request, with the actions their Manifest lets
+// the assistant take, and where it keeps Conversations. It knows no Widget but these.
 export type AssistantApiNeeds = {
   engine: Engine
   widgets: () => readonly ServedWidget[] | Promise<readonly ServedWidget[]>

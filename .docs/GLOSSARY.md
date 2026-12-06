@@ -106,7 +106,8 @@ What the assistant opens in the **Workspace**, by a name the **Assistant API** g
 whose **Query** the assistant sets and the user can change with an **Edit**; or Document, one **Document** the
 assistant opened, which the user cannot change. A feature becomes one by a declaration in its own folder: its name, and
 each action of its **Screen** the assistant may take, in words the model reads. Those actions are all the assistant's
-tools for it, and the **Manifest** turns it on for a user, but Document, which is core.
+tools for it. The assistant always has a **Lookup** the **Widget** declares; the **Manifest** decides only whether it
+may show the **Widget** to a user, but Document, which is core and always shows.
 _Avoid_: tool, panel, card, view (a **View** shows a **Widget**, but a **Widget** is not one)
 
 **Edit**:
@@ -134,7 +135,7 @@ _Avoid_: backend, LLM API, chat endpoint
 
 **Engine**:
 What writes the assistant's **Replies** behind the app's own **Assistant API**, from the **Question**, the **Turns**
-before it and the **Context snapshot**, making **Lookups** and showing a search only with the tools it is given: the
+before it and the **Context snapshot**, making **Lookups** and showing a **Widget** only with the tools it is given: the
 scripted Engine (the mock assistant's script, and the default), or the model Engine, which asks a real model. Every
 Engine keeps one Contract.
 _Avoid_: backend, provider, LLM

@@ -45,6 +45,7 @@ test.describe('Switched-off features go home, as in foundations ticket 05', () =
     await page.goto(`${servers.assistantOnly.url}/search?q=policy`)
 
     await expect(page).toHaveURL(`${servers.assistantOnly.url}/`)
+    await expect(navLinks(page)).toHaveText(['Assistant'])
     await expect(cards(page)).toHaveText(['Assistant'])
   })
 })

@@ -1042,8 +1042,8 @@ describe("the app's own Assistant API, given what it needs", () => {
   })
 })
 
-describe("the app's own Assistant API, for a user whose Manifest leaves out Search", () => {
-  // As the app's wiring hands it over: the script has its part for Search, but the API is given no Widget.
+describe("the app's own Assistant API, given no Widget", () => {
+  // The script has its part for Search, but the API is given no Widget.
   const withoutSearch = () =>
     ownAssistantApi({
       engine: scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
@@ -1051,7 +1051,7 @@ describe("the app's own Assistant API, for a user whose Manifest leaves out Sear
       store,
     })
 
-  it('the Manifest turns it on: "search for policy" opens no Search Widget, and the script says what it says without one', async () => {
+  it('"search for policy" opens no Search Widget, and the script says what it says without one', async () => {
     const events = await all(withoutSearch().ask('search for policy', undefined))
 
     expect(events.map(({ type }) => type)).toEqual([
@@ -1066,14 +1066,14 @@ describe("the app's own Assistant API, for a user whose Manifest leaves out Sear
     expect(replyText(events)).toBe('I have nothing to show you here yet. Try "show me formatting".')
   })
 
-  it('the Manifest turns it on: the script looks nothing up either, so "research policy" takes no step', async () => {
+  it('the script looks nothing up either, so "research policy" takes no step', async () => {
     const events = await all(withoutSearch().ask('research policy', undefined))
 
     expect(events.map(({ type }) => type)).not.toContain('step.start')
     expect(replyText(events)).toBe('I have nothing to show you here yet. Try "show me formatting".')
   })
 
-  it('the Manifest turns it on: an Edit of Search is refused, and the Workspace stays as it was', async () => {
+  it('an Edit of Search is refused, and the Workspace stays as it was', async () => {
     const id = await workspaceOpenedBy('search for policy')
     const edit: WorkspaceEdit = { widget: 'search', query: 'report' }
 

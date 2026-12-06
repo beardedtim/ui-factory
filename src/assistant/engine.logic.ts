@@ -59,10 +59,10 @@ export const alreadyShown =
   'Not shown: you already showed something in the Workspace in this answer, and it shows only one thing at a time. ' +
   'Do not try again: tell the user you can show only one thing at a time, and answer them.'
 
-// The tools of one Reply: for each action these Widgets declare, the tool that looks up, if the action has one, then
-// the tool that shows, each given every state of a Widget the assistant has seen in the Conversation so far (`seen`),
-// to which each adds the state it gives, whether it looked it up, showed it or proposed it. The rules are the same for
-// every Widget, and written here once:
+// The tools of one Reply: for each action these Widgets declare, the tool that looks up, then the tool that shows,
+// each if the action has one, each given every state of a Widget the assistant has seen in the Conversation so far
+// (`seen`), to which each adds the state it gives, whether it looked it up, showed it or proposed it. The rules are
+// the same for every Widget, and written here once:
 // - A Lookup takes the action out of sight, as a Step, worded by the Widget, and never changes the Workspace: the
 //   Widget may take it its own way out of sight, such as reading what its state only refers to.
 // - Showing takes the action for the user to see: `show` gives the Workspace Event that puts the state it gave in the
@@ -76,7 +76,9 @@ export function replyTools(
   seen: Widget[] = [],
 ): ReplyTool[] {
   const names = widgets.flatMap(({ actions }) =>
-    Object.values(actions).flatMap(({ shows, looksUp }) => [...(looksUp ? [looksUp.tool] : []), shows.tool]),
+    Object.values(actions).flatMap(({ shows, looksUp }) =>
+      [looksUp?.tool, shows?.tool].filter((tool) => tool !== undefined),
+    ),
   )
   const misused = (tool: string): Used => ({ told: noSuchTool(tool, names), counted: true })
   let showed = false
@@ -105,7 +107,11 @@ export function replyTools(
     },
   })
 
-  const showing = (widget: string, { parameters, take, shows }: ServedAction): ReplyTool => ({
+  const showing = (
+    widget: string,
+    { parameters, take }: ServedAction,
+    shows: NonNullable<ServedAction['shows']>,
+  ): ReplyTool => ({
     name: shows.tool,
     description: shows.description,
     parameters,
@@ -132,7 +138,7 @@ export function replyTools(
   return widgets.flatMap(({ name, actions }) =>
     Object.values(actions).flatMap((action) => [
       ...(action.looksUp ? [lookingUp(name, action, action.looksUp)] : []),
-      showing(name, action),
+      ...(action.shows ? [showing(name, action, action.shows)] : []),
     ]),
   )
 }

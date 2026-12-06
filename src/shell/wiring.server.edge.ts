@@ -4,7 +4,6 @@ import type { SearchResult } from '../search/search.logic'
 import type { Document } from '../documents/document.logic'
 import { documentAnswer } from '../documents/documentAnswer.logic'
 import { documentScript, openingDocument } from '../documents/documentScript.logic'
-import { servedDocumentWidget } from '../documents/documentWidget.logic'
 import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { assistantApiAnswer } from '../assistant/assistantApiAnswer.logic'
 import { inMemoryStore, ownAssistantApi } from '../assistant/ownAssistantApi.logic'
@@ -17,7 +16,7 @@ import type { ReadManifest } from './readManifest.logic'
 import { scriptEngine } from '../assistant/scriptEngine.logic'
 import { searchAnswer } from '../search/searchAnswer.logic'
 import { lookingUpDocuments, searchScript } from '../search/searchScript.logic'
-import { servedSearchWidget } from '../search/searchWidget.logic'
+import { servedWidgets } from './servedWidgets.logic'
 import { foundDocuments } from './foundDocuments.logic'
 
 // The server's wiring: the one place in the shell that reads settings and chooses Adapters, putting the server's
@@ -68,21 +67,15 @@ const find = fixtureDocuments()
 const read = fixtureReadDocument()
 
 // The app's own Assistant API: its Replies come from the Engine, and it keeps Conversations in memory, so a restart
-// forgets them. It is handed the Widgets the app has, each by its declaration, as served for the request being
-// answered (Search finds and reads documents with the Dev switches of the request), and of those only the ones the
-// Manifest turns on for this user, and Document, always: Documents is core. Document opens only the documents the
-// app's one rule says the assistant has found in the Conversation (foundDocuments.logic.ts). A feature becomes a Widget
-// by adding its declaration here, and in the root route for the browser. It answers each HTTP request at the default
+// forgets them. It is handed the Widgets the app serves this user, as served for the request being answered
+// (servedWidgets.logic.ts): the assistant always searches out of sight and opens documents, and shows Search only to a
+// user whose Manifest lists Search. A feature becomes a Widget by adding its declaration there, and in the root route
+// for the browser. It answers each HTTP request at the default
 // Assistant API base URL, with the Dev switches of the request.
 export const assistant = assistantApiAnswer(
   ownAssistantApi({
     engine,
-    widgets: async () => {
-      const now = switches()
-      const declared = [servedSearchWidget({ find, read, switches: now, paces })]
-      const on: string[] = await manifest()
-      return [...declared.filter(({ name }) => on.includes(name)), servedDocumentWidget({ read, switches: now, found: foundDocuments })]
-    },
+    widgets: async () => servedWidgets(await manifest(), { find, read, switches: switches(), paces }),
     store: inMemoryStore(),
   }),
   { base: '/api/assistant', switches },

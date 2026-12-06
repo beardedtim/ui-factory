@@ -7,10 +7,11 @@ import { counted, searching, searchWidget, type SearchWidgetState } from './sear
 
 // The part of the mock assistant's script that tries Search, with the tools the Search Widget declares, and, if the
 // app hands it how, opening a document another Widget's way (`open`), by its id.
-// "search for Q and open the X", in any case, while it can open a document, shows Search for Q, then tries to open
-// the result whose title has every word of X, which it may not: it can show only one thing per Reply.
+// "search for Q and open the X", in any case, while it can show Search and open a document, shows Search for Q, then
+// tries to open the result whose title has every word of X, which it may not: it can show only one thing per Reply.
 const searchAndOpenQuestion = /^search\s+for\s+(.+?)\s+and\s+open\s+the\s+(.+?)\??$/i
-// "search for X" or "find X", in any case, shows Search for the Query X in the Workspace.
+// "search for X" or "find X", in any case, shows Search for the Query X in the Workspace; or, while the Reply has no
+// tool that shows Search, looks X up in a Step the Reply shows, and says which documents it found.
 const searchQuestion = /^(?:search\s+for|find)\s+(.+)$/i
 // "research X", in any case, looks X up in steps the Reply shows, and answers from what it found, leaving the
 // Workspace alone.
@@ -33,13 +34,13 @@ export const searchScript = ({ open }: { open?: (id: string) => ToolCall } = {})
   widget: searchWidget.name,
   otherwise: 'I can search the documents for you. Try "search for policy".',
   replies(question, reply) {
-    const both = open && searchAndOpenQuestion.exec(question)
+    const both = open && reply.has(shows.tool) && searchAndOpenQuestion.exec(question)
     if (both) return searchingAndOpening(both[1]!, both[2]!, open, reply)
     const researched = researchQuestion.exec(question)?.[1]
     if (researched) return research(researched, reply)
     if (thinkFirstQuestion.test(question)) return thinkFirst(reply)
     const query = searchQuestion.exec(question)?.[1]
-    if (query) return searchFor(query, reply)
+    if (query) return reply.has(shows.tool) ? searchFor(query, reply) : lookingFor(query, reply)
     if (reply.workspace.widget !== searchWidget.name) return undefined
     const workspace = reply.workspace as Partial<SearchWidgetState>
     if (lookingAtQuestion.test(question)) return replyEvents({ text: lookingAt(workspace), drops: reply.drops })
@@ -59,6 +60,14 @@ async function* searchFor(query: string, { tool, drops }: ScriptedReply): AsyncG
   yield { type: 'message.start', id: crypto.randomUUID() }
   const [shown, sent] = await ran(tool(shows.tool, { query }))
   yield* replyEvents({ text: foundFor(query, found(shown.state)), sent, drops, started: true })
+}
+
+// The Reply to "search for X" without showing Search: it looks the Query up out of sight, in a Step, then says which
+// documents it found, by their titles; or says the search failed.
+async function* lookingFor(query: string, { tool, drops }: ScriptedReply): AsyncGenerator<AssistantEvent> {
+  yield { type: 'message.start', id: crypto.randomUUID() }
+  const results = found((yield* tool(looksUp.tool, { query })).state)
+  yield* replyEvents({ text: foundOutOfSight(query, results), drops, started: true })
 }
 
 // The Reply to "search for Q and open the X": it shows the search, then tries to open the document it found, which it
@@ -95,6 +104,14 @@ async function* searchingAndOpening(
 function foundFor(query: string, results: FoundDocument[] | undefined): string {
   if (!results) return `I could not search for "${query}": the search failed.`
   return results.length === 0 ? `I found no documents for "${query}".` : `I found ${counted(results)} for "${query}".`
+}
+
+// What the script says once it looked a search up out of sight: the titles of what it found.
+function foundOutOfSight(query: string, results: FoundDocument[] | undefined): string {
+  if (!results?.length) return foundFor(query, results)
+  const titles = results.map(({ title }) => `**${title}**`)
+  const listed = titles.length === 1 ? titles[0] : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`
+  return `I found ${counted(results)} for "${query}": ${listed}.`
 }
 
 // What the user is looking at, from the Workspace snapshot that came with their Question.
