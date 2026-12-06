@@ -1,4 +1,4 @@
-import { Box, Flex, Heading, Splitter, Stack, useSplitter } from '@chakra-ui/react'
+import { Box, Flex, Heading, HStack, Splitter, Stack, useSplitter } from '@chakra-ui/react'
 import { Fragment, useState } from 'react'
 import type { ConversationEntry, ConversationRecord } from './assistant.logic'
 import { AssistantChat } from './AssistantChat.view'
@@ -27,7 +27,9 @@ export function AssistantPage(options: {
         width={historyOpen ? '64' : 'auto'}
         flexShrink="0"
         borderRightWidth="1px"
-        padding={historyOpen ? '4' : '2'}
+        borderColor="whiteAlpha.100"
+        bg="blackAlpha.400"
+        padding={historyOpen ? '3' : '2'}
         overflowY="auto"
       >
         <AssistantHistory {...history} expanded={historyOpen} onToggle={() => setHistoryOpen((open) => !open)} />
@@ -35,7 +37,7 @@ export function AssistantPage(options: {
       {current.status === 'open' ? (
         <ConversationPanels key={current.number} from={current.from} onStart={current.onStart} />
       ) : (
-        <Box flex="1" padding="4">
+        <Box flex="1" padding="4" overflowY="auto">
           <ConversationUnavailable
             status={current.status}
             newHref={history.newHref}
@@ -83,13 +85,26 @@ function ConversationPanels(conversation: {
     openWorkspace()
   }
   return (
-    <>
-      <Splitter.RootProvider value={splitter} flex="1" minWidth="0">
-        <Splitter.Panel id="chat" as="section" aria-label="Chat" padding="4">
-          <Stack height="full" gap="4">
-            <Heading as="h2" size="sm">
-              Assistant
-            </Heading>
+    <Splitter.RootProvider value={splitter} flex="1" minWidth="0">
+        <Splitter.Panel id="chat" as="section" aria-label="Chat">
+          <Stack height="full" gap="0">
+            <HStack
+              justify="space-between"
+              gap="4"
+              paddingX="5"
+              paddingY="3"
+              borderBottomWidth="1px"
+              borderColor="whiteAlpha.100"
+            >
+              <Heading as="h2" fontSize="sm" fontWeight="semibold" color="fg.muted">
+                Assistant
+              </Heading>
+              <AssistantWorkspaceToggle
+                proposal={assistant.proposal}
+                expanded={workspaceOpen}
+                onToggle={() => (workspaceOpen ? setSize([100, 0]) : openWorkspace())}
+              />
+            </HStack>
             <Box flex="1" minHeight="0">
               <AssistantChat {...assistant} />
             </Box>
@@ -100,22 +115,22 @@ function ConversationPanels(conversation: {
           aria-label="Resize the chat and the Workspace"
           hidden={!workspaceOpen}
         />
-        <Splitter.Panel id="workspace" as="section" aria-label="Workspace" overflowY="auto">
+        <Splitter.Panel
+          id="workspace"
+          as="section"
+          aria-label="Workspace"
+          overflowY="auto"
+          bg="blackAlpha.400"
+          borderStartWidth={workspaceOpen ? '1px' : '0'}
+          borderColor="whiteAlpha.100"
+        >
           {/* Hidden rather than removed while collapsed, as the panel keeps its place beside the chat. */}
-          <Box padding="4" hidden={!workspaceOpen}>
+          <Box padding="6" hidden={!workspaceOpen}>
             <AssistantWorkspace {...assistant}>
               {workspace && show && <Fragment key={workspace.sent}>{show(workspace)}</Fragment>}
             </AssistantWorkspace>
           </Box>
         </Splitter.Panel>
       </Splitter.RootProvider>
-      <Box borderLeftWidth="1px" padding="2" flexShrink="0">
-        <AssistantWorkspaceToggle
-          proposal={assistant.proposal}
-          expanded={workspaceOpen}
-          onToggle={() => (workspaceOpen ? setSize([100, 0]) : openWorkspace())}
-        />
-      </Box>
-    </>
   )
 }

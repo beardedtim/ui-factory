@@ -26,12 +26,19 @@ export function HistoryList({
   // the one the user is asked to confirm deleting.
   const [renaming, setRenaming] = useState<{ id: string; editing: boolean }>()
   const [deleting, setDeleting] = useState<HistoryLink>()
-  if (state.kind === 'loading') return <Text color="fg.muted">Loading conversations…</Text>
+  if (state.kind === 'loading')
+    return (
+      <Text color="fg.subtle" fontSize="sm" paddingX="2">
+        Loading conversations…
+      </Text>
+    )
   if (state.kind === 'failed')
     return (
       <Stack gap="2" align="start">
-        <Text>Couldn&apos;t load conversations</Text>
-        <Button size="sm" onClick={onRetry}>
+        <Text fontSize="sm" color="red.200">
+          Couldn&apos;t load conversations
+        </Text>
+        <Button size="sm" variant="outline" rounded="full" onClick={onRetry}>
           Retry
         </Button>
       </Stack>
@@ -44,9 +51,11 @@ export function HistoryList({
         </Text>
       )}
       {state.conversations.length === 0 ? (
-        <Text color="fg.muted">No conversations yet</Text>
+        <Text color="fg.subtle" fontSize="sm" paddingX="2">
+          No conversations yet
+        </Text>
       ) : (
-        <Stack asChild gap="1" listStyleType="none">
+        <Stack asChild gap="0.5" listStyleType="none">
           <ul aria-label="Conversations">
             {state.conversations.map((conversation) => (
               <Box as="li" key={conversation.id}>
@@ -101,7 +110,30 @@ function ConversationLink({
   onDelete: () => void
 }) {
   return (
-    <HStack gap="0" borderRadius="md" background={current ? 'bg.emphasized' : undefined}>
+    <HStack
+      gap="0"
+      position="relative"
+      borderRadius="lg"
+      background={current ? 'whiteAlpha.100' : undefined}
+      color={current ? 'fg' : 'fg.muted'}
+      transition="background 0.15s"
+      _hover={{ background: 'whiteAlpha.100', color: 'fg' }}
+      _before={
+        current
+          ? {
+              content: '""',
+              position: 'absolute',
+              insetStart: '0',
+              insetY: '2',
+              width: '2px',
+              rounded: 'full',
+              bgGradient: 'to-b',
+              gradientFrom: 'purple.400',
+              gradientTo: 'cyan.400',
+            }
+          : undefined
+      }
+    >
       <InAppLink
         href={href}
         aria-current={current ? 'page' : undefined}
@@ -110,16 +142,19 @@ function ConversationLink({
         flex="1"
         minWidth="0"
         truncate
-        paddingX="2"
-        paddingY="1"
-        fontWeight={current ? 'semibold' : undefined}
+        paddingX="3"
+        paddingY="1.5"
+        fontSize="sm"
+        textDecoration="none"
+        _hover={{ textDecoration: 'none' }}
+        fontWeight={current ? 'medium' : undefined}
       >
         {title}
       </InAppLink>
-      <IconButton size="2xs" variant="ghost" aria-label={`Rename ${title}`} autoFocus={focusRename} onClick={onRename}>
+      <IconButton size="2xs" variant="ghost" color="fg.subtle" aria-label={`Rename ${title}`} autoFocus={focusRename} onClick={onRename}>
         <PencilIcon />
       </IconButton>
-      <IconButton size="2xs" variant="ghost" aria-label={`Delete ${title}`} onClick={onDelete}>
+      <IconButton size="2xs" variant="ghost" color="fg.subtle" aria-label={`Delete ${title}`} onClick={onDelete}>
         <TrashIcon />
       </IconButton>
     </HStack>
@@ -166,7 +201,7 @@ function ConfirmDelete({ open, onConfirm, onCancel }: { open: boolean; onConfirm
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content>
+          <Dialog.Content bg="#111118" borderWidth="1px" borderColor="whiteAlpha.200" rounded="2xl">
             <Dialog.Header>
               <Dialog.Title>Delete this conversation?</Dialog.Title>
             </Dialog.Header>
@@ -174,10 +209,10 @@ function ConfirmDelete({ open, onConfirm, onCancel }: { open: boolean; onConfirm
               <Text>Its messages and Workspace will be gone for good.</Text>
             </Dialog.Body>
             <Dialog.Footer>
-              <Button variant="outline" onClick={onCancel}>
+              <Button variant="ghost" rounded="full" onClick={onCancel}>
                 Cancel
               </Button>
-              <Button colorPalette="red" onClick={onConfirm}>
+              <Button colorPalette="red" rounded="full" onClick={onConfirm}>
                 Delete
               </Button>
             </Dialog.Footer>

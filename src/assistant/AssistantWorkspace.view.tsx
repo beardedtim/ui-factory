@@ -13,12 +13,35 @@ export function AssistantWorkspace({
   dismiss,
   children,
 }: Pick<AssistantScreen, 'workspace' | 'proposal' | 'apply' | 'dismiss'> & { children?: ReactNode }) {
-  if (!workspace) return <Text color="fg.muted">Nothing in the Workspace yet</Text>
+  if (!workspace)
+    return (
+      <Stack align="center" justify="center" textAlign="center" gap="2" paddingY="16" color="fg.subtle">
+        <Text fontSize="2xl" aria-hidden="true">
+          ✦
+        </Text>
+        <Text>Nothing in the Workspace yet</Text>
+        <Text fontSize="sm" maxWidth="2xs">
+          What Atlas opens for you shows here, for you to use too.
+        </Text>
+      </Stack>
+    )
   return (
-    <Stack gap="4">
-      <Heading as="h3" size="sm">
-        {workspace.title}
-      </Heading>
+    <Stack gap="5">
+      <Stack gap="1">
+        <Text
+          fontSize="2xs"
+          fontWeight="semibold"
+          letterSpacing="0.15em"
+          textTransform="uppercase"
+          color="purple.300"
+          aria-hidden="true"
+        >
+          Workspace
+        </Text>
+        <Heading as="h3" fontSize="xl" fontWeight="semibold" letterSpacing="-0.02em">
+          {workspace.title}
+        </Heading>
+      </Stack>
       {proposal !== undefined && (
         <ProposalNotice onApply={() => void apply()} onDismiss={dismiss}>
           {proposal}

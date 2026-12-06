@@ -35,10 +35,11 @@ function MarkdownText({ text }: { text: string }) {
 // How Chakra's rich text editor (its `rich-text-editor` composition) formats TipTap's text, kept to what a document
 // shows, without the editor's border and padding, and with smaller headings.
 const richText = defineStyle({
-  lineHeight: '1.5',
+  lineHeight: '1.75',
+  color: 'fg.muted',
   '& .ProseMirror': {
     outline: 'none',
-    '& > * + *': { marginTop: '0.75em' },
+    '& > * + *': { marginTop: '1em' },
     // A document's headings sit below its title, which the panel shows above the text.
     '& h1': { fontSize: '1.5em', lineHeight: '1.3em' },
     '& h2': { fontSize: '1.25em', lineHeight: '1.4em' },
@@ -48,7 +49,7 @@ const richText = defineStyle({
     '& ol': { paddingInlineStart: '1.25rem', listStyleType: 'decimal' },
     '& ul ul': { listStyleType: 'circle' },
     '& ul ul ul': { listStyleType: 'square' },
-    '& a': { color: 'blue.fg', textDecoration: 'underline' },
+    '& a': { color: 'purple.300', textDecoration: 'underline', textUnderlineOffset: '3px' },
     '& em': { fontStyle: 'italic' },
     '& strong': { fontWeight: 'bold' },
   },

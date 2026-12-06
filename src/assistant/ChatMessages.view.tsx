@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remend, { isWithinCodeBlock, type RemendHandler } from 'remend'
+import { AtlasMark } from '../shell/Atlas.view'
 import type { Conversation, ReplyPart, Step, Thinking, Turn } from './assistant.logic'
 
 // What marks a Reply that did not complete.
@@ -20,7 +21,17 @@ export function ChatMessages({ conversation, onRetry }: { conversation: Conversa
   const last = conversation.at(-1)
   return (
     <Stack flex="1" minHeight="0" gap="2">
-      <Stack asChild flex="1" overflowY="auto" gap="3" listStyleType="none">
+      {conversation.length === 0 && <Welcome />}
+      <Stack
+        asChild
+        flex={conversation.length === 0 ? '0' : '1'}
+        overflowY="auto"
+        gap="6"
+        listStyleType="none"
+        paddingY={conversation.length === 0 ? '0' : '6'}
+        // The messages keep to a readable column in the middle, while the scrollbar stays at the panel's edge.
+        css={{ paddingInline: 'max(1rem, calc((100% - 46rem) / 2))' }}
+      >
         <ol ref={list} aria-label="Messages">
           {conversation.flatMap(({ question, parts, status }, index) => [
             <Message key={`${index}-question`} from="user">
@@ -34,39 +45,119 @@ export function ChatMessages({ conversation, onRetry }: { conversation: Conversa
           ])}
         </ol>
       </Stack>
-      {/* Always there, so screen readers announce its text when the assistant starts thinking. */}
-      <Text role="status" color="fg.muted">
-        {last?.status === 'waiting' ? 'Assistant is thinking…' : ''}
-      </Text>
-      {(last?.status === 'failed' || last?.status === 'interrupted') && (
-        <HStack gap="4">
-          {last.status === 'failed' && <Text>Something went wrong, try again</Text>}
-          <Button onClick={onRetry}>Retry</Button>
+      <Box width="full" maxWidth="3xl" marginX="auto" paddingX="4">
+        <HStack gap="2" color="fg.muted" fontSize="sm">
+          {last?.status === 'waiting' && <Dots />}
+          {/* Always there, so screen readers announce its text when the assistant starts thinking. */}
+          <Text role="status">{last?.status === 'waiting' ? 'Assistant is thinking…' : ''}</Text>
         </HStack>
-      )}
+        {last?.status === 'failed' && (
+          <HStack
+            gap="4"
+            justify="space-between"
+            marginTop="2"
+            paddingX="4"
+            paddingY="3"
+            rounded="xl"
+            borderWidth="1px"
+            borderColor="red.500/40"
+            bg="red.500/10"
+          >
+            <Text color="red.200">Something went wrong, try again</Text>
+            <RetryButton onRetry={onRetry} />
+          </HStack>
+        )}
+        {/* An interrupted Reply says so itself, so only Retry shows here. */}
+        {last?.status === 'interrupted' && <RetryButton onRetry={onRetry} />}
+      </Box>
     </Stack>
   )
 }
 
-// A chat message: the user's on the right, kept as typed, the assistant's on the left. A Reply that did not complete
-// carries its mark below its text.
-function Message({ from, mark, children }: { from: 'user' | 'assistant'; mark?: string; children: ReactNode }) {
-  const user = from === 'user'
+function RetryButton({ onRetry }: { onRetry: () => void }) {
   return (
-    <Box
-      as="li"
-      alignSelf={user ? 'flex-end' : 'flex-start'}
-      maxWidth="80%"
-      minWidth="0"
-      background={user ? 'blue.subtle' : 'bg.muted'}
-      borderRadius="lg"
-      paddingX="4"
-      paddingY="2"
-      whiteSpace={user ? 'pre-wrap' : undefined}
-    >
+    <Button size="sm" variant="outline" rounded="full" onClick={onRetry}>
+      Retry
+    </Button>
+  )
+}
+
+// What an empty Conversation shows: Atlas, waiting to be asked.
+function Welcome() {
+  return (
+    <Stack flex="1" align="center" justify="center" textAlign="center" gap="3" paddingX="4">
+      <Box
+        display="inline-flex"
+        padding="3"
+        rounded="2xl"
+        bg="whiteAlpha.50"
+        borderWidth="1px"
+        borderColor="whiteAlpha.100"
+        boxShadow="0 0 48px -8px rgba(139, 92, 246, 0.55)"
+      >
+        <AtlasMark size="10" />
+      </Box>
+      <Text fontSize="3xl" fontWeight="bold" letterSpacing="-0.03em">
+        How can I help?
+      </Text>
+      <Text color="fg.muted" maxWidth="md">
+        Ask Atlas anything. What it opens for you along the way shows in the Workspace.
+      </Text>
+    </Stack>
+  )
+}
+
+// Three dots that pulse in turn, while the assistant has not started its Reply.
+function Dots() {
+  return (
+    <HStack gap="1" aria-hidden="true">
+      {[0, 1, 2].map((dot) => (
+        <Box
+          key={dot}
+          width="1.5"
+          height="1.5"
+          rounded="full"
+          bg="purple.300"
+          animation="pulse 1.2s ease-in-out infinite"
+          style={{ animationDelay: `${dot * 0.2}s` }}
+        />
+      ))}
+    </HStack>
+  )
+}
+
+// A chat message: the user's on the right, kept as typed, in the accent; the assistant's on the left, beside Atlas's
+// mark, on the canvas itself. A Reply that did not complete carries its mark below its text.
+function Message({ from, mark, children }: { from: 'user' | 'assistant'; mark?: string; children: ReactNode }) {
+  if (from === 'user')
+    return (
+      <Box
+        as="li"
+        alignSelf="flex-end"
+        maxWidth="80%"
+        minWidth="0"
+        bgGradient="to-br"
+        gradientFrom="purple.600"
+        gradientTo="purple.800"
+        color="white"
+        borderRadius="2xl"
+        borderBottomRightRadius="md"
+        paddingX="4"
+        paddingY="2.5"
+        whiteSpace="pre-wrap"
+        boxShadow="0 8px 24px -12px rgba(139, 92, 246, 0.8)"
+      >
+        {children}
+      </Box>
+    )
+  return (
+    <Box as="li" position="relative" alignSelf="flex-start" maxWidth="90%" minWidth="0" paddingStart="9" lineHeight="1.7">
+      <Box as="span" position="absolute" insetStart="0" top="0.5">
+        <AtlasMark size="6" />
+      </Box>
       {children}
       {mark && (
-        <Text fontSize="sm" color="fg.muted" fontStyle="italic">
+        <Text fontSize="sm" color="fg.subtle" fontStyle="italic" marginTop="2">
           {mark}
         </Text>
       )}
@@ -104,7 +195,7 @@ function ThinkingPart({ thinking: { text }, streaming }: { thinking: Thinking; s
       <HStack gap="2" minHeight="6">
         {streaming ? (
           <>
-            <Spinner size="xs" role="status" aria-label="Running" />
+            <Spinner size="xs" color="purple.300" role="status" aria-label="Running" />
             <Text>{title}</Text>
           </>
         ) : (
@@ -112,7 +203,7 @@ function ThinkingPart({ thinking: { text }, streaming }: { thinking: Thinking; s
         )}
       </HStack>
       {(streaming || expanded) && (
-        <Text whiteSpace="pre-wrap" marginTop="1" paddingInlineStart="3" borderInlineStartWidth="2px">
+        <Text whiteSpace="pre-wrap" marginTop="1" paddingInlineStart="3" borderInlineStartWidth="2px" borderColor="purple.500/40">
           {text}
         </Text>
       )}
@@ -150,7 +241,7 @@ function StepLine({ step: { title, detail, status } }: { step: Step }) {
   return (
     <Box role="group" aria-label={title} fontSize="sm" color={failed ? 'fg.error' : 'fg.muted'}>
       <HStack gap="2" minHeight="6">
-        {status === 'running' && <Spinner size="xs" role="status" aria-label="Running" />}
+        {status === 'running' && <Spinner size="xs" color="purple.300" role="status" aria-label="Running" />}
         {failed && <Cross />}
         {detail ? (
           <Toggle title={title} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
@@ -226,7 +317,7 @@ const tableHeaderInWaiting: RemendHandler = {
 
 const replyComponents: Components = {
   a: ({ href, children }) => (
-    <Link href={href} target="_blank" rel="noopener noreferrer" color="blue.fg" textDecoration="underline">
+    <Link href={href} target="_blank" rel="noopener noreferrer" color="purple.300" textDecoration="underline">
       {children}
     </Link>
   ),
@@ -252,17 +343,17 @@ const replyStyles = {
   '& ul': { listStyleType: 'disc' },
   '& ol': { listStyleType: 'decimal' },
   '& li + li': { marginTop: '1' },
-  '& code': { fontFamily: 'mono', fontSize: '0.9em', background: 'bg.emphasized', borderRadius: 'sm', paddingX: '1' },
+  '& code': { fontFamily: 'mono', fontSize: '0.9em', background: 'whiteAlpha.100', color: 'purple.200', borderRadius: 'sm', paddingX: '1' },
   '& pre': {
-    background: 'bg.panel',
+    background: 'blackAlpha.500',
     borderWidth: '1px',
-    borderColor: 'border',
-    borderRadius: 'md',
+    borderColor: 'whiteAlpha.100',
+    borderRadius: 'lg',
     padding: '3',
     overflowX: 'auto',
   },
-  '& pre code': { background: 'transparent', padding: 0, fontSize: 'sm' },
+  '& pre code': { background: 'transparent', color: 'fg', padding: 0, fontSize: 'sm' },
   '& table': { borderCollapse: 'collapse', fontSize: 'sm' },
-  '& th, & td': { borderWidth: '1px', borderColor: 'border', paddingX: '2', paddingY: '1', textAlign: 'start' },
-  '& th': { background: 'bg.emphasized', fontWeight: 'semibold' },
+  '& th, & td': { borderWidth: '1px', borderColor: 'whiteAlpha.200', paddingX: '2', paddingY: '1', textAlign: 'start' },
+  '& th': { background: 'whiteAlpha.100', fontWeight: 'semibold' },
 }

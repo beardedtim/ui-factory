@@ -1,4 +1,4 @@
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
+import { ChakraProvider } from '@chakra-ui/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
@@ -12,6 +12,7 @@ import { SearchWidget } from '../search/SearchWidget.page'
 import { searchWidget } from '../search/searchWidget.logic'
 import { addresses } from './addresses.edge'
 import { AppShell } from './AppShell.page'
+import { atlasSystem } from './atlasSystem.edge'
 import { LoadFailed } from './LoadFailed.view'
 import { NotFoundPage } from './NotFoundPage.view'
 import { Outside } from './outside.session'
@@ -22,7 +23,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'UI Factory' },
+      { title: 'Atlas' },
     ],
   }),
   // Each fetched once, on the server for the first page load, and kept in the QueryClient sent with the page, so client
@@ -48,12 +49,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function Document({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        <ChakraProvider value={defaultSystem}>{children}</ChakraProvider>
+        <ChakraProvider value={atlasSystem}>{children}</ChakraProvider>
         <Scripts />
       </body>
     </html>

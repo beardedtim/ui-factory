@@ -6,14 +6,14 @@ const meta = { component: AppHeader } satisfies Meta<typeof AppHeader>
 export default meta
 
 export const ShowsTheTitle: StoryObj<typeof meta> = {
-  args: { title: 'UI Factory' },
+  args: { title: 'Atlas' },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('heading', { name: 'UI Factory' })).toBeVisible()
+    await expect(canvas.getByRole('heading', { name: 'Atlas' })).toBeVisible()
   },
 }
 
 export const ShowsTheNavBesideTheTitle: StoryObj<typeof meta> = {
-  args: { title: 'UI Factory', children: <nav>Nav goes here</nav> },
+  args: { title: 'Atlas', children: <nav>Nav goes here</nav> },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('navigation')).toHaveTextContent('Nav goes here')
   },

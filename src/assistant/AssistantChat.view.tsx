@@ -13,7 +13,7 @@ export function AssistantChat({
 }: Pick<AssistantScreen, 'conversation' | 'ask' | 'stop' | 'retry'>) {
   const status = conversation.at(-1)?.status
   return (
-    <Stack height="full" gap="4">
+    <Stack height="full" gap="3">
       <ChatMessages conversation={conversation} onRetry={retry} />
       <MessageBox busy={status === 'waiting' || status === 'replying'} onSend={ask} onStop={stop} />
     </Stack>

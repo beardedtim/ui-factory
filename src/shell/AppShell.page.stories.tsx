@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>
 export const AllFeaturesAvailable: Story = {
   parameters: { manifest: ['search', 'assistant'] satisfies Manifest },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('heading', { name: 'UI Factory' })).toBeVisible()
+    await expect(canvas.getByRole('heading', { name: 'Atlas' })).toBeVisible()
     await expect(canvas.getByRole('navigation')).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/find')
     await expect(canvas.getByRole('link', { name: 'Assistant' })).toHaveAttribute('href', '/ask')
