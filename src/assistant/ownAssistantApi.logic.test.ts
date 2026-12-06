@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent } from './assistant.logic'
+import { NotFound, Refused, type AssistantEvent, type Workspace, type WorkspaceEdit } from './assistant.logic'
+import { assistantApiContract } from './assistantApi.logic.contract'
 import type { Document } from '../search/search.logic'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
-import { readEvents } from './serverSentEvents.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
 import { scriptEngine } from './scriptEngine.logic'
@@ -12,44 +12,48 @@ import { servedSearchWidget } from '../search/searchWidget.logic'
 // The documents the tests search: the sample, a copy of the fixture's.
 const find = fakeDocuments()
 
+assistantApiContract("the app's own Assistant API", () =>
+  ownAssistantApi({
+    engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+    widgets: () => [servedSearchWidget({ find, switches: allOff })],
+    store: inMemoryStore(),
+  }),
+)
+
 // The app's own Assistant API, as the app puts it together, with the scripted Engine and Search as its one Widget,
 // over the fake documents, with these Dev switches, with a fresh store for each test.
 let store = inMemoryStore()
 beforeEach(() => {
   store = inMemoryStore()
 })
-const api = (switches: DevSwitches) =>
+const api = (switches: DevSwitches = allOff) =>
   ownAssistantApi({
     engine: scriptEngine({ switches: () => switches, scripts: [searchScript] }),
     widgets: () => [servedSearchWidget({ find, switches })],
-    switches: () => switches,
     store,
   })
-const assistantApiQuestion = (request: Request, switches: DevSwitches) => api(switches).ask(request)
-const assistantApiConversations = (switches: DevSwitches) => api(switches).listConversations()
-const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
-const assistantApiConversationRename = (request: Request, id: string, switches: DevSwitches) =>
-  api(switches).renameConversation(request, id)
-const assistantApiConversationDelete = (id: string, switches: DevSwitches) => api(switches).deleteConversation(id)
-const assistantApiWorkspaceEdit = (request: Request, id: string, switches: DevSwitches) =>
-  api(switches).editWorkspace(request, id)
-
-// The Events in a response body from the Assistant API, as the client reads them.
-const assistantEvents = (body: ReadableStream<Uint8Array>) => readEvents<AssistantEvent>(body, assistantEventTypes)
 
 afterEach(() => vi.useRealTimers())
 
-const question = (text: unknown, workspace?: unknown) =>
-  new Request('http://localhost/api/assistant/questions', {
-    method: 'POST',
-    body: JSON.stringify({ question: text, workspace }),
-  })
+// What a Question is asked with: the Dev switches of the request, the Workspace snapshot it carries (as the UI sends
+// it, which may be only part of a Workspace), and the Conversation it is asked in.
+type Asking = { switches?: DevSwitches; workspace?: object; conversation?: string }
 
-async function eventsOf(response: Response) {
+// The Events of the Reply to this Question, as the API sends them.
+const replying = (question: string, { switches, workspace, conversation }: Asking = {}) =>
+  api(switches).ask(question, workspace as Workspace, conversation)
+
+// All the Events of the Reply to this Question.
+const ask = (question: string, asking: Asking = {}) => all(replying(question, asking))
+
+async function all(events: AsyncIterable<AssistantEvent>) {
   const received: AssistantEvent[] = []
-  for await (const event of assistantEvents(response.body!)) received.push(event)
+  for await (const event of events) received.push(event)
   return received
 }
+
+// The user's Edit of the Search Widget in the Workspace with this id, as the API answers it.
+const editTo = (id: string, query: string, switches = allOff) => api(switches).editWorkspace(id, { widget: 'search', query })
 
 // What the mock assistant says to a Question it does not recognise.
 const defaultReply = 'I can search the documents for you. Try "search for policy".'
@@ -61,18 +65,27 @@ const said = (text: string) => ({ type: 'text', text })
 const replyText = (events: AssistantEvent[]) =>
   events.flatMap((event) => (event.type === 'text.delta' ? [event.text] : [])).join('')
 
+// The id of the Conversation these Events announced.
+const startedBy = (events: AssistantEvent[]) => (events[0]?.type === 'conversation.start' ? events[0].id : '')
+
+// The id of the Conversation a first Question made.
+const conversationMadeBy = async (question: string, switches = allOff) => startedBy(await ask(question, { switches }))
+
 // The id of the Workspace the assistant's search opened, as its workspace.update carries it.
-async function workspaceOpenedBy(request: Request) {
-  const events = await eventsOf(await assistantApiQuestion(request, allOff))
-  return events.flatMap((event) => (event.type === 'workspace.update' ? [event.id] : []))[0]
+async function workspaceOpenedBy(question: string, asking: Asking = {}) {
+  const events = await ask(question, asking)
+  return events.flatMap((event) => (event.type === 'workspace.update' ? [event.id] : []))[0] ?? ''
 }
 
-describe('assistantApiQuestion', () => {
-  it('answers a question it does not recognise with a stream of Events carrying the default Reply', async () => {
-    const response = await assistantApiQuestion(question('hello'), allOff)
+// The Conversation with this id, as the API keeps it.
+const record = (id: string) => api().getConversation(id)
 
-    expect(response.headers.get('content-type')).toBe('text/event-stream')
-    expect(await eventsOf(response)).toEqual([
+// The Conversations, as History lists them.
+const list = () => api().listConversations()
+
+describe('asking a Question', () => {
+  it('answers a question it does not recognise with Events carrying the default Reply', async () => {
+    expect(await ask('hello')).toEqual([
       { type: 'conversation.start', id: expect.any(String), title: 'hello' },
       { type: 'message.start', id: expect.any(String) },
       { type: 'text.delta', text: 'I can search ' },
@@ -84,7 +97,7 @@ describe('assistantApiQuestion', () => {
   })
 
   it('the Workspace changes mid-reply: opens Search for "search for policy" after the first words, with the matching documents, and says how many it found', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('search for policy'), allOff))
+    const events = await ask('search for policy')
 
     expect(events).toEqual([
       { type: 'conversation.start', id: expect.any(String), title: 'search for policy' },
@@ -118,7 +131,7 @@ describe('assistantApiQuestion', () => {
   })
 
   it('opens Search for "find report", in any case', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('FIND report'), allOff))
+    const events = await ask('FIND report')
 
     expect(events).toContainEqual({
       type: 'workspace.update',
@@ -132,7 +145,7 @@ describe('assistantApiQuestion', () => {
   })
 
   it('formatted reply: answers "show me formatting", in any case, with a sample of every markdown element it formats', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('Show me formatting'), allOff))
+    const events = await ask('Show me formatting')
 
     expect(replyText(events)).toBe(
       [
@@ -161,19 +174,15 @@ describe('assistantApiQuestion', () => {
   })
 
   it('raw HTML is not run: answers "show me html", in any case, with raw HTML including a script tag', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('show me HTML'), allOff))
-
-    expect(replyText(events)).toBe('Here is some HTML: <b>bold</b><script>alert(1)</script>')
+    expect(replyText(await ask('show me HTML'))).toBe('Here is some HTML: <b>bold</b><script>alert(1)</script>')
   })
 
   it('says "1 document" when one document matches', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('search for brand'), allOff))
-
-    expect(replyText(events)).toBe('I found 1 document for "brand".')
+    expect(replyText(await ask('search for brand'))).toBe('I found 1 document for "brand".')
   })
 
   it('says the search failed while search.fails is on, and leaves the Workspace alone', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('search for policy'), { ...allOff, 'search.fails': true }))
+    const events = await ask('search for policy', { switches: { ...allOff, 'search.fails': true } })
 
     expect(replyText(events)).toBe('I could not search for "policy": the search failed.')
     expect(events.map(({ type }) => type)).not.toContain('workspace.update')
@@ -181,7 +190,7 @@ describe('assistantApiQuestion', () => {
   })
 
   it('says it found no documents when nothing matches', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('search for zzzz'), allOff))
+    const events = await ask('search for zzzz')
 
     expect(events).toContainEqual({
       type: 'workspace.update',
@@ -195,39 +204,31 @@ describe('assistantApiQuestion', () => {
   })
 
   it('makes a new Workspace, with an id of its own, the first time it opens Search', async () => {
-    const first = await workspaceOpenedBy(question('search for policy'))
-    const second = await workspaceOpenedBy(question('search for policy'))
+    const first = await workspaceOpenedBy('search for policy')
+    const second = await workspaceOpenedBy('search for policy')
 
     expect(first).toEqual(expect.any(String))
     expect(second).not.toBe(first)
   })
 
   it('changes the Workspace the Question carries when it searches again', async () => {
-    const id = await workspaceOpenedBy(question('search for policy'))
+    const id = await workspaceOpenedBy('search for policy')
 
     const showingPolicy = { id, version: 1, widget: 'search', query: 'policy', results: [] }
 
-    expect(await workspaceOpenedBy(question('search for report', showingPolicy))).toBe(id)
+    expect(await workspaceOpenedBy('search for report', { workspace: showingPolicy })).toBe(id)
   })
 
-  it('refuses a request without a question', async () => {
-    expect((await assistantApiQuestion(question(''), allOff)).status).toBe(400)
-    expect((await assistantApiQuestion(question(42), allOff)).status).toBe(400)
-  })
-
-  it('fails every request while assistant.fails is on', async () => {
-    const response = await assistantApiQuestion(question('hello'), { ...allOff, 'assistant.fails': true })
-
-    expect(response.status).toBe(500)
+  it('refuses a Question with no text', async () => {
+    await expect(ask('')).rejects.toThrow(Refused)
+    await expect(ask('   ')).rejects.toThrow(Refused)
   })
 
   it('replies stream slowly while assistant.slow is on: the Conversation is announced at once, then each Event of the Reply comes 300 milliseconds after the one before', async () => {
-    const slow = { ...allOff, 'assistant.slow': true }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
     const reading = (async () => {
-      for await (const { type } of assistantEvents((await assistantApiQuestion(question('hello'), slow)).body!))
-        received.push(type)
+      for await (const { type } of replying('hello', { switches: { ...allOff, 'assistant.slow': true } })) received.push(type)
     })()
 
     await vi.advanceTimersByTimeAsync(299)
@@ -254,14 +255,13 @@ describe('assistantApiQuestion', () => {
     const paces = { event: 10, step: 100, search: 1 }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
-    const api = ownAssistantApi({
+    const paced = ownAssistantApi({
       engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript] }),
       widgets: () => [servedSearchWidget({ find, switches: slow, paces })],
-      switches: () => slow,
       store,
     })
     const reading = (async () => {
-      for await (const { type } of assistantEvents((await api.ask(question('research policy'))).body!)) received.push(type)
+      for await (const { type } of paced.ask('research policy', undefined)) received.push(type)
     })()
 
     await vi.advanceTimersByTimeAsync(39)
@@ -277,9 +277,7 @@ describe('assistantApiQuestion', () => {
   })
 
   it('the stream drops while assistant.drops is on: it ends after part of the Reply, without message.end', async () => {
-    const drops = { ...allOff, 'assistant.drops': true }
-
-    const received = await eventsOf(await assistantApiQuestion(question('hello'), drops))
+    const received = await ask('hello', { switches: { ...allOff, 'assistant.drops': true } })
 
     expect(received).toEqual([
       { type: 'conversation.start', id: expect.any(String), title: 'hello' },
@@ -290,14 +288,8 @@ describe('assistantApiQuestion', () => {
   })
 })
 
-describe('assistantApiQuestion, asked what the user is looking at', () => {
-  const lookingAt = (workspace: unknown) =>
-    new Request('http://localhost/api/assistant/questions', {
-      method: 'POST',
-      body: JSON.stringify({ question: 'what am I looking at?', workspace }),
-    })
-  const replyTo = async (workspace: unknown) =>
-    replyText(await eventsOf(await assistantApiQuestion(lookingAt(workspace), allOff)))
+describe('asking a Question, asked what the user is looking at', () => {
+  const replyTo = async (workspace: object) => replyText(await ask('what am I looking at?', { workspace }))
 
   it('the assistant is told on the next question: it names the Query and how many results the Workspace shows', async () => {
     const results = [{ id: '6', title: 'Annual Report 2025', type: 'Report', snippet: 'Revenue.' }]
@@ -319,28 +311,17 @@ describe('assistantApiQuestion, asked what the user is looking at', () => {
   })
 })
 
-describe('assistantApiQuestion, when the user changed the Workspace while it was replying', () => {
-
-  const editTo = (id: string, query: string) =>
-    assistantApiWorkspaceEdit(
-      new Request(`http://localhost/api/assistant/workspaces/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ widget: 'search', query }),
-      }),
-      id,
-      allOff,
-    )
-
+describe('asking a Question, when the user changed the Workspace while it was replying', () => {
   // The Workspace the assistant opened Search for "policy" in, as its workspace.update carries it.
   async function showingPolicy() {
-    const events = await eventsOf(await assistantApiQuestion(question('search for policy'), allOff))
-    return events.flatMap((event) => (event.type === 'workspace.update' ? [{ ...event, type: undefined }] : []))[0]
+    const events = await ask('search for policy')
+    return events.flatMap(({ type, ...event }) => (type === 'workspace.update' ? [event as { id: string }] : []))[0]!
   }
 
   it('no edit during the reply: changes the search directly, and bumps the version', async () => {
     const policy = await showingPolicy()
 
-    const events = await eventsOf(await assistantApiQuestion(question('search for report', policy), allOff))
+    const events = await ask('search for report', { workspace: policy })
 
     expect(events).toContainEqual({
       type: 'workspace.update',
@@ -353,17 +334,16 @@ describe('assistantApiQuestion, when the user changed the Workspace while it was
     expect(events.map(({ type }) => type)).not.toContain('workspace.proposal')
   })
 
-  it('the user edits during the reply: keeps the user\'s search, and proposes the assistant\'s instead', async () => {
-    const slow = { ...allOff, 'assistant.slow': true }
+  it("the user edits during the reply: keeps the user's search, and proposes the assistant's instead", async () => {
     const policy = await showingPolicy()
     vi.useFakeTimers()
-    const replying = eventsOf(await assistantApiQuestion(question('search for report', policy), slow))
+    const reply = ask('search for report', { workspace: policy, switches: { ...allOff, 'assistant.slow': true } })
 
     // The Reply has begun, but the assistant has not shown its search yet.
     await vi.advanceTimersByTimeAsync(100)
     await editTo(policy.id, 'audit')
     await vi.advanceTimersByTimeAsync(3000)
-    const events = await replying
+    const events = await reply
 
     expect(events).toContainEqual({
       type: 'workspace.proposal',
@@ -375,36 +355,30 @@ describe('assistantApiQuestion, when the user changed the Workspace while it was
     expect(events.map(({ type }) => type)).not.toContain('workspace.update')
     expect(replyText(events)).toBe('I found 5 documents for "report".')
     // The proposal changed nothing: the user's next edit is the Workspace's third version.
-    expect(await (await editTo(policy.id, 'audit')).json()).toMatchObject({ version: 3, query: 'audit' })
+    expect(await editTo(policy.id, 'audit')).toMatchObject({ version: 3, query: 'audit' })
   })
 
   it('an edit that reached the API before the question was sent: the question carries it, so the search changes directly', async () => {
     const { id } = await showingPolicy()
-    const audit = await (await editTo(id, 'audit')).json()
+    const audit = await editTo(id, 'audit')
 
-    const events = await eventsOf(await assistantApiQuestion(question('search for report', audit), allOff))
+    const events = await ask('search for report', { workspace: audit })
 
     expect(events).toContainEqual(expect.objectContaining({ type: 'workspace.update', version: 3, query: 'report' }))
   })
 })
 
-describe('assistantApiWorkspaceEdit', () => {
-
-  const edit = (body: unknown) =>
-    new Request('http://localhost/api/assistant/workspaces/w1', { method: 'PUT', body: JSON.stringify(body) })
-
+describe("the user's Edit of the Workspace", () => {
   // A Workspace the assistant opened Search in, by its id.
-  const opened = () => workspaceOpenedBy(question('search for policy'))
+  const opened = () => workspaceOpenedBy('search for policy')
 
-  it('typing in the Workspace search: searches for the new Query and answers with the Workspace\'s whole state', async () => {
+  it("typing in the Workspace search: searches for the new Query and answers with the Workspace's whole state", async () => {
     const id = await opened()
 
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: 'report' }), id, allOff)
+    const { widget, query, results, ...workspace } = await editTo(id, 'report')
 
-    expect(response.status).toBe(200)
-    const { widget, query, results, ...workspace } = await response.json()
     expect({ ...workspace, widget, query }).toEqual({ id, version: 2, widget: 'search', query: 'report' })
-    expect(results.map(({ title }: Document) => title)).toEqual([
+    expect((results as Document[]).map(({ title }) => title)).toEqual([
       'Annual Report 2025',
       'Quarterly Sales Report',
       'Incident Report: Website Outage',
@@ -416,18 +390,13 @@ describe('assistantApiWorkspaceEdit', () => {
   it('clearing the box: answers with the empty Query and no results', async () => {
     const id = await opened()
 
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: '' }), id, allOff)
-
-    expect(await response.json()).toEqual({ id, version: 2, widget: 'search', query: '', results: [] })
+    expect(await editTo(id, '')).toEqual({ id, version: 2, widget: 'search', query: '', results: [] })
   })
 
   it('clearing the box: searches nothing, so it works even while search.fails is on', async () => {
     const id = await opened()
-    const searchFails = { ...allOff, 'search.fails': true }
 
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: '' }), id, searchFails)
-
-    expect(await response.json()).toEqual({ id, version: 2, widget: 'search', query: '', results: [] })
+    expect(await editTo(id, '', { ...allOff, 'search.fails': true })).toEqual({ id, version: 2, widget: 'search', query: '', results: [] })
   })
 
   it('clearing the box: searches nothing, so it answers at once even while search.slow is on', async () => {
@@ -435,9 +404,7 @@ describe('assistantApiWorkspaceEdit', () => {
     vi.useFakeTimers()
     let answered = false
 
-    void assistantApiWorkspaceEdit(edit({ widget: 'search', query: '' }), id, { ...allOff, 'search.slow': true }).then(
-      () => (answered = true),
-    )
+    void editTo(id, '', { ...allOff, 'search.slow': true }).then(() => (answered = true))
 
     await vi.advanceTimersByTimeAsync(0)
     expect(answered).toBe(true)
@@ -448,10 +415,7 @@ describe('assistantApiWorkspaceEdit', () => {
     vi.useFakeTimers()
     let answered = false
 
-    void assistantApiWorkspaceEdit(edit({ widget: 'search', query: 'report' }), id, {
-      ...allOff,
-      'search.slow': true,
-    }).then(() => (answered = true))
+    void editTo(id, 'report', { ...allOff, 'search.slow': true }).then(() => (answered = true))
 
     await vi.advanceTimersByTimeAsync(1999)
     expect(answered).toBe(false)
@@ -461,54 +425,23 @@ describe('assistantApiWorkspaceEdit', () => {
 
   it("the user's search fails: fails while search.fails is on", async () => {
     const id = await opened()
-    const searchFails = { ...allOff, 'search.fails': true }
 
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: 'report' }), id, searchFails)
-
-    expect(response.status).toBe(500)
-  })
-
-  it('fails while assistant.fails is on', async () => {
-    const fails = { ...allOff, 'assistant.fails': true }
-
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: 'report' }), 'w1', fails)
-
-    expect(response.status).toBe(500)
+    await expect(editTo(id, 'report', { ...allOff, 'search.fails': true })).rejects.toThrow()
   })
 
   it('refuses an edit of a Widget it does not have, or without a Query', async () => {
     const id = await opened()
 
-    expect((await assistantApiWorkspaceEdit(edit({ widget: 'chart', query: 'x' }), id, allOff)).status).toBe(400)
-    expect((await assistantApiWorkspaceEdit(edit({ widget: 'search' }), id, allOff)).status).toBe(400)
+    await expect(api().editWorkspace(id, { widget: 'chart', query: 'x' })).rejects.toThrow(Refused)
+    await expect(api().editWorkspace(id, { widget: 'search' })).rejects.toThrow(Refused)
   })
 
   it('does not know a Workspace it never made', async () => {
-    const response = await assistantApiWorkspaceEdit(edit({ widget: 'search', query: 'report' }), 'never-made', allOff)
-
-    expect(response.status).toBe(404)
+    await expect(editTo('never-made', 'report')).rejects.toThrow(NotFound)
   })
 })
 
-describe('assistantApiQuestion, in Conversations', () => {
-  const inConversation = (conversation: string, text: string, workspace?: unknown) =>
-    new Request('http://localhost/api/assistant/questions', {
-      method: 'POST',
-      body: JSON.stringify({ question: text, conversation, workspace }),
-    })
-
-  // Asks a first Question, and gives back all the Events of its answer.
-  const firstQuestion = async (text: string) => eventsOf(await assistantApiQuestion(question(text), allOff))
-
-  // The id of the Conversation a first Question made.
-  const conversationMadeBy = async (text: string) => {
-    const [start] = await firstQuestion(text)
-    return start.type === 'conversation.start' ? start.id : undefined
-  }
-
-  const list = async () => (await assistantApiConversations(allOff)).json()
-  const record = async (id: string) => (await assistantApiConversation(id, allOff)).json()
-
+describe('asking a Question, in Conversations', () => {
   it('a new conversation gets its own address: the first question makes a Conversation, titled by the question, and History lists it', async () => {
     const id = await conversationMadeBy('search for policy')
 
@@ -517,13 +450,13 @@ describe('assistantApiQuestion, in Conversations', () => {
   })
 
   it('a question in a Conversation adds its Turn there, and makes no new Conversation', async () => {
-    const id = (await conversationMadeBy('hello'))!
+    const id = await conversationMadeBy('hello')
 
-    const events = await eventsOf(await assistantApiQuestion(inConversation(id, 'hi again'), allOff))
+    const events = await ask('hi again', { conversation: id })
 
     expect(events.map(({ type }) => type)).not.toContain('conversation.start')
     expect((await list())[0]).toEqual({ id, title: 'hello' })
-    expect((await record(id)).turns).toEqual([
+    expect((await record(id))?.turns).toEqual([
       { question: 'hello', parts: [said(defaultReply)] },
       { question: 'hi again', parts: [said(defaultReply)] },
     ])
@@ -540,7 +473,7 @@ describe('assistantApiQuestion, in Conversations', () => {
   })
 
   it('long titles: cuts a first question longer than 40 characters to 40, ending with "…"', async () => {
-    const events = await firstQuestion('search for the remote working policy and the travel guidelines')
+    const events = await ask('search for the remote working policy and the travel guidelines')
 
     expect(events[0]).toEqual({
       type: 'conversation.start',
@@ -550,7 +483,7 @@ describe('assistantApiQuestion, in Conversations', () => {
   })
 
   it('reloading a conversation: gives back its Turns and its Workspace, as it left them', async () => {
-    const id = (await conversationMadeBy('search for policy'))!
+    const id = await conversationMadeBy('search for policy')
 
     expect(await record(id)).toEqual({
       id,
@@ -567,166 +500,101 @@ describe('assistantApiQuestion, in Conversations', () => {
   })
 
   it('a Conversation where the assistant opened no Widget has no Workspace', async () => {
-    const id = (await conversationMadeBy('hello'))!
+    const id = await conversationMadeBy('hello')
 
-    expect((await record(id)).workspace).toBeNull()
+    expect((await record(id))?.workspace).toBeUndefined()
   })
 
   it("the Workspace belongs to its Conversation: the user's edit and the assistant's next search there change it", async () => {
-    const id = (await conversationMadeBy('search for policy'))!
-    const policy = (await record(id)).workspace
-    await assistantApiWorkspaceEdit(
-      new Request(`http://localhost/api/assistant/workspaces/${policy.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ widget: 'search', query: 'audit' }),
-      }),
-      policy.id,
-      allOff,
-    )
-    const audit = (await record(id)).workspace
+    const id = await conversationMadeBy('search for policy')
+    const policy = (await record(id))!.workspace!
+    await editTo(policy.id, 'audit')
+    const audit = (await record(id))?.workspace
 
-    await eventsOf(await assistantApiQuestion(inConversation(id, 'search for report', audit), allOff))
+    await ask('search for report', { conversation: id, workspace: audit })
 
     expect(audit).toMatchObject({ id: policy.id, version: 2, query: 'audit' })
-    expect((await record(id)).workspace).toMatchObject({ id: policy.id, version: 3, query: 'report' })
+    expect((await record(id))?.workspace).toMatchObject({ id: policy.id, version: 3, query: 'report' })
   })
 
   it('unknown conversation: does not know a Conversation it never made', async () => {
-    expect((await assistantApiConversation('nope', allOff)).status).toBe(404)
-    expect((await assistantApiQuestion(inConversation('nope', 'hello'), allOff)).status).toBe(404)
-  })
-
-  it('History fails to load: listing and opening Conversations fail while assistant.fails is on', async () => {
-    const id = (await conversationMadeBy('hello'))!
-    const fails = { ...allOff, 'assistant.fails': true }
-
-    expect((await assistantApiConversations(fails)).status).toBe(500)
-    expect((await assistantApiConversation(id, fails)).status).toBe(500)
+    expect(await record('nope')).toBeUndefined()
+    await expect(ask('hello', { conversation: 'nope' })).rejects.toThrow(NotFound)
   })
 
   it('the stream drops: the Conversation keeps only the Turns whose Reply was complete', async () => {
-    const id = (await conversationMadeBy('hello'))!
-    const drops = { ...allOff, 'assistant.drops': true }
+    const id = await conversationMadeBy('hello')
 
-    await eventsOf(await assistantApiQuestion(inConversation(id, 'hi again'), drops))
+    await ask('hi again', { conversation: id, switches: { ...allOff, 'assistant.drops': true } })
 
-    expect((await record(id)).turns).toEqual([
-      { question: 'hello', parts: [said(defaultReply)] },
-    ])
+    expect((await record(id))?.turns).toEqual([{ question: 'hello', parts: [said(defaultReply)] }])
   })
 
-  it('stopping the first question before the Conversation is announced makes no Conversation', async () => {
-    const slow = { ...allOff, 'assistant.slow': true }
+  it('stopping the first question as it is announced makes no Conversation: it is kept only once the reader goes on past its announcement', async () => {
     const before = await list()
-    vi.useFakeTimers()
+    const events = replying('stopped early')[Symbol.asyncIterator]()
 
-    const response = await assistantApiQuestion(question('stopped early'), slow)
-    await response.body!.cancel()
-    await vi.advanceTimersByTimeAsync(3000)
+    expect((await events.next()).value).toMatchObject({ type: 'conversation.start' })
+    await events.return?.()
 
     expect(await list()).toEqual(before)
   })
 
   it('stopping right after message.end: the Conversation keeps the complete Reply the user saw', async () => {
-    const id = (await conversationMadeBy('hello'))!
-    const reader = (await assistantApiQuestion(inConversation(id, 'hi again'), allOff)).body!.getReader()
-    const decoder = new TextDecoder()
-    let received = ''
+    const id = await conversationMadeBy('hello')
 
-    while (!received.includes('event: message.end')) received += decoder.decode((await reader.read()).value)
-    await reader.cancel()
+    for await (const { type } of replying('hi again', { conversation: id })) if (type === 'message.end') break
 
-    expect((await record(id)).turns).toHaveLength(2)
-  })
-
-  it('a failed question makes no Conversation', async () => {
-    const before = await list()
-
-    await assistantApiQuestion(question('hello'), { ...allOff, 'assistant.fails': true })
-
-    expect(await list()).toEqual(before)
+    expect((await record(id))?.turns).toHaveLength(2)
   })
 })
 
-describe('assistantApiQuestion, renaming and deleting Conversations', () => {
-  const conversationMadeBy = async (text: string) => {
-    const [start] = await eventsOf(await assistantApiQuestion(question(text), allOff))
-    return start.type === 'conversation.start' ? start.id : ''
-  }
-  const rename = (id: string, body: unknown, switches = allOff) =>
-    assistantApiConversationRename(
-      new Request(`http://localhost/api/assistant/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-      id,
-      switches,
-    )
-  const list = async () => (await assistantApiConversations(allOff)).json()
+describe('renaming and deleting Conversations', () => {
+  const rename = (id: string, title: string) => api().renameConversation(id, title)
 
   it('renaming: answers with the new title, and lists and opens the Conversation with it', async () => {
     const id = await conversationMadeBy('search for policy')
 
-    const response = await rename(id, { title: 'Policy review' })
-
-    expect(await response.json()).toEqual({ id, title: 'Policy review' })
+    expect(await rename(id, 'Policy review')).toEqual({ id, title: 'Policy review' })
     expect((await list())[0]).toEqual({ id, title: 'Policy review' })
-    expect((await (await assistantApiConversation(id, allOff)).json()).title).toBe('Policy review')
+    expect((await record(id))?.title).toBe('Policy review')
   })
 
   it('renaming trims the title', async () => {
     const id = await conversationMadeBy('search for policy')
 
-    expect(await (await rename(id, { title: '  Policy review  ' })).json()).toEqual({ id, title: 'Policy review' })
+    expect(await rename(id, '  Policy review  ')).toEqual({ id, title: 'Policy review' })
   })
 
   it('an empty name: refuses it, and keeps the title', async () => {
     const id = await conversationMadeBy('search for policy')
 
-    expect((await rename(id, { title: '  ' })).status).toBe(400)
-    expect((await rename(id, {})).status).toBe(400)
+    await expect(rename(id, '  ')).rejects.toThrow(Refused)
     expect((await list())[0]).toEqual({ id, title: 'search for policy' })
   })
 
   it('does not rename a Conversation it never made', async () => {
-    expect((await rename('nope', { title: 'Policy review' })).status).toBe(404)
+    await expect(rename('nope', 'Policy review')).rejects.toThrow(NotFound)
   })
 
   it('deleting a conversation: no longer lists or opens it, nor takes Questions or Edits in it', async () => {
     const id = await conversationMadeBy('search for policy')
-    const workspaceId = (await (await assistantApiConversation(id, allOff)).json()).workspace.id
+    const workspaceId = (await record(id))!.workspace!.id
 
-    expect((await assistantApiConversationDelete(id, allOff)).status).toBe(204)
+    await api().deleteConversation(id)
 
-    expect((await list()).map((entry: { id: string }) => entry.id)).not.toContain(id)
-    expect((await assistantApiConversation(id, allOff)).status).toBe(404)
-    const inIt = new Request('http://localhost/api/assistant/questions', {
-      method: 'POST',
-      body: JSON.stringify({ question: 'hello', conversation: id }),
-    })
-    expect((await assistantApiQuestion(inIt, allOff)).status).toBe(404)
-    const edit = new Request(`http://localhost/api/assistant/workspaces/${workspaceId}`, {
-      method: 'PUT',
-      body: JSON.stringify({ widget: 'search', query: 'report' }),
-    })
-    expect(
-      (await assistantApiWorkspaceEdit(edit, workspaceId, allOff))
-        .status,
-    ).toBe(404)
+    expect((await list()).map((entry) => entry.id)).not.toContain(id)
+    expect(await record(id)).toBeUndefined()
+    await expect(ask('hello', { conversation: id })).rejects.toThrow(NotFound)
+    await expect(editTo(workspaceId, 'report')).rejects.toThrow(NotFound)
   })
 
   it('does not delete a Conversation it never made', async () => {
-    expect((await assistantApiConversationDelete('nope', allOff)).status).toBe(404)
-  })
-
-  it('rename or delete fails: both fail while assistant.fails is on, and change nothing', async () => {
-    const id = await conversationMadeBy('search for policy')
-    const fails = { ...allOff, 'assistant.fails': true }
-
-    expect((await rename(id, { title: 'Policy review' }, fails)).status).toBe(500)
-    expect((await assistantApiConversationDelete(id, fails)).status).toBe(500)
-    expect((await list())[0]).toEqual({ id, title: 'search for policy' })
+    await expect(api().deleteConversation('nope')).rejects.toThrow(NotFound)
   })
 })
 
-describe('assistantApiQuestion, looking something up', () => {
+describe('asking a Question, looking something up', () => {
   // The Events of the Reply that are not its text, each Step's id left out.
   const steps = (events: AssistantEvent[]) =>
     events.flatMap((event) =>
@@ -734,7 +602,7 @@ describe('assistantApiQuestion, looking something up', () => {
     )
 
   it('"research policy": says it will look, searches the documents, finding every match as /search does, and reads the closest in two steps, then answers', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('research policy'), allOff))
+    const events = await ask('research policy')
 
     expect(events.map(({ type }) => type)).toEqual([
       'conversation.start',
@@ -785,7 +653,7 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('each step ends with the id it started with, and the two steps have ids of their own', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('research policy'), allOff))
+    const events = await ask('research policy')
 
     const ids = events.flatMap((event) => (event.type === 'step.start' || event.type === 'step.end' ? [event.id] : []))
     expect(ids[0]).toBe(ids[1])
@@ -794,13 +662,13 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('researches in any case, and says "1 document" when one matches', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('RESEARCH brand'), allOff))
+    const events = await ask('RESEARCH brand')
 
     expect(steps(events)[1]).toEqual({ type: 'step.end', id: undefined, title: 'Searched for "brand" · 1 document', detail: ['Brand Guidelines'] })
   })
 
   it('a step finds nothing: "research zzzz" searches in one step that found no documents, and says so', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('research zzzz'), allOff))
+    const events = await ask('research zzzz')
 
     expect(steps(events)).toEqual([
       { type: 'step.start', id: undefined, title: 'Searching for "zzzz"' },
@@ -811,9 +679,7 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('a step fails while search.fails is on: the step is marked failed, and the Reply still finishes', async () => {
-    const searchFails = { ...allOff, 'search.fails': true }
-
-    const events = await eventsOf(await assistantApiQuestion(question('research policy'), searchFails))
+    const events = await ask('research policy', { switches: { ...allOff, 'search.fails': true } })
 
     expect(steps(events)).toEqual([
       { type: 'step.start', id: undefined, title: 'Searching for "policy"' },
@@ -825,20 +691,17 @@ describe('assistantApiQuestion, looking something up', () => {
 
   it('looking something up leaves the Workspace alone: no Workspace Event, and none for the Conversation', async () => {
     const showingReport = { id: 'w1', version: 1, widget: 'search', query: 'report', results: [] }
-    const events = await eventsOf(await assistantApiQuestion(question('research policy', showingReport), allOff))
+    const events = await ask('research policy', { workspace: showingReport })
 
     expect(events.map(({ type }) => type)).not.toContain('workspace.update')
     expect(events.map(({ type }) => type)).not.toContain('workspace.proposal')
-    const [start] = events
-    const kept = await (await assistantApiConversation(start.type === 'conversation.start' ? start.id : '', allOff)).json()
-    expect(kept.workspace).toBeNull()
+    expect((await record(startedBy(events)))?.workspace).toBeUndefined()
   })
 
   it("keeps the Turn with its Reply's timeline: its text and its steps, in order, each step as it ended", async () => {
-    const [start] = await eventsOf(await assistantApiQuestion(question('research zzzz'), allOff))
+    const id = await conversationMadeBy('research zzzz')
 
-    const kept = await (await assistantApiConversation(start.type === 'conversation.start' ? start.id : '', allOff)).json()
-    expect(kept.turns).toEqual([
+    expect((await record(id))?.turns).toEqual([
       {
         question: 'research zzzz',
         parts: [
@@ -851,11 +714,9 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('a failed step stays failed: the Turn keeps it failed, with the same wording', async () => {
-    const searchFails = { ...allOff, 'search.fails': true }
-    const [start] = await eventsOf(await assistantApiQuestion(question('research policy'), searchFails))
+    const id = await conversationMadeBy('research policy', { ...allOff, 'search.fails': true })
 
-    const kept = await (await assistantApiConversation(start.type === 'conversation.start' ? start.id : '', allOff)).json()
-    expect(kept.turns).toEqual([
+    expect((await record(id))?.turns).toEqual([
       {
         question: 'research policy',
         parts: [
@@ -868,26 +729,17 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('the stream drops while assistant.drops is on: it ends while the first step is still running', async () => {
-    const drops = { ...allOff, 'assistant.drops': true }
+    const events = await ask('research policy', { switches: { ...allOff, 'assistant.drops': true } })
 
-    const events = await eventsOf(await assistantApiQuestion(question('research policy'), drops))
-
-    expect(events.map(({ type }) => type)).toEqual([
-      'conversation.start',
-      'message.start',
-      'text.delta',
-      'text.delta',
-      'step.start',
-    ])
+    expect(events.map(({ type }) => type)).toEqual(['conversation.start', 'message.start', 'text.delta', 'text.delta', 'step.start'])
   })
 
   it('replies stream slowly while assistant.slow is on: a step runs for 1.5 seconds, so its spinner can be seen', async () => {
-    const slow = { ...allOff, 'assistant.slow': true }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
     const reading = (async () => {
-      const response = await assistantApiQuestion(question('research zzzz'), slow)
-      for await (const { type } of assistantEvents(response.body!)) received.push(type)
+      for await (const { type } of replying('research zzzz', { switches: { ...allOff, 'assistant.slow': true } }))
+        received.push(type)
     })()
 
     // conversation.start at once, message.start and two text.deltas, then the step starts.
@@ -903,13 +755,11 @@ describe('assistantApiQuestion, looking something up', () => {
   })
 
   it('showing a search is unchanged: "search for policy" takes no step', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('search for policy'), allOff))
-
-    expect(steps(events)).toEqual([])
+    expect(steps(await ask('search for policy'))).toEqual([])
   })
 })
 
-describe('assistantApiQuestion, thinking first', () => {
+describe('asking a Question, thinking first', () => {
   // The Reply's parts as they came: each run of thinking or text put together, and each Step as it ended.
   const timeline = (events: AssistantEvent[]) =>
     events.reduce<string[]>((parts, event) => {
@@ -930,7 +780,7 @@ describe('assistantApiQuestion, thinking first', () => {
     }, [])
 
   it('"think first", in any case: thinks, looks something up in a step, says what it found, thinks again, and answers', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('Think First'), allOff))
+    const events = await ask('Think First')
 
     expect(timeline(events)).toEqual([
       'thinking: The user wants me to think before I answer. I should look up the policies first, then say which matters most.',
@@ -943,16 +793,15 @@ describe('assistantApiQuestion, thinking first', () => {
   })
 
   it('thinking streams: its thinking comes a few words at a time', async () => {
-    const events = await eventsOf(await assistantApiQuestion(question('think first'), allOff))
+    const events = await ask('think first')
 
     expect(events.filter(({ type }) => type === 'thinking.delta').length).toBeGreaterThan(2)
   })
 
   it("keeps the Turn with its Reply's whole timeline: its thinking, step and text, in order", async () => {
-    const [start] = await eventsOf(await assistantApiQuestion(question('think first'), allOff))
+    const id = await conversationMadeBy('think first')
 
-    const kept = await (await assistantApiConversation(start.type === 'conversation.start' ? start.id : '', allOff)).json()
-    expect(kept.turns).toEqual([
+    expect((await record(id))?.turns).toEqual([
       {
         question: 'think first',
         parts: [
@@ -980,43 +829,39 @@ describe('assistantApiQuestion, thinking first', () => {
   })
 
   it('stopped partway: a Reply to "think first" stopped while it thinks is not kept', async () => {
-    const slow = { ...allOff, 'assistant.slow': true }
-    const [start] = await eventsOf(await assistantApiQuestion(question('hello'), allOff))
-    const id = start.type === 'conversation.start' ? start.id : ''
+    const id = await conversationMadeBy('hello')
     vi.useFakeTimers()
+    let stopped = false
+    const received: AssistantEvent['type'][] = []
 
-    const response = await assistantApiQuestion(
-      new Request('http://localhost/api/assistant/questions', {
-        method: 'POST',
-        body: JSON.stringify({ question: 'think first', conversation: id }),
-      }),
-      slow,
-    )
-    const reader = response.body!.getReader()
+    const reading = (async () => {
+      for await (const { type } of replying('think first', { conversation: id, switches: { ...allOff, 'assistant.slow': true } })) {
+        if (stopped) break
+        received.push(type)
+      }
+    })()
     await vi.advanceTimersByTimeAsync(1000)
-    await reader.cancel()
+    stopped = true
     await vi.advanceTimersByTimeAsync(30000)
+    await reading
 
-    const kept = await (await assistantApiConversation(id, allOff)).json()
-    expect(kept.turns).toEqual([{ question: 'hello', parts: [said(defaultReply)] }])
+    expect(received.at(-1)).toBe('thinking.delta')
+    expect((await record(id))?.turns).toEqual([{ question: 'hello', parts: [said(defaultReply)] }])
   })
 })
 
-describe('the app\'s own Assistant API, given what it needs', () => {
+describe("the app's own Assistant API, given what it needs", () => {
   const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
   const widgets = () => [servedSearchWidget({ find, switches: allOff })]
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
-    const given = ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: kept })
-    const [start] = await eventsOf(await given.ask(question('hello')))
-    const id = start?.type === 'conversation.start' ? start.id : ''
+    const given = ownAssistantApi({ engine: script, widgets, store: kept })
+    const id = startedBy(await all(given.ask('hello', undefined)))
 
-    expect(given.getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
-      404,
-    )
+    expect(await given.getConversation(id)).toBeDefined()
+    expect(await ownAssistantApi({ engine: script, widgets, store: kept }).getConversation(id)).toBeDefined()
+    expect(await ownAssistantApi({ engine: script, widgets, store: inMemoryStore() }).getConversation(id)).toBeUndefined()
   })
 
   it('serves each Widget as it is given: Search finds documents as it was given', async () => {
@@ -1024,22 +869,12 @@ describe('the app\'s own Assistant API, given what it needs', () => {
     const given = ownAssistantApi({
       engine: script,
       widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), switches: allOff })],
-      switches: () => allOff,
       store: inMemoryStore(),
     })
 
-    const events = await eventsOf(await given.ask(question('search for policy')))
+    const events = await all(given.ask('search for policy', undefined))
 
     expect(events).toContainEqual(expect.objectContaining({ type: 'workspace.update', results: [onlyOne] }))
-  })
-
-  it('reads the Dev switches on each request', async () => {
-    let switches = allOff
-    const given = ownAssistantApi({ engine: script, widgets, switches: () => switches, store: inMemoryStore() })
-
-    switches = { ...allOff, 'assistant.fails': true }
-
-    expect(given.listConversations().status).toBe(500)
   })
 })
 
@@ -1049,12 +884,11 @@ describe("the app's own Assistant API, for a user whose Manifest leaves out Sear
     ownAssistantApi({
       engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
       widgets: () => [],
-      switches: () => allOff,
       store,
     })
 
   it('the Manifest turns it on: "search for policy" opens no Search Widget, and the script says what it says without one', async () => {
-    const events = await eventsOf(await withoutSearch().ask(question('search for policy')))
+    const events = await all(withoutSearch().ask('search for policy', undefined))
 
     expect(events.map(({ type }) => type)).toEqual([
       'conversation.start',
@@ -1069,20 +903,17 @@ describe("the app's own Assistant API, for a user whose Manifest leaves out Sear
   })
 
   it('the Manifest turns it on: the script looks nothing up either, so "research policy" takes no step', async () => {
-    const events = await eventsOf(await withoutSearch().ask(question('research policy')))
+    const events = await all(withoutSearch().ask('research policy', undefined))
 
     expect(events.map(({ type }) => type)).not.toContain('step.start')
     expect(replyText(events)).toBe('I have nothing to show you here yet. Try "show me formatting".')
   })
 
   it('the Manifest turns it on: an Edit of Search is refused, and the Workspace stays as it was', async () => {
-    const id = (await workspaceOpenedBy(question('search for policy'))) ?? ''
-    const edit = new Request(`http://localhost/api/assistant/workspaces/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ widget: 'search', query: 'report' }),
-    })
+    const id = await workspaceOpenedBy('search for policy')
+    const edit: WorkspaceEdit = { widget: 'search', query: 'report' }
 
-    expect((await withoutSearch().editWorkspace(edit, id)).status).toBe(400)
+    await expect(withoutSearch().editWorkspace(id, edit)).rejects.toThrow(Refused)
     expect(store.workspaces.get(id)).toMatchObject({ version: 1, query: 'policy' })
   })
 })

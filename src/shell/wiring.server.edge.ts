@@ -1,6 +1,7 @@
 import { getRequest } from '@tanstack/react-start/server'
 import type { Manifest } from './manifest.logic'
 import type { SearchResult } from '../search/search.logic'
+import { assistantApiAnswer } from '../assistant/assistantApiAnswer.logic'
 import { inMemoryStore, ownAssistantApi } from '../assistant/ownAssistantApi.logic'
 import { assistantEngine } from '../assistant/assistantEngine.edge'
 import { allOff, devPaces, devSwitches } from './devSwitches.logic'
@@ -48,17 +49,19 @@ const find = fixtureDocuments()
 // forgets them. It is handed the Widgets the app has, each by its declaration, as served for the request being
 // answered (Search finds documents with the Dev switches of the request), and of those only the ones the Manifest
 // turns on for this user. A feature becomes a Widget by adding its declaration here, and in the root route for the
-// browser.
-export const assistant = ownAssistantApi({
-  engine,
-  widgets: async () => {
-    const declared = [servedSearchWidget({ find, switches: switches(), paces })]
-    const on: string[] = await manifest()
-    return declared.filter(({ name }) => on.includes(name))
-  },
-  switches,
-  store: inMemoryStore(),
-})
+// browser. It answers each HTTP request at the default Assistant API base URL, with the Dev switches of the request.
+export const assistant = assistantApiAnswer(
+  ownAssistantApi({
+    engine,
+    widgets: async () => {
+      const declared = [servedSearchWidget({ find, switches: switches(), paces })]
+      const on: string[] = await manifest()
+      return declared.filter(({ name }) => on.includes(name))
+    },
+    store: inMemoryStore(),
+  }),
+  { base: '/api/assistant', switches },
+)
 
 // The search answer, with the Dev switches of the request.
 export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { find, switches: switches(), paces })

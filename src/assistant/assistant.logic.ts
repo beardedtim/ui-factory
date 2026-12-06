@@ -151,6 +151,13 @@ export type RenameConversation = (conversationId: string, title: string) => Prom
 // fails.
 export type DeleteConversation = (conversationId: string) => Promise<void>
 
+// The Assistant API refuses what it was asked, as it was asked: a Question with no text, an empty title, an Edit that
+// names no Widget it has. Over HTTP, a `400`.
+export class Refused extends Error {}
+
+// The Assistant API does not know the Conversation or the Workspace it was asked about. Over HTTP, a `404`.
+export class NotFound extends Error {}
+
 // Everything the Assistant asks of the Assistant API.
 export type AssistantApi = {
   ask: Ask

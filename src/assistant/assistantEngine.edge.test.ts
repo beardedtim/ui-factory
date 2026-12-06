@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent } from './assistant.logic'
+import type { AssistantApi, AssistantEvent } from './assistant.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from './fakeOpenAiChat.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
@@ -10,7 +10,6 @@ import { scriptEngine } from './scriptEngine.logic'
 import { searchScript } from '../search/searchScript.logic'
 import { servedSearchWidget } from '../search/searchWidget.logic'
 import searchGuidance from '../search/searchWidgetGuidance.logic.md?raw'
-import { readEvents } from './serverSentEvents.logic'
 import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.edge'
 
 afterEach(() => {
@@ -26,19 +25,16 @@ const app = (engine?: Engine) =>
   ownAssistantApi({
     engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
     widgets: () => [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })],
-    switches: () => allOff,
     store: inMemoryStore(),
   })
 
 // What the model is given as its system prompt: the Assistant's own, then how to use Search's tools.
 const systemPromptWithSearch = `${systemPrompt.trim()}\n\n${searchGuidance.trim()}`
 
-const question = (text: string) =>
-  new Request('http://localhost/api/assistant/questions', { method: 'POST', body: JSON.stringify({ question: text }) })
-
-async function eventsOf(response: Response) {
+// The Events of the Reply to this Question, in a new Conversation, once it is complete.
+async function asked(api: AssistantApi, question: string) {
   const received: AssistantEvent[] = []
-  for await (const event of readEvents<AssistantEvent>(response.body!, assistantEventTypes)) received.push(event)
+  for await (const event of api.ask(question, undefined)) received.push(event)
   return received
 }
 
@@ -53,7 +49,7 @@ describe('ASSISTANT_ENGINE=ollama', () => {
     const ollama = await fakeOpenAiChat(streaming(chunk({ content: 'Hi.' }), finished('stop')))
     const env = { ASSISTANT_ENGINE: 'ollama', OLLAMA_URL: ollama.url.replace(/\/v1$/, ''), OLLAMA_MODEL: 'some-model' }
 
-    await eventsOf(await app(assistantEngine(env)).ask(question('hello')))
+    await asked(app(assistantEngine(env)), 'hello')
 
     expect(ollama.requests[0]).toMatchObject({ path: '/v1/chat/completions', model: 'some-model' })
     expect(ollama.requests[0].authorization).toBeUndefined()
@@ -63,7 +59,7 @@ describe('ASSISTANT_ENGINE=ollama', () => {
   it('the winner is the default: with no OLLAMA_MODEL, the assistant asks ministral-3:14b (ADR 0004)', async () => {
     const ollama = await fakeOpenAiChat(streaming(chunk({ content: 'Hi.' }), finished('stop')))
 
-    await eventsOf(await app(assistantEngine({ ASSISTANT_ENGINE: 'ollama', OLLAMA_URL: ollama.url.replace(/\/v1$/, '') })).ask(question('hello')))
+    await asked(app(assistantEngine({ ASSISTANT_ENGINE: 'ollama', OLLAMA_URL: ollama.url.replace(/\/v1$/, '') })), 'hello')
 
     expect(ollama.requests[0].model).toBe('ministral-3:14b')
   })
@@ -71,12 +67,11 @@ describe('ASSISTANT_ENGINE=ollama', () => {
   it('Ollama not running: the Question fails, naming Ollama and its address', async () => {
     const stopped = await fakeOpenAiChat(streaming())
     stopped.stop()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const env = { ASSISTANT_ENGINE: 'ollama', OLLAMA_URL: stopped.url.replace(/\/v1$/, '') }
 
-    const response = await app(assistantEngine(env)).ask(question('hello'))
+    const asking = asked(app(assistantEngine(env)), 'hello')
 
-    expect(await response.text()).toBe(`Assistant failed: Ollama is not reachable at ${stopped.url}`)
+    await expect(asking).rejects.toThrow(`Ollama is not reachable at ${stopped.url}`)
   })
 
   it('Ollama is at http://localhost:11434, running ministral-3:14b, unless the settings say otherwise', () => {
@@ -96,7 +91,7 @@ describe('ASSISTANT_ENGINE=together', () => {
       TOGETHER_MAX_TOKENS: '2048',
     }
 
-    await eventsOf(await app(assistantEngine(env)).ask(question('hello')))
+    await asked(app(assistantEngine(env)), 'hello')
 
     expect(together.requests[0]).toMatchObject({ model: 'some-model', max_tokens: 2048, authorization: `Bearer ${key}` })
     expect(together.requests[0].messages[0]).toEqual({ role: 'system', content: systemPromptWithSearch })
@@ -111,22 +106,17 @@ describe('ASSISTANT_ENGINE=together', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(key)
   })
 
-  it('the key is missing: the Question fails without calling Together, and the server log says the key is not set', async () => {
+  it('the key is missing: the Question fails without calling Together, saying the key is not set', async () => {
     const together = await fakeOpenAiChat(streaming(chunk({ content: 'Hi.' })))
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    const response = await app(assistantEngine({ ASSISTANT_ENGINE: 'together', TOGETHER_URL: together.url })).ask(
-      question('hello'),
-    )
+    const asking = asked(app(assistantEngine({ ASSISTANT_ENGINE: 'together', TOGETHER_URL: together.url })), 'hello')
 
-    expect(response.status).toBe(500)
-    expect(await response.text()).toBe('Assistant failed: TOGETHER_API_KEY is not set')
-    expect(log).toHaveBeenCalledWith('Assistant failed: TOGETHER_API_KEY is not set')
+    await expect(asking).rejects.toThrow('TOGETHER_API_KEY is not set')
     expect(together.requests).toEqual([])
   })
 
-  it('the key never reaches the UI: not in the stream, nor in the reopened Conversation', async () => {
+  it('the key never reaches the UI: not in the Events, nor in the reopened Conversation', async () => {
     const together = await fakeOpenAiChat(
       streaming(...toolCall('call_1', 'search_documents', { query: 'travel' }), finished('tool_calls')),
       streaming(chunk({ content: 'Done.' }), finished('stop')),
@@ -134,11 +124,11 @@ describe('ASSISTANT_ENGINE=together', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const api = app(assistantEngine({ ASSISTANT_ENGINE: 'together', TOGETHER_URL: together.url, TOGETHER_API_KEY: key }))
 
-    const stream = await (await api.ask(question('travel?'))).text()
+    const events = await asked(api, 'travel?')
 
-    const id = /"id":"([^"]+)","title":"travel\?"/.exec(stream)![1]
-    expect(stream).not.toContain(key)
-    expect(JSON.stringify(await (await api.getConversation(id)).json())).not.toContain(key)
+    const [start] = events
+    expect(JSON.stringify(events)).not.toContain(key)
+    expect(JSON.stringify(await api.getConversation(start.type === 'conversation.start' ? start.id : ''))).not.toContain(key)
   })
 
   it('Together runs zai-org/GLM-5.3-Flash at api.together.xyz, capped at 16384 tokens a call, unless the settings say otherwise', () => {

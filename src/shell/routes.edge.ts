@@ -11,13 +11,6 @@ export const routes: { type: 'root'; file: string; children: RouteNode[] } = {
     { type: 'route', path: '/search', file: '../search/searchRoute.edge.tsx' },
     { type: 'route', path: '/assistant/{-$id}', file: '../assistant/assistantRoute.edge.tsx' },
     // The app's own Assistant API, at the default Assistant API base URL.
-    { type: 'route', path: '/api/assistant/questions', file: '../assistant/questionsRoute.edge.ts' },
-    {
-      type: 'route',
-      path: '/api/assistant/conversations',
-      file: '../assistant/conversationsRoute.edge.ts',
-      children: [{ type: 'route', path: '/$id', file: '../assistant/conversationRoute.edge.ts' }],
-    },
-    { type: 'route', path: '/api/assistant/workspaces/$id', file: '../assistant/workspaceRoute.edge.ts' },
+    { type: 'route', path: '/api/assistant/$', file: '../assistant/assistantApiRoute.edge.ts' },
   ],
 }

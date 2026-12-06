@@ -1,15 +1,19 @@
-import type {
-  AssistantEvent,
-  ConversationEntry,
-  KeptPart,
-  KeptTurn,
-  OpenWorkspace,
-  Widget,
-  WorkspaceProposal,
-  WorkspaceUpdate,
+import {
+  NotFound,
+  Refused,
+  type AssistantApi,
+  type AssistantEvent,
+  type ConversationEntry,
+  type ConversationRecord,
+  type KeptPart,
+  type KeptTurn,
+  type OpenWorkspace,
+  type Widget,
+  type Workspace,
+  type WorkspaceEdit,
+  type WorkspaceProposal,
+  type WorkspaceUpdate,
 } from './assistant.logic'
-import { eventStream } from './serverSentEvents.logic'
-import type { DevSwitches } from '../shell/devSwitches.logic'
 import { briefing, replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine.logic'
 import type { ModelMessage } from './askModel.logic'
 import type { ModelTurn } from './modelInput.logic'
@@ -31,151 +35,96 @@ export type ConversationStore = {
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
 // What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets the Manifest
-// turns on for the user whose request is being answered, each as it is served for that request, the Dev switches of
-// that request, and where it keeps Conversations. It knows no Widget but these.
+// turns on for the user whose request is being answered, each as it is served for that request, and where it keeps
+// Conversations. It knows no Widget but these.
 export type AssistantApiNeeds = {
   engine: Engine
   widgets: () => readonly ServedWidget[] | Promise<readonly ServedWidget[]>
-  switches: () => DevSwitches
   store: ConversationStore
 }
 
-// The app's own Assistant API: its HTTP answer, a Response, to each request of the Assistant API
-// (.docs/adr/0001-assistant-api.md), as the app's routes pass them on. Not the `AssistantApi` of
-// assistant.logic.ts, which is what its client offers the Sessions on the other side of HTTP.
-export type OwnAssistantApi = ReturnType<typeof ownAssistantApi>
-
-export const ownAssistantApi = (needs: AssistantApiNeeds) => ({
-  ask: (request: Request) => question(request, needs),
-  listConversations: () => conversationList(needs),
-  getConversation: (conversationId: string) => conversation(conversationId, needs),
-  renameConversation: (request: Request, conversationId: string) => rename(request, conversationId, needs),
-  deleteConversation: (conversationId: string) => deletion(conversationId, needs),
-  editWorkspace: (request: Request, workspaceId: string) => workspaceEdit(request, workspaceId, needs),
+// The app's own Assistant API (.docs/adr/0001-assistant-api.md), the same AssistantApi the client offers the Sessions
+// on the other side of HTTP, which assistantApiAnswer.logic.ts answers HTTP requests with. It refuses what makes no
+// sense (`Refused`) and does not know what it never made (`NotFound`).
+export const ownAssistantApi = (needs: AssistantApiNeeds): AssistantApi => ({
+  ask: (question, workspace, conversationId, signal) => asked(question, workspace, conversationId, signal, needs),
+  editWorkspace: (workspaceId, edit) => workspaceEdit(workspaceId, edit, needs),
+  listConversations: async () => [...needs.store.conversations.values()].reverse().map(({ id, title }) => ({ id, title })),
+  getConversation: async (conversationId) => record(conversationId, needs.store),
+  renameConversation: async (conversationId, title) => rename(conversationId, title, needs.store),
+  deleteConversation: async (conversationId) => deletion(conversationId, needs.store),
 })
-
-// What one request uses of what the Assistant API was given: the Dev switches as they are for it, and the store.
-type RequestNeeds = { switches: DevSwitches; store: ConversationStore }
-
-const forRequest = ({ switches, store }: AssistantApiNeeds): RequestNeeds => ({ switches: switches(), store })
 
 // How long a Conversation's title may be: its first Question, cut to about this many characters.
 const titleLength = 40
 
-// What the Assistant API answers to any request while the Dev switch `assistant.fails` is on.
-const assistantFailed = () => new Response('Assistant failed: the Dev switch assistant.fails is on', { status: 500 })
-
-// The Assistant API's answer to `POST <Assistant API>/questions` with
-// `{ "question": string, "conversation"?: id, "workspace"?: snapshot }`: a stream of the Reply's Events. A Question
-// without a Conversation makes a new one, which the stream announces first; one in a Conversation it never made is
-// refused. The Engine writes the Reply, from the Question, the Conversation's Turns before it and the Workspace
-// snapshot, with the tools the API gives it for the Reply. Each Question whose Reply is sent whole is kept as a Turn of
-// its Conversation, with the Reply's Timeline. If the Engine fails before the Reply begins, the request fails, naming
-// the cause, which the server log names too, unless the user stopped it. Every request fails while the Dev switch
-// `assistant.fails` is on. (The request, not only its signal, is held while the Reply is sent: a request's signal stops
-// following the user's once nothing holds the request.)
-async function question(request: Request, needs: AssistantApiNeeds): Promise<Response> {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
-  const widgets = await needs.widgets()
-  const { question: asked, conversation: conversationId, workspace = {} } = await request.json().catch(() => ({}))
-  if (typeof asked !== 'string' || !asked.trim()) return new Response('Ask a question', { status: 400 })
+// A Question's Reply, as Events. A Question without a Conversation makes a new one, which is announced first, and kept
+// once the reader goes on past that; one in a Conversation it never made is refused. The Engine writes the Reply, from
+// the Question, the Conversation's Turns before it and the Workspace snapshot, with the tools the API gives it for the
+// Reply. Each Question whose Reply is sent whole is kept as a Turn of its Conversation, with the Reply's Timeline. If
+// the Engine cannot begin the Reply, the first Event throws, and the Question makes no Conversation.
+async function* asked(
+  question: string,
+  workspace: Workspace,
+  conversationId: string | undefined,
+  signal: AbortSignal = new AbortController().signal,
+  { engine, widgets, store }: AssistantApiNeeds,
+): AsyncGenerator<AssistantEvent> {
+  const text = question.trim()
+  if (!text) throw new Refused('Ask a question')
   if (conversationId !== undefined && !store.conversations.has(conversationId))
-    return new Response('No such Conversation', { status: 404 })
-  const question = asked.trim()
-  const conversation = store.conversations.get(conversationId) ?? newConversation(question)
-  const started = conversationId === undefined ? announced(conversation, store) : []
-  try {
-    const reply = await needs.engine({
-      question,
-      turns: conversation.turns,
-      workspace,
-      briefing: briefing(widgets, workspace),
-      tools: replyTools(widgets, (state) => shown(state, workspace, conversation, store)),
-      signal: request.signal,
-    })
-    const keep = (turn: ModelTurn) => conversation.turns.push(turn)
-    return eventResponse(keeping(question, keep, inOrder(started, reply, request.signal)))
-  } catch (error) {
-    const cause = `Assistant failed: ${error instanceof Error ? error.message : String(error)}`
-    if (!request.signal.aborted) console.error(cause)
-    return new Response(cause, { status: 500 })
-  }
-}
-
-// A response that streams these Events to the UI.
-const eventResponse = (events: AsyncIterable<AssistantEvent>) =>
-  new Response(eventStream(events), {
-    headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+    throw new NotFound('No such Conversation')
+  const served = await widgets()
+  const snapshot: WorkspaceSnapshot = workspace ?? {}
+  const conversation = store.conversations.get(conversationId ?? '') ?? newConversation(text)
+  const reply = await engine({
+    question: text,
+    turns: conversation.turns,
+    workspace: snapshot,
+    briefing: briefing(served, snapshot),
+    tools: replyTools(served, (state) => shown(state, snapshot, conversation, store)),
+    signal,
   })
-
-// These Events, then the Engine's. If the Engine fails partway, and not because the user stopped the Reply, the server
-// log names the cause before the stream breaks.
-async function* inOrder(
-  first: Iterable<AssistantEvent>,
-  then: AsyncIterable<EngineEvent>,
-  stopped: AbortSignal,
-): AsyncGenerator<EngineEvent> {
-  yield* first
-  try {
-    yield* then
-  } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error)
-    if (!stopped.aborted) console.error(`Assistant broke mid-Reply: ${cause}`)
-    throw error
+  if (conversationId === undefined) {
+    yield { type: 'conversation.start', id: conversation.id, title: conversation.title }
+    store.conversations.set(conversation.id, conversation)
   }
+  yield* keeping(text, (turn) => conversation.turns.push(turn), reply)
 }
 
-// The Assistant API's answer to `GET <Assistant API>/conversations`: the Conversations it made, newest first, each
-// with its id and title, as JSON. Fails while `assistant.fails` is on.
-function conversationList(needs: AssistantApiNeeds): Response {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
-  return Response.json([...store.conversations.values()].reverse().map(({ id, title }) => ({ id, title })))
-}
-
-// The Assistant API's answer to `GET <Assistant API>/conversations/<id>`: the Conversation, with its Turns and its
-// Workspace (`null` until the assistant opens a Widget there), as JSON. It does not know a Conversation it never made.
-// Fails while `assistant.fails` is on.
-function conversation(conversationId: string, needs: AssistantApiNeeds): Response {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
+// The Conversation with this id, with its Turns and its Workspace, or nothing if it never made it.
+function record(conversationId: string, store: ConversationStore): ConversationRecord | undefined {
   const conversation = store.conversations.get(conversationId)
-  if (!conversation) return new Response('No such Conversation', { status: 404 })
+  if (!conversation) return undefined
   const { id, title, turns, workspaceId } = conversation
-  return Response.json({
+  return {
     id,
     title,
     turns: turns.map(({ question, parts }): KeptTurn => ({ question, parts })),
-    workspace: store.workspaces.get(workspaceId ?? '') ?? null,
-  })
+    workspace: store.workspaces.get(workspaceId ?? ''),
+  }
 }
 
-// The Assistant API's answer to `PATCH <Assistant API>/conversations/<id>` with `{ "title": string }`: it gives the
-// Conversation the title, trimmed, and answers with the Conversation as History lists it, as JSON. It refuses an empty
-// title, and does not know a Conversation it never made. Fails while `assistant.fails` is on.
-async function rename(request: Request, conversationId: string, needs: AssistantApiNeeds): Promise<Response> {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
-  const conversation = store.conversations.get(conversationId)
-  if (!conversation) return new Response('No such Conversation', { status: 404 })
-  const { title } = await request.json().catch(() => ({}))
-  if (typeof title !== 'string' || !title.trim()) return new Response('Name the Conversation', { status: 400 })
+// Gives the Conversation the title, trimmed, and gives it back as History lists it. It refuses an empty title.
+function rename(conversationId: string, title: string, store: ConversationStore): ConversationEntry {
+  const conversation = known(conversationId, store)
+  if (!title.trim()) throw new Refused('Name the Conversation')
   conversation.title = title.trim()
-  return Response.json({ id: conversation.id, title: conversation.title })
+  return { id: conversation.id, title: conversation.title }
 }
 
-// The Assistant API's answer to `DELETE <Assistant API>/conversations/<id>`: it forgets the Conversation, its Turns
-// and its Workspace, and answers `204`. It does not know a Conversation it never made. Fails while `assistant.fails`
-// is on.
-function deletion(conversationId: string, needs: AssistantApiNeeds): Response {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
-  const conversation = store.conversations.get(conversationId)
-  if (!conversation) return new Response('No such Conversation', { status: 404 })
+// Forgets the Conversation, its Turns and its Workspace.
+function deletion(conversationId: string, store: ConversationStore): void {
+  const { workspaceId } = known(conversationId, store)
   store.conversations.delete(conversationId)
-  if (conversation.workspaceId) store.workspaces.delete(conversation.workspaceId)
-  return new Response(null, { status: 204 })
+  if (workspaceId) store.workspaces.delete(workspaceId)
+}
+
+// The Conversation with this id, which it must have made.
+function known(conversationId: string, { conversations }: ConversationStore): KeptConversation {
+  const conversation = conversations.get(conversationId)
+  if (!conversation) throw new NotFound('No such Conversation')
+  return conversation
 }
 
 // A new Conversation, titled by its first Question. It is kept only once it is announced.
@@ -184,30 +133,15 @@ function newConversation(question: string): KeptConversation {
   return { id: crypto.randomUUID(), title, turns: [] }
 }
 
-// The Event that announces a new Conversation, which is kept as it is sent: a Question stopped before it makes none.
-function* announced(conversation: KeptConversation, store: ConversationStore): Generator<AssistantEvent> {
-  store.conversations.set(conversation.id, conversation)
-  yield { type: 'conversation.start', id: conversation.id, title: conversation.title }
-}
-
-// The Assistant API's answer to `PUT <Assistant API>/workspaces/<id>` with the user's Edit of the Widget, which names
-// the Widget and the part of it the user sets: the Widget says what its state is then, which is kept as the
-// Workspace's, and answered whole, as JSON. It does not know a Workspace it never made, and refuses an Edit that names
-// no Widget it was given, or no part of that Widget. Every Edit fails while `assistant.fails` is on, and whenever the
-// Widget cannot make it.
-async function workspaceEdit(request: Request, workspaceId: string, needs: AssistantApiNeeds): Promise<Response> {
-  const { switches, store } = forRequest(needs)
-  if (switches['assistant.fails']) return assistantFailed()
-  const widgets = await needs.widgets()
-  if (!store.workspaces.has(workspaceId)) return new Response('No such Workspace', { status: 404 })
-  const edit = await request.json().catch(() => ({}))
-  const edited = widgets.find(({ name }) => name === edit?.widget)?.edit(edit)
-  if (!edited) return new Response('Change the Widget in the Workspace', { status: 400 })
-  try {
-    return Response.json(keep(workspaceId, await edited, store))
-  } catch (error) {
-    return new Response(error instanceof Error ? error.message : String(error), { status: 500 })
-  }
+// The user's Edit of the Widget, which names the Widget and the part of it the user sets: the Widget says what its
+// state is then, which is kept as the Workspace's, and given back whole. It refuses an Edit that names no Widget it was
+// given, or no part of that Widget, and fails whenever the Widget cannot make it.
+async function workspaceEdit(workspaceId: string, edit: WorkspaceEdit, { widgets, store }: AssistantApiNeeds) {
+  const served = await widgets()
+  if (!store.workspaces.has(workspaceId)) throw new NotFound('No such Workspace')
+  const edited = served.find(({ name }) => name === edit?.widget)?.edit(edit)
+  if (!edited) throw new Refused('Change the Widget in the Workspace')
+  return keep(workspaceId, await edited, store)
 }
 
 // The one rule of Edits and Proposals, for every Widget: whoever changed the Widget last keeps it. The assistant puts

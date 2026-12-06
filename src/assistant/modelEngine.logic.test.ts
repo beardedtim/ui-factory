@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assistantEventTypes, type AssistantEvent, type OpenWorkspace } from './assistant.logic'
+import type { AssistantApi, AssistantEvent, OpenWorkspace } from './assistant.logic'
 import type { Document } from '../search/search.logic'
-import { readEvents } from './serverSentEvents.logic'
 import type { Asked, ModelSaid } from './askModel.logic'
 import type { ModelScript } from './askModel.logic.contract'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
@@ -34,16 +33,13 @@ const api = (
   switches: DevSwitches,
   engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript] }),
   widgets: ServedWidget[] = [{ ...search(switches), guidance: undefined }],
-) => ownAssistantApi({ engine, widgets: () => widgets, switches: () => switches, store })
-const assistantApiQuestion = (request: Request, switches: DevSwitches, engine?: Engine) =>
-  api(switches, engine).ask(request)
-const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
-const assistantApiConversations = (switches: DevSwitches) => api(switches).listConversations()
-const assistantApiWorkspaceEdit = (request: Request, id: string, switches: DevSwitches) =>
-  api(switches).editWorkspace(request, id)
-
-// The Events in a response body from the Assistant API, as the client reads them.
-const assistantEvents = (body: ReadableStream<Uint8Array>) => readEvents<AssistantEvent>(body, assistantEventTypes)
+) => ownAssistantApi({ engine, widgets: () => widgets, store })
+const ask = (assistantApi: AssistantApi, { said, workspace, conversation, signal }: Question) =>
+  assistantApi.ask(said, workspace, conversation, signal)
+const assistantApiQuestion = (asked: Question, switches: DevSwitches, engine?: Engine) => ask(api(switches, engine), asked)
+// The Conversation with this id, which the test made.
+const assistantApiConversation = async (id: string) => (await api(allOff).getConversation(id))!
+const assistantApiConversations = () => api(allOff).listConversations()
 
 // A fake model answering with these answers, one per request, and the model Engine that asks it.
 function model(...answers: FakeAnswer[]) {
@@ -62,30 +58,29 @@ const call = (id: string, name: string, query: string): ModelSaid => ({
 })
 const says = (...said: ModelSaid[]): ModelScript => ({ says: said })
 
-const question = (
-  said: string,
-  { conversation, workspace, signal }: { conversation?: string; workspace?: OpenWorkspace; signal?: AbortSignal } = {},
-) =>
-  new Request('http://localhost/api/assistant/questions', {
-    method: 'POST',
-    body: JSON.stringify({ question: said, conversation, workspace }),
-    signal,
-  })
+// A Question, with the id of its Conversation, the Workspace it carries and the signal that stops its Reply, if any.
+type Question = { said: string; conversation?: string; workspace?: OpenWorkspace; signal?: AbortSignal }
+const question = (said: string, rest: Omit<Question, 'said'> = {}): Question => ({ said, ...rest })
 
 // The Workspace as the last workspace.update of these Events left it.
 const shownBy = (events: AssistantEvent[]) =>
   events.flatMap(({ type, ...workspace }) => (type === 'workspace.update' ? [workspace as OpenWorkspace] : [])).at(-1)!
 
-async function eventsOf(response: Response) {
+async function eventsOf(events: AsyncIterable<AssistantEvent>) {
   const received: AssistantEvent[] = []
-  for await (const event of assistantEvents(response.body!)) received.push(event)
+  for await (const event of events) received.push(event)
   return received
+}
+
+// Receives these Events into `received` as they come, until they end or break.
+async function receiving(events: AsyncIterable<AssistantEvent>, received: AssistantEvent[]) {
+  for await (const event of events) received.push(event)
 }
 
 // The id of the Conversation these Events started.
 const startedBy = ([start]: AssistantEvent[]) => (start?.type === 'conversation.start' ? start.id : '')
 
-const turnsOf = async (id: string) => (await assistantApiConversation(id, allOff).json()).turns
+const turnsOf = async (id: string) => (await assistantApiConversation(id)).turns
 
 // The names of the tools the model was offered.
 const offered = ({ tools }: Asked) => tools?.map(({ name }) => name)
@@ -111,7 +106,7 @@ describe('the Assistant API with a model Engine', () => {
   it("a real Reply: the model's answer streams in as the Reply's text", async () => {
     const { engine, asked } = model(says(text('Pages '), text('rest in '), text('folders.')))
 
-    const events = await eventsOf(await assistantApiQuestion(question('write a haiku about documents'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('write a haiku about documents'), allOff, engine))
 
     expect(events).toEqual([
       { type: 'conversation.start', id: expect.any(String), title: 'write a haiku about documents' },
@@ -132,7 +127,7 @@ describe('the Assistant API with a model Engine', () => {
   it("the model's thinking shows: its thinking streams as Thinking, before the answer", async () => {
     const { engine } = model(says(thinking('A haiku is '), thinking('5-7-5.'), text('Pages rest.')))
 
-    const events = await eventsOf(await assistantApiQuestion(question('write a haiku'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('write a haiku'), allOff, engine))
 
     expect(events.slice(1)).toEqual([
       { type: 'message.start', id: expect.any(String) },
@@ -145,9 +140,9 @@ describe('the Assistant API with a model Engine', () => {
 
   it("the model remembers the Conversation: it is given each earlier Question and its Reply's text, not its thinking", async () => {
     const { engine, asked } = model(says(thinking('A name.'), text('Hello, Sam!')))
-    const id = startedBy(await eventsOf(await assistantApiQuestion(question('my name is Sam'), allOff, engine)))
+    const id = startedBy(await eventsOf(assistantApiQuestion(question('my name is Sam'), allOff, engine)))
 
-    await eventsOf(await assistantApiQuestion(question('what is my name?', { conversation: id }), allOff, engine))
+    await eventsOf(assistantApiQuestion(question('what is my name?', { conversation: id }), allOff, engine))
 
     expect(asked[1].messages).toEqual([
       { role: 'system', content: 'You are a test assistant.' },
@@ -160,7 +155,7 @@ describe('the Assistant API with a model Engine', () => {
   it('a reopened Conversation is the same: each Turn keeps its thinking and text', async () => {
     const { engine } = model(says(thinking('Short '), thinking('one.'), text('Pages '), text('rest.')))
 
-    const id = startedBy(await eventsOf(await assistantApiQuestion(question('write a haiku'), allOff, engine)))
+    const id = startedBy(await eventsOf(assistantApiQuestion(question('write a haiku'), allOff, engine)))
 
     expect(await turnsOf(id)).toEqual([
       {
@@ -173,48 +168,35 @@ describe('the Assistant API with a model Engine', () => {
     ])
   })
 
-  it('the model cannot answer: the Question fails with the cause, in the server log too, and makes no Conversation', async () => {
+  it('the model cannot answer: the Question fails with the cause, and makes no Conversation', async () => {
     const { engine } = model({ refuses: 'Ollama is not reachable at http://localhost:11434/v1' })
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const before = await assistantApiConversations(allOff).json()
+    const before = await assistantApiConversations()
 
-    const response = await assistantApiQuestion(question('hello'), allOff, engine)
+    const asking = eventsOf(assistantApiQuestion(question('hello'), allOff, engine))
 
-    const cause = 'Assistant failed: Ollama is not reachable at http://localhost:11434/v1'
-    expect(response.status).toBe(500)
-    expect(await response.text()).toBe(cause)
-    expect(log).toHaveBeenCalledWith(cause)
-    expect(await assistantApiConversations(allOff).json()).toEqual(before)
+    await expect(asking).rejects.toThrow('Ollama is not reachable at http://localhost:11434/v1')
+    expect(await assistantApiConversations()).toEqual(before)
   })
 
-  it('the model breaks mid-Reply: the stream breaks after the partial Reply, which is not kept, and the server log says so', async () => {
+  it('the model breaks mid-Reply: the Events break after the partial Reply, which is not kept', async () => {
     const { engine } = model({ says: [text('Pages ')], then: 'breaks' })
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const received: AssistantEvent[] = []
 
-    const body = (await assistantApiQuestion(question('hello'), allOff, engine)).body!
-    const reading = (async () => {
-      for await (const event of assistantEvents(body)) received.push(event)
-    })()
+    const reading = receiving(assistantApiQuestion(question('hello'), allOff, engine), received)
 
-    await expect(reading).rejects.toThrow()
+    await expect(reading).rejects.toThrow('The fake model stopped before it was done')
     expect(received.slice(1)).toEqual([
       { type: 'message.start', id: expect.any(String) },
       { type: 'text.delta', text: 'Pages ' },
     ])
     expect(await turnsOf(startedBy(received))).toEqual([])
-    expect(log).toHaveBeenCalledWith('Assistant broke mid-Reply: The fake model stopped before it was done')
   })
 
   it('Stop stops the model: cancelling the Reply stops the model', async () => {
     const { engine, stopped } = model({ says: [text('Filing is ')], then: 'waits' })
-    const body = (await assistantApiQuestion(question('write 500 words about filing'), allOff, engine)).body!
-    const reader = body.getReader()
-    const decoder = new TextDecoder()
-    let received = ''
 
-    while (!received.includes('event: text.delta')) received += decoder.decode((await reader.read()).value)
-    await reader.cancel()
+    for await (const event of assistantApiQuestion(question('write 500 words about filing'), allOff, engine))
+      if (event.type === 'text.delta') break
 
     await vi.waitFor(() => expect(stopped).toEqual([true]))
   })
@@ -222,40 +204,31 @@ describe('the Assistant API with a model Engine', () => {
   it('Stop stops the model before it says anything: the request going away stops the model', async () => {
     const { engine, stopped } = model({ says: [], then: 'waits' })
     const stop = new AbortController()
-    const reader = (await assistantApiQuestion(question('write 500 words', { signal: stop.signal }), allOff, engine)).body!.getReader()
-    await reader.read()
-    reader.read().catch(() => {})
+    const events = assistantApiQuestion(question('write 500 words', { signal: stop.signal }), allOff, engine)[
+      Symbol.asyncIterator
+    ]()
+    await events.next()
+    events.next().catch(() => {})
 
     stop.abort()
 
     await vi.waitFor(() => expect(stopped).toEqual([true]))
   })
 
-  it('Stop stops the model before it begins: the request going away stops the model, and is no failure', async () => {
+  it('Stop stops the model before it begins: the request going away stops the model, and makes no Conversation', async () => {
     // The model is loading: it has not answered yet, and fails once it is stopped.
     const loading = ({ signal }: Asked) =>
       new Promise<ModelScript>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
     const { engine, asked, stopped } = model(loading)
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const stop = new AbortController()
-    const asking = assistantApiQuestion(question('hello', { signal: stop.signal }), allOff, engine)
+    const asking = eventsOf(assistantApiQuestion(question('hello', { signal: stop.signal }), allOff, engine))
     await vi.waitFor(() => expect(asked).toHaveLength(1))
 
     stop.abort()
 
-    await asking
+    await expect(asking).rejects.toThrow()
     expect(stopped).toEqual([true])
-    expect(log).not.toHaveBeenCalled()
-  })
-
-  it('the switch that fails every request still works, without asking the model', async () => {
-    const { engine, asked } = model(says(text('Hi.')))
-    const fails = { ...allOff, 'assistant.fails': true }
-
-    const response = await assistantApiQuestion(question('hello'), fails, engine)
-
-    expect(response.status).toBe(500)
-    expect(asked).toEqual([])
+    expect(await assistantApiConversations()).toEqual([])
   })
 })
 
@@ -266,7 +239,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Book trains and hotels.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('what does our travel policy say?'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('what does our travel policy say?'), allOff, engine))
 
     expect(events.slice(1)).toEqual([
       { type: 'message.start', id: expect.any(String) },
@@ -289,7 +262,7 @@ describe('the model looks things up and shows searches', () => {
       },
       { role: 'tool', callId: 'call_1', content: travelGuidelines },
     ])
-    expect((await assistantApiConversation(startedBy(events), allOff).json()).workspace).toBeNull()
+    expect((await assistantApiConversation(startedBy(events))).workspace).toBeUndefined()
   })
 
   it('two tool calls in one answer: both are used, in order, and each result names its own call', async () => {
@@ -298,7 +271,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Done.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('travel and reports?'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('travel and reports?'), allOff, engine))
 
     expect(events.filter(({ type }) => type === 'step.end').map((step) => 'title' in step && step.title)).toEqual([
       'Searched for "travel" · 1 document',
@@ -317,7 +290,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Both found.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('compare leave and pensions'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('compare leave and pensions'), allOff, engine))
 
     expect(events.slice(1)).toEqual([
       { type: 'message.start', id: expect.any(String) },
@@ -345,7 +318,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Five reports.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('show me the reports'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show me the reports'), allOff, engine))
 
     expect(events.slice(1)).toEqual([
       { type: 'message.start', id: expect.any(String) },
@@ -361,8 +334,8 @@ describe('the model looks things up and shows searches', () => {
       { type: 'text.delta', text: '\n\nFive reports.' },
       { type: 'message.end' },
     ])
-    const { workspace, turns } = await assistantApiConversation(startedBy(events), allOff).json()
-    expect(workspace.results.map(({ title }: Document) => title)).toEqual([
+    const { workspace, turns } = await assistantApiConversation(startedBy(events))
+    expect((workspace?.results as Document[]).map(({ title }) => title)).toEqual([
       'Annual Report 2025',
       'Quarterly Sales Report',
       'Incident Report: Website Outage',
@@ -383,7 +356,7 @@ describe('the model looks things up and shows searches', () => {
       says(thinking('Name a few.'), text('Five reports.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('show me the reports'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show me the reports'), allOff, engine))
 
     expect(await turnsOf(startedBy(events))).toEqual([
       {
@@ -402,8 +375,7 @@ describe('the model looks things up and shows searches', () => {
     // The model is asked to answer the second Question: the user types "audit" in the Workspace before the model shows
     // its search.
     const edited = async () => {
-      const edit = new Request('http://localhost', { method: 'PUT', body: JSON.stringify({ widget: 'search', query: 'audit' }) })
-      await assistantApiWorkspaceEdit(edit, workspaceId, allOff)
+      await api(allOff).editWorkspace(workspaceId, { widget: 'search', query: 'audit' })
       return says(call('call_2', 'show_search', 'policy'))
     }
     const { engine, asked } = model(
@@ -412,12 +384,12 @@ describe('the model looks things up and shows searches', () => {
       edited,
       says(text('Policies.')),
     )
-    const first = await eventsOf(await assistantApiQuestion(question('show me the reports'), allOff, engine))
+    const first = await eventsOf(assistantApiQuestion(question('show me the reports'), allOff, engine))
     const reports = shownBy(first)
     workspaceId = reports.id
 
     const events = await eventsOf(
-      await assistantApiQuestion(
+      assistantApiQuestion(
         question('show me the policies', { conversation: startedBy(first), workspace: reports }),
         allOff,
         engine,
@@ -432,7 +404,7 @@ describe('the model looks things up and shows searches', () => {
       results: expect.any(Array),
     })
     expect(events.map(({ type }) => type)).not.toContain('workspace.update')
-    expect((await assistantApiConversation(startedBy(first), allOff).json()).workspace).toMatchObject({
+    expect((await assistantApiConversation(startedBy(first))).workspace).toMatchObject({
       version: 2,
       query: 'audit',
     })
@@ -446,7 +418,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Here are the reports.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('show me everything'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show me everything'), allOff, engine))
 
     expect(events.filter(({ type }) => type.startsWith('workspace.'))).toEqual([
       expect.objectContaining({ type: 'workspace.update', query: 'report' }),
@@ -465,10 +437,10 @@ describe('the model looks things up and shows searches', () => {
       says(text('The risk register.')),
       says(text('You are looking at the risk register.')),
     )
-    const first = await eventsOf(await assistantApiQuestion(question('show me risks'), allOff, engine))
+    const first = await eventsOf(assistantApiQuestion(question('show me risks'), allOff, engine))
 
     await eventsOf(
-      await assistantApiQuestion(
+      assistantApiQuestion(
         question('what am I looking at?', { conversation: startedBy(first), workspace: shownBy(first) }),
         allOff,
         engine,
@@ -487,10 +459,10 @@ describe('the model looks things up and shows searches', () => {
       says(thinking('One guide.'), text('Book trains.')),
       says(text('Travel Guidelines.')),
     )
-    const first = await eventsOf(await assistantApiQuestion(question('what does our travel policy say?'), allOff, engine))
+    const first = await eventsOf(assistantApiQuestion(question('what does our travel policy say?'), allOff, engine))
 
     await eventsOf(
-      await assistantApiQuestion(question('which of those is newest?', { conversation: startedBy(first) }), allOff, engine),
+      assistantApiQuestion(question('which of those is newest?', { conversation: startedBy(first) }), allOff, engine),
     )
 
     expect(asked[2].messages.slice(1)).toEqual([
@@ -511,7 +483,7 @@ describe('the model looks things up and shows searches', () => {
       asked.tools ? says(call('call_1', 'search_documents', 'policy')) : says(text('Here is what I have.'))
     const { engine, asked } = model(lookingUpUntilStopped)
 
-    const events = await eventsOf(await assistantApiQuestion(question('look up everything'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('look up everything'), allOff, engine))
 
     expect(events.filter(({ type }) => type === 'step.end')).toHaveLength(8)
     expect(events.at(-2)).toEqual({ type: 'text.delta', text: 'Here is what I have.' })
@@ -525,7 +497,7 @@ describe('the model looks things up and shows searches', () => {
       asked.tools ? says(call('call_2', 'search_documents', 'policy')) : says(text('Here is what I have.'))
     const { engine } = model(says(call('call_1', 'show_search', 'report')), lookingUpUntilStopped)
 
-    const events = await eventsOf(await assistantApiQuestion(question('show and tell'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show and tell'), allOff, engine))
 
     expect(events.filter(({ type }) => type === 'workspace.update')).toHaveLength(1)
     expect(events.filter(({ type }) => type === 'step.end')).toHaveLength(8)
@@ -535,31 +507,24 @@ describe('the model looks things up and shows searches', () => {
   it('too many lookups: a model that calls tools once it has none is answered no more, and the Reply ends', async () => {
     const { engine, asked } = model(says(text('More. '), call('call_1', 'search_documents', 'policy')))
 
-    const events = await eventsOf(await assistantApiQuestion(question('look up everything'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('look up everything'), allOff, engine))
 
     expect(events.filter(({ type }) => type === 'step.end')).toHaveLength(8)
     expect(events.at(-1)).toEqual({ type: 'message.end' })
     expect(asked).toHaveLength(9)
   })
 
-  it('the model fails after a lookup: the stream breaks after the step, the partial Reply is not kept, and the server log says so', async () => {
+  it('the model fails after a lookup: the Events break after the step, and the partial Reply is not kept', async () => {
     const { engine } = model(says(call('call_1', 'search_documents', 'travel')), {
       refuses: 'Ollama refused model "test-model": 500 Internal Server Error: out of memory',
     })
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const received: AssistantEvent[] = []
 
-    const body = (await assistantApiQuestion(question('travel?'), allOff, engine)).body!
-    const reading = (async () => {
-      for await (const event of assistantEvents(body)) received.push(event)
-    })()
+    const reading = receiving(assistantApiQuestion(question('travel?'), allOff, engine), received)
 
-    await expect(reading).rejects.toThrow()
+    await expect(reading).rejects.toThrow('Ollama refused model "test-model": 500 Internal Server Error: out of memory')
     expect(received.slice(1).map(({ type }) => type)).toEqual(['message.start', 'step.start', 'step.end'])
     expect(await turnsOf(startedBy(received))).toEqual([])
-    expect(log).toHaveBeenCalledWith(
-      'Assistant broke mid-Reply: Ollama refused model "test-model": 500 Internal Server Error: out of memory',
-    )
   })
 
   it('Stop stops the model after a lookup: cancelling the Reply stops the model asked after it', async () => {
@@ -567,13 +532,9 @@ describe('the model looks things up and shows searches', () => {
       says: [text('Travel is ')],
       then: 'waits',
     })
-    const body = (await assistantApiQuestion(question('travel?'), allOff, engine)).body!
-    const reader = body.getReader()
-    const decoder = new TextDecoder()
-    let received = ''
 
-    while (!received.includes('event: text.delta')) received += decoder.decode((await reader.read()).value)
-    await reader.cancel()
+    for await (const event of assistantApiQuestion(question('travel?'), allOff, engine))
+      if (event.type === 'text.delta') break
 
     await vi.waitFor(() => expect(stopped).toEqual([false, true]))
   })
@@ -586,7 +547,7 @@ describe('the model looks things up and shows searches', () => {
     )
 
     const events = await eventsOf(
-      await assistantApiQuestion(question('what does our travel policy say?'), searchFails, engine),
+      assistantApiQuestion(question('what does our travel policy say?'), searchFails, engine),
     )
 
     expect(events.slice(2)).toEqual([
@@ -602,7 +563,7 @@ describe('the model looks things up and shows searches', () => {
     const searchFails = { ...allOff, 'search.fails': true }
     const { engine, asked } = model(says(call('call_1', 'show_search', 'report')), says(text('Searching failed.')))
 
-    const events = await eventsOf(await assistantApiQuestion(question('show me the reports'), searchFails, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show me the reports'), searchFails, engine))
 
     expect(events.slice(2)).toEqual([{ type: 'text.delta', text: 'Searching failed.' }, { type: 'message.end' }])
     expect(asked[1].messages.at(-1)?.content).toContain('The search failed, so nothing was shown')
@@ -615,7 +576,7 @@ describe('the model looks things up and shows searches', () => {
       says(text('Done.')),
     )
 
-    const events = await eventsOf(await assistantApiQuestion(question('show me the reports'), allOff, engine))
+    const events = await eventsOf(assistantApiQuestion(question('show me the reports'), allOff, engine))
 
     expect(events.map(({ type }) => type)).toEqual([
       'conversation.start',
@@ -628,7 +589,7 @@ describe('the model looks things up and shows searches', () => {
       'text.delta',
       'message.end',
     ])
-    const reopened = await assistantApiConversation(startedBy(events), allOff).json()
+    const reopened = await assistantApiConversation(startedBy(events))
     expect(reopened.turns).toEqual([
       {
         question: 'show me the reports',
@@ -657,12 +618,11 @@ describe('the model looks things up and shows searches', () => {
     // Only the model is given a lookup's documents, such as this snippet: the user sees the Step and the titles.
     const given = 'Booking trains and hotels in line with the travel policy.'
 
-    const stream = await (await assistantApiQuestion(question('what does our travel policy say?'), allOff, engine)).text()
+    const events = await eventsOf(assistantApiQuestion(question('what does our travel policy say?'), allOff, engine))
 
-    expect(stream).toContain('Searched for \\"travel policy\\" · 1 document')
-    expect(stream).not.toContain(given)
-    const id = /"id":"([^"]+)","title":"what does our travel policy say\?"/.exec(stream)![1]
-    expect(JSON.stringify(await assistantApiConversation(id, allOff).json())).not.toContain(given)
+    expect(events).toContainEqual(expect.objectContaining({ type: 'step.end', title: 'Searched for "travel policy" · 1 document' }))
+    expect(JSON.stringify(events)).not.toContain(given)
+    expect(JSON.stringify(await assistantApiConversation(startedBy(events)))).not.toContain(given)
   })
 })
 
@@ -670,7 +630,7 @@ describe('the model Engine and the Manifest', () => {
   it("Search is on: the model is told how to use Search's tools, after the system prompt, and is offered them", async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
-    await eventsOf(await api(allOff, engine, [search(allOff)]).ask(question('hello')))
+    await eventsOf(ask(api(allOff, engine, [search(allOff)]), question('hello')))
 
     const [system] = asked[0].messages
     expect(system.content.startsWith('You are a test assistant.\n\nYou have two tools:\n\n- `search_documents` looks up')).toBe(true)
@@ -681,7 +641,7 @@ describe('the model Engine and the Manifest', () => {
   it('the Manifest turns it on: without Search, the model is offered no tools and told of none', async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
-    await eventsOf(await api(allOff, engine, []).ask(question('hello')))
+    await eventsOf(ask(api(allOff, engine, []), question('hello')))
 
     expect(asked[0].messages[0]).toEqual({ role: 'system', content: 'You are a test assistant.' })
     expect(asked[0].tools).toBeUndefined()
@@ -693,7 +653,7 @@ describe('the model Engine and the Manifest', () => {
       says(text('I cannot search.')),
     )
 
-    const events = await eventsOf(await api(allOff, engine, []).ask(question('search for policy')))
+    const events = await eventsOf(ask(api(allOff, engine, []), question('search for policy')))
 
     expect(events.map(({ type }) => type)).toEqual(['conversation.start', 'message.start', 'text.delta', 'message.end'])
     expect(asked[1].messages.slice(-2)).toEqual([
@@ -708,7 +668,7 @@ describe('the model Engine and the Manifest', () => {
       says(text('Sorry.')),
     )
 
-    const events = await eventsOf(await api(allOff, engine).ask(question('search for policy')))
+    const events = await eventsOf(ask(api(allOff, engine), question('search for policy')))
 
     expect(events.map(({ type }) => type)).not.toContain('workspace.update')
     expect(asked[1].messages.at(-1)).toEqual({
