@@ -47,4 +47,6 @@ And the assistant tells me it couldn't read it, and answers as best it can
 - Reading is a Lookup: the assistant reads the document out of sight, as a Step, and the Workspace never changes.
 - The Step's words: running "Reading '<title>'", done "Read '<title>'", failed "Couldn't read '<title>'".
 - The same "only documents it has found" rule as opening (ticket 03), and as easy to change.
+- A document it hasn't found shows no Step: the assistant says it hasn't found that document and offers to search. A
+  "Couldn't read" Step is only for a document it found but couldn't load.
 - Reading is how the assistant gets a document's whole text; what it is told of an open document stays a reference.
