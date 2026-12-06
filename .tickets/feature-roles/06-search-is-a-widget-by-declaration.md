@@ -84,3 +84,27 @@ Then its heading and the Proposal's wording come from Search's declaration, and 
 - Edits and Proposals follow one rule for every Widget, written once: the rule is about who changed the Widget last.
 - The Assistant API's Events on the wire (ADR 0001) keep their shape.
 - A second liquid Widget is out of scope: it is the next epic, and the test of this ticket.
+- Built: the declaration is `src/search/searchWidget.logic.ts` (`searchWidget`); the Assistant's types for it are in
+  `src/assistant/widget.logic.ts`. The shell hands it over in two places: the server's wiring, as served
+  (`servedSearchWidget`), and the root route, with what draws it (`SearchWidget.page.tsx`). A Widget's name is its
+  feature's id.
+- The Manifest turns a Widget on in the app's own Assistant API, where the assistant's tools are: the server's wiring
+  keeps only the Widgets the Manifest names. The browser draws any Widget the app has a declaration for, whatever
+  the Manifest says: another Assistant API decides for itself what it opens (ADR 0001), and the journey "Events the UI
+  does not know, from another assistant" runs with `FEATURES=assistant` and expects Search in the Workspace.
+- The tool descriptions the model read before the ticket are kept, word for word, under the Screen's action `search`;
+  `retry` is not declared, so the assistant cannot retry. `searchActions` stays the words for a person.
+- A Lookup is a declared action taken out of sight, as a Step: the declaration says which actions may be (`looksUp`).
+  So the Lookup is Search's too, and a Manifest without Search leaves the assistant no Lookup either.
+- What the Assistant said of Search moved to Search: the part of the system prompt about its tools
+  (`searchWidgetGuidance.logic.md`, added to the prompt while Search is on; the prompt the model gets is unchanged),
+  and the part of the mock assistant's script that tries Search (`searchScript.logic.ts`: "search for", "research",
+  "think first", "what am I looking at?"), which the wiring gives the scripted Engine, so a production build has
+  none of it.
+- The Assistant Screen no longer carries a Search Screen: its Workspace holds the Widget's state and the user's Edit,
+  and the Widget draws itself from them with its own Session and View, afresh each time it is sent (so
+  `useSearchWith` lost `restart`).
+- Contract tests count as tests for "nothing about Search in the Assistant": they try the Assistant with Search.
+- Without Search, the script's default Reply is 'I have nothing to show you here yet. Try "show me formatting".'
+- The model is told `Use <tools>, with the arguments it asks for.` when it misuses a tool, where it was told
+  `…, with a query.`

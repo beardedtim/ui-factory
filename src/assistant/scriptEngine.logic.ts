@@ -1,21 +1,30 @@
 import type { AssistantEvent } from './assistant.logic'
 import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'
-import { counted, type Engine, type ReplyTools, type ShownSearch, type WorkspaceSnapshot } from './engine.logic'
+import type { Engine, ReplyTool, Used, WorkspaceSnapshot } from './engine.logic'
 
 // The mock assistant's script. It is not an LLM: it is only there to prove the Assistant API.
-// "search for X" or "find X", in any case, shows Search for the Query X in the Workspace.
-const searchQuestion = /^(?:search\s+for|find)\s+(.+)$/i
-// "research X", in any case, looks X up in steps the Reply shows, and answers from what it found, leaving the
-// Workspace alone.
-const researchQuestion = /^research\s+(.+)$/i
-// "think first", in any case, thinks, looks up "policy" in a step, says what it found, thinks again, and answers, so
-// Thinking can be seen before and between the other parts of a Reply.
-const thinkFirstQuestion = /^think\s+first$/i
-// "what am I looking at?", in any case, says what the Workspace shows, from the snapshot that comes with the Question.
-const lookingAtQuestion = /^what\s+am\s+i\s+looking\s+at\??$/i
 
-// What the mock assistant says to a Question it does not recognise.
-const defaultReply = 'I can search the documents for you. Try "search for policy".'
+// The part of the script that tries one Widget, written beside the Widget's declaration. It is used only in a Reply
+// that has the Widget's tools.
+export type WidgetScript = {
+  // The name of the Widget it tries.
+  widget: string
+  // What the script says to a Question it does not recognise, while the Widget is on.
+  otherwise: string
+  // The Reply's Events, from message.start, to a Question this part recognises, or nothing to one it does not.
+  replies: (question: string, reply: ScriptedReply) => Iterable<AssistantEvent> | AsyncIterable<AssistantEvent> | undefined
+}
+
+// What a part of the script is given for one Reply: the Workspace snapshot that came with the Question, a way to use
+// one of its Widget's tools, by the tool's name and with its arguments, and whether the Reply drops.
+export type ScriptedReply = {
+  workspace: WorkspaceSnapshot
+  tool: (tool: string, args: Record<string, unknown>) => AsyncGenerator<AssistantEvent, Used>
+  drops: boolean
+}
+
+// What the mock assistant says to a Question it does not recognise, with no Widget on.
+const defaultReply = 'I have nothing to show you here yet. Try "show me formatting".'
 
 // Replies in markdown, so the formatting can be tried by hand. "show me formatting", in any case, gives a sample of
 // every element a Reply formats; "show me html" gives raw HTML with a script tag, which must show as text and never run.
@@ -46,65 +55,59 @@ const scriptedReplies: Record<string, string[]> = {
   'show me html': ['Here is some HTML: <b>bold</b><script>alert(1)</script>'],
 }
 
-// The Engine in which the mock assistant's script writes the Replies, with the Dev switches of the request being
-// answered: while `assistant.slow` is on, each Event comes the Event pace (300 milliseconds by default) after the one
-// before, and a Step ends the Step pace (1.5 seconds) after it starts; while `assistant.drops` is on, the Reply stops
-// halfway, without message.end. Only this Engine heeds them.
+// The Engine in which the mock assistant's script writes the Replies, with these parts for the Widgets, and the Dev
+// switches of the request being answered: while `assistant.slow` is on, each Event comes the Event pace (300
+// milliseconds by default) after the one before, and a Step ends the Step pace (1.5 seconds) after it starts; while
+// `assistant.drops` is on, the Reply stops halfway, without message.end. Only this Engine heeds them.
 export const scriptEngine =
-  ({ switches, paces = devPaces({}) }: { switches: () => DevSwitches; paces?: Paces }): Engine =>
+  ({
+    switches,
+    paces = devPaces({}),
+    scripts = [],
+  }: {
+    switches: () => DevSwitches
+    paces?: Paces
+    scripts?: readonly WidgetScript[]
+  }): Engine =>
   async ({ question, workspace, tools }) => {
     const now = switches()
-    return paced(now['assistant.slow'] && paces, scripted(question, workspace, tools, now['assistant.drops']))
+    const on = scripts.filter(({ widget }) => tools.some((tool) => tool.widget === widget))
+    return paced(now['assistant.slow'] && paces, scripted(question, on, { workspace, tool: using(tools), drops: now['assistant.drops'] }))
   }
 
-// The script's Reply to this Question, made as it is sent.
-function scripted(question: string, workspace: WorkspaceSnapshot, tools: ReplyTools, drops: boolean) {
-  const researched = researchQuestion.exec(question)?.[1]
-  if (researched) return research(researched, { drops, tools })
-  if (thinkFirstQuestion.test(question)) return thinkFirst(tools)
-  const query = searchQuestion.exec(question)?.[1]
-  if (query) return searchFor(query, { drops, tools })
-  const scripted = scriptedReplies[question.toLowerCase()]
-  return replyEvents({ text: lookingAtQuestion.test(question) ? lookingAt(workspace) : (scripted?.join('\n') ?? defaultReply), drops })
+// The script's Reply to this Question, made as it is sent: what the first of these parts to recognise it replies, or
+// else one of the Replies in markdown, or else what the first part says otherwise.
+function scripted(question: string, scripts: readonly WidgetScript[], reply: ScriptedReply) {
+  for (const script of scripts) {
+    const events = script.replies(question, reply)
+    if (events) return events
+  }
+  const text = scriptedReplies[question.toLowerCase()]?.join('\n') ?? scripts[0]?.otherwise ?? defaultReply
+  return replyEvents({ text, drops: reply.drops })
 }
 
-// The Reply to "search for X": it shows Search for the Query, deciding whether the Workspace changes or the search is
-// proposed once the Reply has begun, and says how many documents it found, with the Workspace Event after the first
-// words; or says the search failed.
-async function* searchFor(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): AsyncGenerator<AssistantEvent> {
-  yield { type: 'message.start', id: crypto.randomUUID() }
-  const [shown, shows] = await ran(tools.showSearch(query))
-  yield* replyEvents({ text: foundFor(query, shown), shown: shows, drops, started: true })
-}
-
-// What the script says once it showed a search.
-function foundFor(query: string, shown: ShownSearch): string {
-  if (shown.outcome === 'failed') return `I could not search for "${query}": the search failed.`
-  const count = shown.search.results.length
-  return count === 0 ? `I found no documents for "${query}".` : `I found ${counted(shown.search.results)} for "${query}".`
-}
-
-// What the user is looking at, from the Workspace snapshot that came with their Question.
-function lookingAt({ widget, query, results = [] }: WorkspaceSnapshot): string {
-  if (widget !== 'search') return defaultReply
-  if (!query) return "You're not searching for anything yet."
-  if (results.length === 0) return `You're looking at no results for "${query}".`
-  return `You're looking at ${results.length} ${results.length === 1 ? 'result' : 'results'} for "${query}".`
-}
+// Uses the one of these tools with this name, which the Reply must have.
+const using =
+  (tools: readonly ReplyTool[]): ScriptedReply['tool'] =>
+  (name, args) => {
+    const tool = tools.find((one) => one.name === name)
+    if (!tool) throw new Error(`The script uses a tool the Reply does not have: ${name}`)
+    return tool.use(args)
+  }
 
 // How many words each text.delta of the mock assistant's Replies carries.
 const wordsPerDelta = 3
 
-// The Reply's Events, made as they are sent: its text a few words at a time, with the Events that show a search, if
+// The Reply's Events, made as they are sent: its text a few words at a time, with the Events a tool sent (`sent`), if
 // any, after the first words. A Reply that drops ends the stream halfway through its text.
-function* replyEvents({
+export function* replyEvents({
   text,
-  shown = [],
+  sent: fromTool = [],
   drops,
   started = false,
 }: {
   text: string
-  shown?: AssistantEvent[]
+  sent?: AssistantEvent[]
   drops: boolean
   started?: boolean
 }): Generator<AssistantEvent> {
@@ -113,7 +116,7 @@ function* replyEvents({
   if (!started) yield { type: 'message.start', id: crypto.randomUUID() }
   for (const [index, piece] of sent.entries()) {
     yield { type: 'text.delta', text: piece }
-    if (index === 0) yield* shown
+    if (index === 0) yield* fromTool
   }
   // The stream ends here, without message.end. (Throwing would break the connection instead, but the server may not
   // have sent the Events before it yet.)
@@ -129,64 +132,18 @@ function inPieces(text: string): string[] {
   )
 }
 
-// The Reply to "research X", made as it is sent: it says it will look, looks the Query up in one Step, and, if it found
-// any, reads the first in a second, then answers from what it found, each Step worded for the UI to show as it is. A
-// failed lookup fails its Step, and the Reply carries on to say so. A Reply that drops ends the stream while its first
-// Step runs.
-async function* research(query: string, { drops, tools }: { drops: boolean; tools: ReplyTools }): AsyncGenerator<AssistantEvent> {
-  yield { type: 'message.start', id: crypto.randomUUID() }
-  yield* say('Let me look that up.')
-  if (drops) {
-    yield { type: 'step.start', id: crypto.randomUUID(), title: `Searching for "${query}"` }
-    return
-  }
-  const found = yield* tools.lookUp(query)
-  if (!found) yield* say(`I could not look up "${query}": the search failed.`)
-  else {
-    const [closest] = found
-    if (!closest) yield* say(`I found no documents about "${query}".`)
-    else {
-      const reading = crypto.randomUUID()
-      yield { type: 'step.start', id: reading, title: `Reading "${closest.title}"` }
-      yield { type: 'step.end', id: reading, title: `Read "${closest.title}"`, detail: [closest.snippet] }
-      yield* say(
-        `I found ${counted(found)} about "${query}". The closest is **${closest.title}**, which says: "${closest.snippet}"`,
-      )
-    }
-  }
-  yield { type: 'message.end' }
-}
-
-// The Reply to "think first", made as it is sent: Thinking, a Step that looks up "policy", text saying what it found,
-// more Thinking, and more text, so every place Thinking can take in a Reply shows.
-async function* thinkFirst(tools: ReplyTools): AsyncGenerator<AssistantEvent> {
-  yield { type: 'message.start', id: crypto.randomUUID() }
-  yield* think(
-    'The user wants me to think before I answer. I should look up the policies first, then say which matters most.',
-  )
-  const found = yield* tools.lookUp('policy')
-  const [closest] = found ?? []
-  if (!found || !closest) yield* say('I could not find any policies.')
-  else {
-    yield* say(`I found ${counted(found)} about "policy".`)
-    yield* think(`Which of them is closest? ${closest.title} comes first, so I will name that one.`)
-    yield* say(`The closest is **${closest.title}**.`)
-  }
-  yield { type: 'message.end' }
-}
-
 // Says text in the Reply, a few words per text.delta.
-function* say(text: string): Generator<AssistantEvent> {
+export function* say(text: string): Generator<AssistantEvent> {
   for (const piece of inPieces(text)) yield { type: 'text.delta', text: piece }
 }
 
 // Thinks in the Reply, a few words per thinking.delta.
-function* think(text: string): Generator<AssistantEvent> {
+export function* think(text: string): Generator<AssistantEvent> {
   for (const piece of inPieces(text)) yield { type: 'thinking.delta', text: piece }
 }
 
 // What a tool gives back, run to its end now, and the Events it sent, to pass on later.
-async function ran<Result>(tool: AsyncGenerator<AssistantEvent, Result>): Promise<[Result, AssistantEvent[]]> {
+export async function ran<Result>(tool: AsyncGenerator<AssistantEvent, Result>): Promise<[Result, AssistantEvent[]]> {
   const events: AssistantEvent[] = []
   for (let next = await tool.next(); ; next = await tool.next()) {
     if (next.done) return [next.value, events]

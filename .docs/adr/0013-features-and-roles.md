@@ -20,8 +20,8 @@ Every file carries one of five roles in its name, before its extension and befor
 | page | Calls Sessions and arranges views | views, sessions, pages, types from logic | React, Chakra |
 | edge | Server functions, routes, Adapters, wiring: whatever touches the Framework or the outside | every role | anything |
 
-A role may always import its own role, in its own feature or another: the Assistant's view shows Search's view, and
-its logic uses the shell's Dev switches. Tests and stories obey their role's rule, and may also use its test
+A role may always import its own role, in its own feature or another: Search's declaration as a Widget uses the
+Assistant's types, and the Assistant's logic uses the shell's Dev switches. Tests and stories obey their role's rule, and may also use its test
 packages: Vitest for logic, Vitest and Testing Library for sessions, Storybook for views and pages. Fakes
 (`fakeDocuments.logic.ts`) and Contract tests (`findDocuments.logic.contract.ts`) are for tests and stories only:
 nothing else may import them.
@@ -40,8 +40,33 @@ two sides of a feature meet there and nowhere else:
 - a **page** is the one place that calls Sessions and hands their Screens to views.
 
 So the look can be rebuilt on the same Screen without touching the logic, and the logic can be rewritten behind the same
-Screen without touching a view. Screens nest: the Assistant Screen carries a Search Screen for the Workspace, from a
-Search session the Assistant's own Session drives, and the Assistant's view shows it with Search's view.
+Screen without touching a view.
+
+## A feature becomes a Widget by one declaration
+
+The assistant can open a feature in the Workspace, see it as the user does, and act on it as the user could. What makes
+a feature able to is one declaration in its own folder, in logic (`src/search/searchWidget.logic.ts`): the Widget's
+name, the Workspace's heading, the Proposal's wording, and each action of its Screen the assistant may take, described
+in words the model reads. The Assistant's folder says nothing of any feature: it knows a Widget only by the declaration
+the shell hands it, typed in `src/assistant/widget.logic.ts`, and a test fails if Search's name, its Query or its tools
+appear there outside tests and stories.
+
+- **The assistant's tools are exactly the declared actions.** Each is taken in the Workspace, for the user to see, or,
+  where the declaration allows it, out of sight as a Step, a Lookup. So the assistant can do nothing with a Widget
+  that a person could not do by hand. What the model is told about the tools, and the part of the mock assistant's
+  script that tries the Widget, live beside the declaration.
+- **The Manifest turns it on.** The shell hands the declaration over in two places. The server's wiring hands the
+  app's own Assistant API only the Widgets whose name the user's Manifest lists: without it the assistant has no tools
+  for the Widget, and opens none. The root route hands the provider every Widget the app has, so the app draws what
+  the Assistant API opens, also when that API is another's ([ADR 0001](./0001-assistant-api.md)); an Event naming a
+  Widget with no declaration leaves the Workspace as it was.
+- **One rule for Edits and Proposals, for every Widget**, written once in the Assistant: whoever changed the Widget
+  last keeps it. The assistant's change of a Widget the user changed since the Question becomes a Proposal.
+- **The Widget draws itself.** The Workspace part of the Assistant Screen holds the Widget's state and the user's
+  Edit; the feature's own Session and View draw it from them, the same ones as on its page.
+
+Adding a Widget is writing its declaration and handing it over in those two places; nothing in `src/assistant/`
+changes. We did not build more than that: no registry, and no second Widget until a feature needs one.
 
 ## Two levels of story
 

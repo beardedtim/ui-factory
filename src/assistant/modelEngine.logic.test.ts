@@ -11,13 +11,17 @@ import { fakeModel, type FakeAnswer } from './fakeModel.logic'
 import type { Engine } from './engine.logic'
 import { engineContract } from './engine.logic.contract'
 import { modelEngine } from './modelEngine.logic'
+import type { ServedWidget } from './widget.logic'
 import { scriptEngine } from './scriptEngine.logic'
+import { searchScript } from '../search/searchScript.logic'
+import { servedSearchWidget } from '../search/searchWidget.logic'
 
 // The documents the tests search: the sample, a copy of the fixture's.
 const find = fakeDocuments()
 
-// The app's own Assistant API, as the app puts it together, over the fake documents, with these Dev switches and
-// this Engine, with a fresh store for each test.
+// The app's own Assistant API, as the app puts it together, with Search as its one Widget, over the fake documents,
+// with these Dev switches and this Engine, with a fresh store for each test. Search's guidance for the model is left
+// out, so each test's system prompt is the test's own, but in the tests that say otherwise.
 let store = inMemoryStore()
 beforeEach(() => {
   store = inMemoryStore()
@@ -25,8 +29,12 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-const api = (switches: DevSwitches, engine: Engine = scriptEngine({ switches: () => switches })) =>
-  ownAssistantApi({ engine, find, switches: () => switches, store })
+const search = (switches: DevSwitches) => servedSearchWidget({ find, switches })
+const api = (
+  switches: DevSwitches,
+  engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+  widgets: ServedWidget[] = [{ ...search(switches), guidance: undefined }],
+) => ownAssistantApi({ engine, widgets: () => widgets, switches: () => switches, store })
 const assistantApiQuestion = (request: Request, switches: DevSwitches, engine?: Engine) =>
   api(switches, engine).ask(request)
 const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
@@ -655,5 +663,59 @@ describe('the model looks things up and shows searches', () => {
     expect(stream).not.toContain(given)
     const id = /"id":"([^"]+)","title":"what does our travel policy say\?"/.exec(stream)![1]
     expect(JSON.stringify(await assistantApiConversation(id, allOff).json())).not.toContain(given)
+  })
+})
+
+describe('the model Engine and the Manifest', () => {
+  it("Search is on: the model is told how to use Search's tools, after the system prompt, and is offered them", async () => {
+    const { engine, asked } = model(says(text('Hi.')))
+
+    await eventsOf(await api(allOff, engine, [search(allOff)]).ask(question('hello')))
+
+    const [system] = asked[0].messages
+    expect(system.content.startsWith('You are a test assistant.\n\nYou have two tools:\n\n- `search_documents` looks up')).toBe(true)
+    expect(system.content).toContain('- `show_search` opens Search for a query in the Workspace')
+    expect(offered(asked[0])).toEqual(['search_documents', 'show_search'])
+  })
+
+  it('the Manifest turns it on: without Search, the model is offered no tools and told of none', async () => {
+    const { engine, asked } = model(says(text('Hi.')))
+
+    await eventsOf(await api(allOff, engine, []).ask(question('hello')))
+
+    expect(asked[0].messages[0]).toEqual({ role: 'system', content: 'You are a test assistant.' })
+    expect(asked[0].tools).toBeUndefined()
+  })
+
+  it('the Manifest turns it on: without Search, a model that calls its tools anyway opens no Widget, looks nothing up, and is told there is no such tool', async () => {
+    const { engine, asked } = model(
+      says(call('call_1', 'show_search', 'policy'), call('call_2', 'search_documents', 'policy')),
+      says(text('I cannot search.')),
+    )
+
+    const events = await eventsOf(await api(allOff, engine, []).ask(question('search for policy')))
+
+    expect(events.map(({ type }) => type)).toEqual(['conversation.start', 'message.start', 'text.delta', 'message.end'])
+    expect(asked[1].messages.slice(-2)).toEqual([
+      { role: 'tool', callId: 'call_1', content: 'There is no tool "show_search" that takes these arguments.' },
+      { role: 'tool', callId: 'call_2', content: 'There is no tool "search_documents" that takes these arguments.' },
+    ])
+  })
+
+  it('a tool used with arguments that are not its own is not used: the model is told which tools there are', async () => {
+    const { engine, asked } = model(
+      says({ type: 'tool call', id: 'call_1', name: 'show_search', arguments: { words: 'policy' } }),
+      says(text('Sorry.')),
+    )
+
+    const events = await eventsOf(await api(allOff, engine).ask(question('search for policy')))
+
+    expect(events.map(({ type }) => type)).not.toContain('workspace.update')
+    expect(asked[1].messages.at(-1)).toEqual({
+      role: 'tool',
+      callId: 'call_1',
+      content:
+        'There is no tool "show_search" that takes these arguments. Use search_documents or show_search, with the arguments it asks for.',
+    })
   })
 })

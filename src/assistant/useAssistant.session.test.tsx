@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { act, render } from '@testing-library/react'
+import { Fragment } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Document } from '../search/search.logic'
+import type { Document, SearchScreen } from '../search/search.logic'
+import { searchWidget } from '../search/searchWidget.logic'
+import { useSearchWidget } from '../search/useSearchWidget.session'
 import type { Ask, AssistantEvent, ConversationRecord, EditWorkspace, ReplyPart } from './assistant.logic'
+import type { AssistantScreen } from './assistantScreen.logic'
 import { fakeAssistantApi } from './fakeAssistantApi.logic'
-import { AssistantOutside, useAssistant } from './useAssistant.session'
+import { AssistantOutside, useAssistant, useShownWidget, type ShownWidget, type WidgetProps } from './useAssistant.session'
 
 // A part of a Reply that is text.
 const said = (text: string): ReplyPart => ({ type: 'text', text })
@@ -32,12 +35,43 @@ const noEdits: EditWorkspace = async () => {
   throw new Error('No edits')
 }
 
-// An Assistant session that talks to an Assistant API with this `ask` and `editWorkspace`, started with these options.
-function renderSession(ask: Ask, editWorkspace: EditWorkspace = noEdits, options?: Parameters<typeof useAssistant>[0]) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <AssistantOutside assistantApi={{ ...fakeAssistantApi().api, ask, editWorkspace }}>{children}</AssistantOutside>
+// An Assistant session that talks to an Assistant API with this `ask` and `editWorkspace`, started with these options,
+// and handed Search as its one Widget, by Search's declaration, unless `declared` says otherwise. As on the Assistant
+// page, the Widget in the Workspace is drawn as its declaration came, afresh each time it is sent: here by Search's own
+// Session, whose Search Screen is `search`.
+function renderSession(
+  ask: Ask,
+  editWorkspace: EditWorkspace = noEdits,
+  options?: Parameters<typeof useAssistant>[0],
+  declared: (show: ShownWidget['show']) => ShownWidget[] = (show) => [{ ...searchWidget, show }],
+) {
+  const seen: { current?: AssistantScreen; search?: SearchScreen } = {}
+  const SearchSession = (widget: WidgetProps) => {
+    seen.search = useSearchWidget(widget)
+    return null
+  }
+  const Session = () => {
+    const assistant = useAssistant(options)
+    seen.current = assistant
+    const { workspace } = assistant
+    const show = useShownWidget(workspace?.state.widget)
+    return workspace && show ? <Fragment key={workspace.sent}>{show(workspace)}</Fragment> : null
+  }
+  render(
+    <AssistantOutside assistantApi={{ ...fakeAssistantApi().api, ask, editWorkspace }} widgets={declared((widget) => <SearchSession {...widget} />)}>
+      <Session />
+    </AssistantOutside>,
   )
-  return renderHook(() => useAssistant(options), { wrapper }).result
+  return {
+    get current() {
+      if (!seen.current) throw new Error('The session has not started')
+      return seen.current
+    },
+    get search() {
+      if (!seen.search) throw new Error('Nothing in the Workspace yet')
+      return seen.search
+    },
+  }
 }
 
 // What Search shows for "policy" once the assistant opened it.
@@ -142,10 +176,23 @@ describe('useAssistant', () => {
 
     await act(async () => session.current.ask('search for policy'))
 
-    expect(session.current.workspace).toMatchObject({ widget: 'search', opened: 1, search: { state: policyResults } })
+    expect(session.current.workspace).toMatchObject({ opened: 1 })
+    expect(session.search.state).toEqual(policyResults)
     expect(session.current.conversation).toEqual([
       { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
+  })
+
+  it("the Workspace names its Widget: its heading is the title Search's declaration gives", async () => {
+    const session = renderSession(async function* () {
+      yield { type: 'message.start', id: 'm1' }
+      yield { type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] }
+      yield { type: 'message.end' }
+    })
+
+    await act(async () => session.current.ask('search for policy'))
+
+    expect(session.current.workspace?.title).toBe('Search')
   })
 
   it('the Workspace changes mid-reply: shows the results the assistant opened while the Reply is still arriving', async () => {
@@ -161,7 +208,7 @@ describe('useAssistant', () => {
 
     await act(async () => session.current.ask('search for policy'))
 
-    expect(session.current.workspace).toMatchObject({ search: { state: policyResults } })
+    expect(session.search.state).toEqual(policyResults)
     expect(session.current.conversation).toEqual([
       { question: 'search for policy', parts: [said('I found 1')], status: 'replying' },
     ])
@@ -186,8 +233,46 @@ describe('useAssistant', () => {
 
     await act(async () => session.current.ask('show a chart'))
 
-    expect(session.current.workspace).toMatchObject({ widget: 'search', opened: 1, search: { state: policyResults } })
+    expect(session.current.workspace).toMatchObject({ opened: 1 })
+    expect(session.search.state).toEqual(policyResults)
     expect(session.current.conversation.at(-1)).toEqual({ question: 'show a chart', parts: [said('Done.')], status: 'answered' })
+  })
+
+  it("a Widget the app doesn't have: handed no declaration for Search, its Events leave the Workspace as it was, and the Reply still shows", async () => {
+    const session = renderSession(
+      async function* () {
+        yield { type: 'message.start', id: 'm1' }
+        yield { type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] }
+        yield { type: 'workspace.proposal', id: 'w1', widget: 'search', query: 'report', results: [] }
+        yield { type: 'text.delta', text: 'Done.' }
+        yield { type: 'message.end' }
+      },
+      noEdits,
+      undefined,
+      () => [],
+    )
+
+    await act(async () => session.current.ask('search for policy'))
+
+    expect(session.current.workspace).toBeUndefined()
+    expect(session.current.proposal).toBeUndefined()
+    expect(session.current.conversation).toEqual([{ question: 'search for policy', parts: [said('Done.')], status: 'answered' }])
+  })
+
+  it("a Widget the app doesn't have: a Conversation kept with one opens with nothing in the Workspace, and its Questions carry none", async () => {
+    const kept: ConversationRecord = {
+      id: 'c1',
+      title: 'search for policy',
+      turns: [],
+      workspace: { id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] },
+    }
+    const { ask } = fake({ conversations: [kept] })
+    const session = renderSession(ask, noEdits, { from: kept }, () => [])
+
+    await act(async () => session.current.ask('what am I looking at?'))
+
+    expect(session.current.workspace).toBeUndefined()
+    expect(ask.mock.calls).toEqual([['what am I looking at?', undefined, 'c1', expect.any(AbortSignal)]])
   })
 
   it('a new conversation gets its own address: the first question goes in no Conversation, and the session tells of the one the API made', async () => {
@@ -226,7 +311,8 @@ describe('useAssistant', () => {
     expect(session.current.conversation).toEqual([
       { question: 'search for policy', parts: [said('I found 1 document for "policy".')], status: 'answered' },
     ])
-    expect(session.current.workspace).toMatchObject({ widget: 'search', opened: 1, search: { state: policyResults } })
+    expect(session.current.workspace).toMatchObject({ opened: 1 })
+    expect(session.search.state).toEqual(policyResults)
 
     await act(async () => session.current.ask('what am I looking at?'))
 
@@ -330,7 +416,7 @@ describe('the Search widget in the Workspace', () => {
       version: ++version,
       widget: 'search',
       query,
-      results: found(query),
+      results: found(String(query)),
     }))
 
   // An Assistant API whose answer to the next edit arrives only when `answer()` is called; it reaches the API at once.
@@ -339,7 +425,7 @@ describe('the Search widget in the Workspace', () => {
     editWorkspace.mockImplementationOnce(async (id, { query }) => {
       const reached = ++version
       await new Promise<void>((resolve) => (answer = resolve))
-      return { id, version: reached, widget: 'search', query, results: found(query) }
+      return { id, version: reached, widget: 'search', query, results: found(String(query)) }
     })
     return { answer: () => answer() }
   }
@@ -352,9 +438,7 @@ describe('the Search widget in the Workspace', () => {
         return session.current
       },
       get search() {
-        const { workspace } = session.current
-        if (!workspace) throw new Error('Nothing in the Workspace yet')
-        return workspace.search
+        return session.search
       },
     }
   }
@@ -580,7 +664,7 @@ describe('the Search widget in the Workspace', () => {
       const seen = await proposingReport(proposesSearch(), editing())
 
       expect(seen.search.state).toEqual({ kind: 'results', query: 'audit', documents: [auditPlan] })
-      expect(seen.assistant.proposal).toEqual({ id: 'w1', widget: 'search', query: 'report', results: [salesReport] })
+      expect(seen.assistant.proposal).toBe('The assistant wants to change this search to "report"')
     })
 
     it('no edit during the reply: there is no Proposal', async () => {
@@ -618,7 +702,7 @@ describe('the Search widget in the Workspace', () => {
 
       await act(async () => seen.assistant.apply())
 
-      expect(seen.assistant.proposal).toEqual({ id: 'w1', widget: 'search', query: 'report', results: [salesReport] })
+      expect(seen.assistant.proposal).toBe('The assistant wants to change this search to "report"')
       expect(seen.search.state).toEqual({ kind: 'results', query: 'audit', documents: [auditPlan] })
     })
 
@@ -641,7 +725,7 @@ describe('the Search widget in the Workspace', () => {
 
       await act(async () => seen.assistant.ask('search for budget'))
 
-      expect(seen.assistant.proposal).toEqual({ id: 'w1', widget: 'search', query: 'budget', results: [] })
+      expect(seen.assistant.proposal).toBe('The assistant wants to change this search to "budget"')
     })
 
     it('a new question clears the Proposal as soon as it is sent', async () => {

@@ -1,5 +1,3 @@
-import type { Document } from '../search/search.logic'
-
 // What the Assistant API sends back for a Question, one Event at a time (see .docs/adr/0001-assistant-api.md).
 export type AssistantEvent =
   // The API made a new Conversation for this Question, the first in it; sent before anything else.
@@ -38,9 +36,9 @@ export const assistantEventTypes: readonly AssistantEvent['type'][] = [
   'workspace.proposal',
 ]
 
-// The whole state of the Widget in the Workspace, as the Assistant API holds it, named by `widget`. Search: its Query
-// and the documents the Query found.
-export type Widget = { widget: 'search'; query: string; results: Document[] }
+// The whole state of the Widget in the Workspace, as the Assistant API holds it: the Widget's name, as its declaration
+// gives it (widget.logic.ts), and the rest, which only that Widget reads.
+export type Widget = { widget: string } & Record<string, unknown>
 
 // A Workspace with a Widget in it, as the Assistant API holds it: the id the API gave the Workspace when the assistant
 // first opened a Widget there, its version, which every change of the Widget bumps, and the Widget's whole state.
@@ -59,8 +57,9 @@ export type WorkspaceProposal = { type: 'workspace.proposal' } & Proposal
 // The Workspace has one spot for a Widget; it is empty, and has no id, until the assistant opens one.
 export type Workspace = OpenWorkspace | undefined
 
-// The user's own change to the Widget in the Workspace, named by `widget`. Search: a new Query.
-export type WorkspaceEdit = { widget: 'search'; query: string }
+// The user's own change to the Widget in the Workspace: the Widget's name, and the part of its state the user sets,
+// which only that Widget reads.
+export type WorkspaceEdit = { widget: string } & Record<string, unknown>
 
 // Asks the Assistant API a Question, with a snapshot of the Workspace as the API last sent it, in the Conversation with
 // this id, or in a new one, which the API makes, if there is none yet. Gives back its Events as they arrive. Throws if
@@ -76,11 +75,11 @@ export type Ask = (
 // it as the Widget's state, and gives back the Workspace's whole state. Throws if the request fails.
 export type EditWorkspace = (workspaceId: string, edit: WorkspaceEdit) => Promise<OpenWorkspace>
 
-// The assistant begins a Step: its id, and what it is doing, e.g. 'Searching for "policy"'.
+// The assistant begins a Step: its id, and what it is doing, in words.
 export type StepStart = { type: 'step.start'; id: string; title: string }
 
-// The Step with this id ends: what it did, e.g. 'Searched for "policy" · 5 documents', and what it found, one line
-// each, e.g. the titles of the documents, if it says; `failed` if it could not be done.
+// The Step with this id ends: what it did, in words, and what it found, one line each, if it says; `failed` if it could
+// not be done.
 export type StepEnd = { type: 'step.end'; id: string; title: string; detail?: string[]; failed?: boolean }
 
 // One thing the assistant did to answer, such as a lookup, as the Assistant API words it, shown in the Reply where it

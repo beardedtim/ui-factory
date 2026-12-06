@@ -6,18 +6,25 @@ import { readEvents } from './serverSentEvents.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
 import { scriptEngine } from './scriptEngine.logic'
+import { searchScript } from '../search/searchScript.logic'
+import { servedSearchWidget } from '../search/searchWidget.logic'
 
 // The documents the tests search: the sample, a copy of the fixture's.
 const find = fakeDocuments()
 
-// The app's own Assistant API, as the app puts it together, with the scripted Engine, over the fake documents, with
-// these Dev switches, with a fresh store for each test.
+// The app's own Assistant API, as the app puts it together, with the scripted Engine and Search as its one Widget,
+// over the fake documents, with these Dev switches, with a fresh store for each test.
 let store = inMemoryStore()
 beforeEach(() => {
   store = inMemoryStore()
 })
 const api = (switches: DevSwitches) =>
-  ownAssistantApi({ engine: scriptEngine({ switches: () => switches }), find, switches: () => switches, store })
+  ownAssistantApi({
+    engine: scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+    widgets: () => [servedSearchWidget({ find, switches })],
+    switches: () => switches,
+    store,
+  })
 const assistantApiQuestion = (request: Request, switches: DevSwitches) => api(switches).ask(request)
 const assistantApiConversations = (switches: DevSwitches) => api(switches).listConversations()
 const assistantApiConversation = (id: string, switches: DevSwitches) => api(switches).getConversation(id)
@@ -247,7 +254,12 @@ describe('assistantApiQuestion', () => {
     const paces = { event: 10, step: 100, search: 1 }
     vi.useFakeTimers()
     const received: AssistantEvent['type'][] = []
-    const api = ownAssistantApi({ engine: scriptEngine({ switches: () => slow, paces }), find, switches: () => slow, store, paces })
+    const api = ownAssistantApi({
+      engine: scriptEngine({ switches: () => slow, paces, scripts: [searchScript] }),
+      widgets: () => [servedSearchWidget({ find, switches: slow, paces })],
+      switches: () => slow,
+      store,
+    })
     const reading = (async () => {
       for await (const { type } of assistantEvents((await api.ask(question('research policy'))).body!)) received.push(type)
     })()
@@ -991,24 +1003,30 @@ describe('assistantApiQuestion, thinking first', () => {
 })
 
 describe('the app\'s own Assistant API, given what it needs', () => {
-  const script = scriptEngine({ switches: () => allOff })
+  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
+  const widgets = () => [servedSearchWidget({ find, switches: allOff })]
 
   it('keeps its Conversations in the store it is given, which another store does not share', async () => {
     const kept = inMemoryStore()
-    const given = ownAssistantApi({ engine: script, find, switches: () => allOff, store: kept })
+    const given = ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: kept })
     const [start] = await eventsOf(await given.ask(question('hello')))
     const id = start?.type === 'conversation.start' ? start.id : ''
 
     expect(given.getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, find, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
-    expect(ownAssistantApi({ engine: script, find, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
+    expect(ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: kept }).getConversation(id).status).toBe(200)
+    expect(ownAssistantApi({ engine: script, widgets, switches: () => allOff, store: inMemoryStore() }).getConversation(id).status).toBe(
       404,
     )
   })
 
-  it('finds documents as it is given', async () => {
+  it('serves each Widget as it is given: Search finds documents as it was given', async () => {
     const onlyOne: Document = { id: 'x', title: 'Only Policy', type: 'Policy', snippet: 'The one document.' }
-    const given = ownAssistantApi({ engine: script, find: fakeDocuments([onlyOne]), switches: () => allOff, store: inMemoryStore() })
+    const given = ownAssistantApi({
+      engine: script,
+      widgets: () => [servedSearchWidget({ find: fakeDocuments([onlyOne]), switches: allOff })],
+      switches: () => allOff,
+      store: inMemoryStore(),
+    })
 
     const events = await eventsOf(await given.ask(question('search for policy')))
 
@@ -1017,10 +1035,54 @@ describe('the app\'s own Assistant API, given what it needs', () => {
 
   it('reads the Dev switches on each request', async () => {
     let switches = allOff
-    const given = ownAssistantApi({ engine: script, find, switches: () => switches, store: inMemoryStore() })
+    const given = ownAssistantApi({ engine: script, widgets, switches: () => switches, store: inMemoryStore() })
 
     switches = { ...allOff, 'assistant.fails': true }
 
     expect(given.listConversations().status).toBe(500)
+  })
+})
+
+describe("the app's own Assistant API, for a user whose Manifest leaves out Search", () => {
+  // As the app's wiring hands it over: the script has its part for Search, but the API is given no Widget.
+  const withoutSearch = () =>
+    ownAssistantApi({
+      engine: scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+      widgets: () => [],
+      switches: () => allOff,
+      store,
+    })
+
+  it('the Manifest turns it on: "search for policy" opens no Search Widget, and the script says what it says without one', async () => {
+    const events = await eventsOf(await withoutSearch().ask(question('search for policy')))
+
+    expect(events.map(({ type }) => type)).toEqual([
+      'conversation.start',
+      'message.start',
+      'text.delta',
+      'text.delta',
+      'text.delta',
+      'text.delta',
+      'message.end',
+    ])
+    expect(replyText(events)).toBe('I have nothing to show you here yet. Try "show me formatting".')
+  })
+
+  it('the Manifest turns it on: the script looks nothing up either, so "research policy" takes no step', async () => {
+    const events = await eventsOf(await withoutSearch().ask(question('research policy')))
+
+    expect(events.map(({ type }) => type)).not.toContain('step.start')
+    expect(replyText(events)).toBe('I have nothing to show you here yet. Try "show me formatting".')
+  })
+
+  it('the Manifest turns it on: an Edit of Search is refused, and the Workspace stays as it was', async () => {
+    const id = (await workspaceOpenedBy(question('search for policy'))) ?? ''
+    const edit = new Request(`http://localhost/api/assistant/workspaces/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ widget: 'search', query: 'report' }),
+    })
+
+    expect((await withoutSearch().editWorkspace(edit, id)).status).toBe(400)
+    expect(store.workspaces.get(id)).toMatchObject({ version: 1, query: 'policy' })
   })
 })

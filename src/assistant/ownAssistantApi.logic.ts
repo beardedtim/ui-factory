@@ -8,22 +8,20 @@ import type {
   WorkspaceProposal,
   WorkspaceUpdate,
 } from './assistant.logic'
-import type { Document } from '../search/search.logic'
 import { eventStream } from './serverSentEvents.logic'
-import { devPaces, type DevSwitches, type Paces } from '../shell/devSwitches.logic'
-import { replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine.logic'
+import type { DevSwitches } from '../shell/devSwitches.logic'
+import { briefing, replyTools, type Engine, type EngineEvent, type WorkspaceSnapshot } from './engine.logic'
 import type { ModelMessage } from './askModel.logic'
 import type { ModelTurn } from './modelInput.logic'
-import type { FindDocuments } from '../search/findDocuments.logic'
-import { documentsFor, searchAnswer } from '../search/searchAnswer.logic'
+import type { ServedWidget } from './widget.logic'
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
 // an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.
 type KeptConversation = ConversationEntry & { turns: ModelTurn[]; workspaceId?: string }
 
 // Where the app's Assistant API keeps what it made: each Conversation, by its id, oldest first, and each Workspace, by
-// its id, with the Widget it shows. The assistant's searches and the user's edits both change a Workspace, and bump its
-// version.
+// its id, with the Widget it shows. The assistant's actions there and the user's Edits both change a Workspace, and
+// bump its version.
 export type ConversationStore = {
   conversations: Map<string, KeptConversation>
   workspaces: Map<string, OpenWorkspace>
@@ -32,14 +30,13 @@ export type ConversationStore = {
 // A Conversation store in memory only, so a restart forgets it.
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
-// What the app's own Assistant API is given by the app: the Engine that writes its Replies, how to find documents, the
-// Dev switches of the request being answered, how slow the slow search switch makes it (by default 2 seconds per
-// search), and where it keeps Conversations.
+// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets the Manifest
+// turns on for the user whose request is being answered, each as it is served for that request, the Dev switches of
+// that request, and where it keeps Conversations. It knows no Widget but these.
 export type AssistantApiNeeds = {
   engine: Engine
-  find: FindDocuments
+  widgets: () => readonly ServedWidget[] | Promise<readonly ServedWidget[]>
   switches: () => DevSwitches
-  paces?: Paces
   store: ConversationStore
 }
 
@@ -57,18 +54,10 @@ export const ownAssistantApi = (needs: AssistantApiNeeds) => ({
   editWorkspace: (request: Request, workspaceId: string) => workspaceEdit(request, workspaceId, needs),
 })
 
-// A search for documents, with the Dev switches of this request: the documents found for the Query. It throws if the
-// search failed.
-type Find = (query: string) => Promise<Document[]>
+// What one request uses of what the Assistant API was given: the Dev switches as they are for it, and the store.
+type RequestNeeds = { switches: DevSwitches; store: ConversationStore }
 
-// What one request uses of what the Assistant API was given: the Dev switches as they are for it, their paces, a search
-// with them, and the store.
-type RequestNeeds = { switches: DevSwitches; paces: Paces; find: Find; store: ConversationStore }
-
-const forRequest = ({ find, switches, paces = devPaces({}), store }: AssistantApiNeeds): RequestNeeds => {
-  const now = switches()
-  return { switches: now, paces, find: (query) => documentsFor(query, { find, switches: now }), store }
-}
+const forRequest = ({ switches, store }: AssistantApiNeeds): RequestNeeds => ({ switches: switches(), store })
 
 // How long a Conversation's title may be: its first Question, cut to about this many characters.
 const titleLength = 40
@@ -83,13 +72,12 @@ const assistantFailed = () => new Response('Assistant failed: the Dev switch ass
 // snapshot, with the tools the API gives it for the Reply. Each Question whose Reply is sent whole is kept as a Turn of
 // its Conversation, with the Reply's Timeline. If the Engine fails before the Reply begins, the request fails, naming
 // the cause, which the server log names too, unless the user stopped it. Every request fails while the Dev switch
-// `assistant.fails` is on, and a lookup fails while `search.fails` is on, as on /search. (The request, not only its
-// signal, is held while the Reply is sent: a request's signal stops following the user's once nothing holds the
-// request.)
+// `assistant.fails` is on. (The request, not only its signal, is held while the Reply is sent: a request's signal stops
+// following the user's once nothing holds the request.)
 async function question(request: Request, needs: AssistantApiNeeds): Promise<Response> {
-  const kept = forRequest(needs)
-  const { switches, store } = kept
+  const { switches, store } = forRequest(needs)
   if (switches['assistant.fails']) return assistantFailed()
+  const widgets = await needs.widgets()
   const { question: asked, conversation: conversationId, workspace = {} } = await request.json().catch(() => ({}))
   if (typeof asked !== 'string' || !asked.trim()) return new Response('Ask a question', { status: 400 })
   if (conversationId !== undefined && !store.conversations.has(conversationId))
@@ -102,7 +90,8 @@ async function question(request: Request, needs: AssistantApiNeeds): Promise<Res
       question,
       turns: conversation.turns,
       workspace,
-      tools: toolsFor(workspace, conversation, kept),
+      briefing: briefing(widgets, workspace),
+      tools: replyTools(widgets, (state) => shown(state, workspace, conversation, store)),
       signal: request.signal,
     })
     const keep = (turn: ModelTurn) => conversation.turns.push(turn)
@@ -113,11 +102,6 @@ async function question(request: Request, needs: AssistantApiNeeds): Promise<Res
     return new Response(cause, { status: 500 })
   }
 }
-
-// The tools of one Reply to a Question carrying this Workspace snapshot: they search the documents with the Dev
-// switches of the request, and show a search in the Workspace the Question carries, or else its Conversation's.
-const toolsFor = (workspace: WorkspaceSnapshot, conversation: KeptConversation, { find, store }: RequestNeeds) =>
-  replyTools({ find, show: (found) => searchShown(found, workspace, conversation, store) })
 
 // A response that streams these Events to the UI.
 const eventResponse = (events: AsyncIterable<AssistantEvent>) =>
@@ -206,39 +190,40 @@ function* announced(conversation: KeptConversation, store: ConversationStore): G
   yield { type: 'conversation.start', id: conversation.id, title: conversation.title }
 }
 
-// The Assistant API's answer to `PUT <Assistant API>/workspaces/<id>` with the user's edit of the Widget,
-// `{ "widget": "search", "query": string }`: it searches for the Query, keeps the result as the Widget's state, and
-// answers with the Workspace's whole state as JSON. It does not know a Workspace it never made.
-// Every edit fails while `assistant.fails` is on, and, as on /search, its search fails while `search.fails` is on and
-// takes its pace (2 seconds by default) while `search.slow` is on. An empty Query searches nothing, so it neither fails
-// nor takes time.
+// The Assistant API's answer to `PUT <Assistant API>/workspaces/<id>` with the user's Edit of the Widget, which names
+// the Widget and the part of it the user sets: the Widget says what its state is then, which is kept as the
+// Workspace's, and answered whole, as JSON. It does not know a Workspace it never made, and refuses an Edit that names
+// no Widget it was given, or no part of that Widget. Every Edit fails while `assistant.fails` is on, and whenever the
+// Widget cannot make it.
 async function workspaceEdit(request: Request, workspaceId: string, needs: AssistantApiNeeds): Promise<Response> {
-  const { switches, paces, store } = forRequest(needs)
+  const { switches, store } = forRequest(needs)
   if (switches['assistant.fails']) return assistantFailed()
+  const widgets = await needs.widgets()
   if (!store.workspaces.has(workspaceId)) return new Response('No such Workspace', { status: 404 })
-  const { widget, query } = await request.json().catch(() => ({}))
-  if (widget !== 'search' || typeof query !== 'string') return new Response('Change the Search widget', { status: 400 })
+  const edit = await request.json().catch(() => ({}))
+  const edited = widgets.find(({ name }) => name === edit?.widget)?.edit(edit)
+  if (!edited) return new Response('Change the Widget in the Workspace', { status: 400 })
   try {
-    const results = query ? (await searchAnswer(query, { find: needs.find, switches, paces })).documents : []
-    return Response.json(keep(workspaceId, { widget: 'search', query, results }, store))
-  } catch {
-    return new Response('Search failed: the Dev switch search.fails is on', { status: 500 })
+    return Response.json(keep(workspaceId, await edited, store))
+  } catch (error) {
+    return new Response(error instanceof Error ? error.message : String(error), { status: 500 })
   }
 }
 
-// The assistant shows this search in the Workspace the Question carries, or else its Conversation's, or in a new
-// Workspace if there is none: the Workspace changes, or, if the user changed it since the version the Question
-// carries, it keeps the user's state and the search is proposed instead.
-function searchShown(
-  found: Widget,
+// The one rule of Edits and Proposals, for every Widget: whoever changed the Widget last keeps it. The assistant puts
+// this state in the Workspace the Question carries, or else its Conversation's, or in a new Workspace if there is
+// none: the Workspace changes, or, if the user changed it since the version the Question carries, it keeps the user's
+// state and the assistant's is proposed instead.
+function shown(
+  state: Widget,
   workspace: WorkspaceSnapshot,
   conversation: KeptConversation,
   store: ConversationStore,
 ): WorkspaceUpdate | WorkspaceProposal {
   const id = workspace.id ?? conversation.workspaceId ?? crypto.randomUUID()
-  if (changedSince(id, workspace.version, store)) return { type: 'workspace.proposal', id, ...found }
+  if (changedSince(id, workspace.version, store)) return { type: 'workspace.proposal', id, ...state }
   conversation.workspaceId = id
-  return { type: 'workspace.update', ...keep(id, found, store) }
+  return { type: 'workspace.update', ...keep(id, state, store) }
 }
 
 // Whether the user changed the Workspace with this id since the version a Question saw.

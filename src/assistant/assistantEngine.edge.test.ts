@@ -7,6 +7,9 @@ import type { Engine } from './engine.logic'
 import { allOff } from '../shell/devSwitches.logic'
 import systemPrompt from './assistantSystemPrompt.logic.md?raw'
 import { scriptEngine } from './scriptEngine.logic'
+import { searchScript } from '../search/searchScript.logic'
+import { servedSearchWidget } from '../search/searchWidget.logic'
+import searchGuidance from '../search/searchWidgetGuidance.logic.md?raw'
 import { readEvents } from './serverSentEvents.logic'
 import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.edge'
 
@@ -17,10 +20,18 @@ afterEach(() => {
 // Not a real key: the tests never use the real one, nor the network.
 const key = 'test-key-not-real'
 
-// The app's own Assistant API, with this Engine, every Dev switch off and a store of its own.
+// The app's own Assistant API, with this Engine, Search as its one Widget, every Dev switch off and a store of its own.
 // Without an Engine named, the scripted Engine, as the app's wiring picks it.
 const app = (engine?: Engine) =>
-  ownAssistantApi({ engine: engine ?? scriptEngine({ switches: () => allOff }), find: fixtureDocuments(), switches: () => allOff, store: inMemoryStore() })
+  ownAssistantApi({
+    engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
+    widgets: () => [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })],
+    switches: () => allOff,
+    store: inMemoryStore(),
+  })
+
+// What the model is given as its system prompt: the Assistant's own, then how to use Search's tools.
+const systemPromptWithSearch = `${systemPrompt.trim()}\n\n${searchGuidance.trim()}`
 
 const question = (text: string) =>
   new Request('http://localhost/api/assistant/questions', { method: 'POST', body: JSON.stringify({ question: text }) })
@@ -46,7 +57,7 @@ describe('ASSISTANT_ENGINE=ollama', () => {
 
     expect(ollama.requests[0]).toMatchObject({ path: '/v1/chat/completions', model: 'some-model' })
     expect(ollama.requests[0].authorization).toBeUndefined()
-    expect(ollama.requests[0].messages[0]).toEqual({ role: 'system', content: systemPrompt.trim() })
+    expect(ollama.requests[0].messages[0]).toEqual({ role: 'system', content: systemPromptWithSearch })
   })
 
   it('the winner is the default: with no OLLAMA_MODEL, the assistant asks ministral-3:14b (ADR 0004)', async () => {
@@ -88,7 +99,7 @@ describe('ASSISTANT_ENGINE=together', () => {
     await eventsOf(await app(assistantEngine(env)).ask(question('hello')))
 
     expect(together.requests[0]).toMatchObject({ model: 'some-model', max_tokens: 2048, authorization: `Bearer ${key}` })
-    expect(together.requests[0].messages[0]).toEqual({ role: 'system', content: systemPrompt.trim() })
+    expect(together.requests[0].messages[0]).toEqual({ role: 'system', content: systemPromptWithSearch })
   })
 
   it('the server log names the Together engine and its model, and warns that Replies cost money, never naming the key', () => {

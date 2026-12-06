@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn } from 'storybook/test'
-import type { Proposal } from './assistant.logic'
 import { AssistantWorkspaceToggle } from './AssistantWorkspaceToggle.view'
 
 // One story per state of the Workspace's toggle, each on literal props: clicking says so, and changes nothing else.
@@ -12,7 +11,7 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const report: Proposal = { id: 'w1', widget: 'search', query: 'report', results: [] }
+const report = 'The assistant wants to change this search to "report"'
 const proposalDescription = 'The assistant proposes a change'
 
 export const NoProposal: Story = {

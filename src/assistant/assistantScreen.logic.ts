@@ -1,20 +1,23 @@
-import type { SearchScreen } from '../search/search.logic'
-import type { Conversation, Proposal } from './assistant.logic'
+import type { Conversation, Widget, WorkspaceEdit } from './assistant.logic'
 
-// The Workspace as the Assistant Screen shows it: the Widget the assistant opened, as the Widget's own Screen, which
-// the user can act on too (Search: a Search Screen, whose every search is the user's Edit). `sent` numbers the Widget
-// each time it starts afresh, because the assistant opened or changed it or the user applied its Proposal, so whoever
-// shows the Widget starts afresh with it; `opened` counts the times the assistant did, so whoever shows the Workspace
-// can bring it into view each time. Nothing until the assistant opens a Widget.
-export type WorkspaceScreen = { widget: 'search'; search: SearchScreen; sent: number; opened: number } | undefined
+// The Workspace as the Assistant Screen shows it: the heading its Widget's declaration gives it, and what the Widget's
+// own Session and View need to show the Widget there, as on a page of its own: its whole `state`, as the assistant
+// sent it or the user applied its Proposal, and `edit`, the user's own Edit of it, which goes to the Assistant API and
+// gives the Widget's state as the API holds it then. `sent` numbers the Widget each time it starts afresh, because the
+// assistant opened or changed it or the user applied its Proposal, so whoever shows the Widget starts afresh with it;
+// `opened` counts the times the assistant did, so whoever shows the Workspace can bring it into view each time.
+// Nothing until the assistant opens a Widget.
+export type WorkspaceScreen =
+  | { title: string; state: Widget; edit: (edit: WorkspaceEdit) => Promise<Widget>; sent: number; opened: number }
+  | undefined
 
 // The Assistant Screen: one Conversation with the assistant, its Reply shown as it arrives, the Workspace beside it,
-// and the assistant's open Proposal, if any, the latest one since the last Question; and the actions a person can take
-// on them.
+// and the assistant's open Proposal, if any, the latest one since the last Question, worded as its Widget's
+// declaration words it; and the actions a person can take on them.
 export type AssistantScreen = {
   conversation: Conversation
   workspace: WorkspaceScreen
-  proposal: Proposal | undefined
+  proposal: string | undefined
   ask: (question: string) => void
   stop: () => void
   retry: () => void

@@ -10,6 +10,8 @@ import { manifestAnswer } from './manifestAnswer.logic'
 import type { ReadManifest } from './readManifest.logic'
 import { scriptEngine } from '../assistant/scriptEngine.logic'
 import { searchAnswer } from '../search/searchAnswer.logic'
+import { searchScript } from '../search/searchScript.logic'
+import { servedSearchWidget } from '../search/searchWidget.logic'
 
 // The server's wiring: the one place in the shell that reads settings and chooses Adapters, putting the server's
 // answers together once with what they need. Routes and server functions use only these.
@@ -35,16 +37,28 @@ const switches = production ? () => allOff : () => devSwitches(process.env, getR
 const paces = devPaces(process.env)
 
 // The Engine that writes the Replies: the one ASSISTANT_ENGINE names, or, but in a production build, the mock
-// assistant's script, which heeds the slow and dropped Reply switches.
-const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces }))
+// assistant's script, with the part that tries each Widget, which heeds the slow and dropped Reply switches.
+const engine = production ? requiredEngine() : (assistantEngine() ?? scriptEngine({ switches, paces, scripts: [searchScript] }))
 
 // Where documents are found: the fixture. A real documents API is an Adapter of its own, an edge file in src/search,
 // picked here.
 const find = fixtureDocuments()
 
-// The app's own Assistant API: its Replies come from the Engine; it finds documents with the Dev switches, and keeps
-// Conversations in memory, so a restart forgets them.
-export const assistant = ownAssistantApi({ engine, find, switches, paces, store: inMemoryStore() })
+// The app's own Assistant API: its Replies come from the Engine, and it keeps Conversations in memory, so a restart
+// forgets them. It is handed the Widgets the app has, each by its declaration, as served for the request being
+// answered (Search finds documents with the Dev switches of the request), and of those only the ones the Manifest
+// turns on for this user. A feature becomes a Widget by adding its declaration here, and in the root route for the
+// browser.
+export const assistant = ownAssistantApi({
+  engine,
+  widgets: async () => {
+    const declared = [servedSearchWidget({ find, switches: switches(), paces })]
+    const on: string[] = await manifest()
+    return declared.filter(({ name }) => on.includes(name))
+  },
+  switches,
+  store: inMemoryStore(),
+})
 
 // The search answer, with the Dev switches of the request.
 export const search = (query: string): Promise<SearchResult> => searchAnswer(query, { find, switches: switches(), paces })

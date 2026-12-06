@@ -26,7 +26,7 @@ const searchesForPolicy: FakeAssistantApi = {
     question === 'search for policy'
       ? [{ type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query: 'policy', results: [leavePolicy] }]
       : [],
-  found: (query) => (query === 'policy' ? [leavePolicy] : []),
+  edited: ({ query }) => ({ widget: 'search', query, results: query === 'policy' ? [leavePolicy] : [] }),
 }
 
 type Canvas = Parameters<NonNullable<StoryObj<typeof meta>['play']>>[0]['canvas']

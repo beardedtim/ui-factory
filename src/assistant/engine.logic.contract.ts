@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent } from './assistant.logic'
 import type { Document } from '../search/search.logic'
-import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
+import type { Engine, EngineEvent, ReplyTool } from './engine.logic'
 
 // What a test asks an Engine to do with one Question: answer it without a tool, look the Query up, or show Search for
-// the Query in the Workspace.
+// the Query in the Workspace. The Reply has the tools the Search Widget declares, `search_documents`, which looks up,
+// and `show_search`, which shows.
 export type EngineTask = { does: 'answers' } | { does: 'looks up' | 'shows a search'; query: string }
 
 // The contract of an Engine (engine.logic.ts), for every Engine to run in its own tests:
@@ -17,20 +18,29 @@ export function engineContract(implementation: string, engineThat: (task: Engine
   // from.
   function notedTools() {
     const used: string[] = []
-    const tools: ReplyTools = {
-      async *lookUp(query) {
-        used.push(`lookUp(${query})`)
-        yield { type: 'step.start', id: 'looked', title: `Looking for ${query}` }
-        yield { type: 'step.end', id: 'looked', title: `Looked for ${query}` }
-        return [policy]
+    const tool = { description: 'A tool that notes each use.', parameters: { type: 'object' }, widget: 'search' }
+    const tools: ReplyTool[] = [
+      {
+        ...tool,
+        name: 'search_documents',
+        async *use({ query }) {
+          used.push(`search_documents(${query})`)
+          yield { type: 'step.start', id: 'looked', title: `Looking for ${query}` }
+          yield { type: 'step.end', id: 'looked', title: `Looked for ${query}` }
+          return { told: 'Found the Leave Policy.', counted: true, state: { widget: 'search', query, results: [policy] } }
+        },
       },
-      async *showSearch(query) {
-        used.push(`showSearch(${query})`)
-        const search = { query, results: [policy] }
-        yield { type: 'workspace.update', id: 'shown', version: 1, widget: 'search', ...search }
-        return { outcome: 'shown', search }
+      {
+        ...tool,
+        name: 'show_search',
+        async *use({ query }) {
+          used.push(`show_search(${query})`)
+          const state = { widget: 'search', query, results: [policy] }
+          yield { type: 'workspace.update', id: 'shown', version: 1, ...state }
+          return { told: 'Shown.', counted: false, state }
+        },
       },
-    }
+    ]
     return { tools, used }
   }
 
@@ -39,7 +49,7 @@ export function engineContract(implementation: string, engineThat: (task: Engine
     const { engine, question } = engineThat(task)
     const { tools, used } = notedTools()
     const events: EngineEvent[] = []
-    const reply = await engine({ question, turns: [], workspace: {}, tools, signal: new AbortController().signal })
+    const reply = await engine({ question, turns: [], workspace: {}, briefing: [], tools, signal: new AbortController().signal })
     for await (const event of reply) events.push(event)
     return { events, used }
   }
@@ -59,10 +69,10 @@ export function engineContract(implementation: string, engineThat: (task: Engine
       expect(used).toEqual([])
     })
 
-    it('looks the Query up with the lookUp tool, passing on its Step, within the Reply', async () => {
+    it('looks the Query up with the tool that looks up, passing on its Step, within the Reply', async () => {
       const { events, used } = await replyTo({ does: 'looks up', query: 'leave' })
 
-      expect(used).toEqual(['lookUp(leave)'])
+      expect(used).toEqual(['search_documents(leave)'])
       expect(reply(events)).toEqual(
         expect.arrayContaining([
           { type: 'step.start', id: 'looked', title: 'Looking for leave' },
@@ -73,10 +83,10 @@ export function engineContract(implementation: string, engineThat: (task: Engine
       expect(types(events).at(-1)).toBe('message.end')
     })
 
-    it('shows a search with the showSearch tool, passing on its Workspace Event, within the Reply', async () => {
+    it('shows a search with the tool that shows, passing on its Workspace Event, within the Reply', async () => {
       const { events, used } = await replyTo({ does: 'shows a search', query: 'leave' })
 
-      expect(used).toEqual(['showSearch(leave)'])
+      expect(used).toEqual(['show_search(leave)'])
       expect(reply(events)).toContainEqual({
         type: 'workspace.update',
         id: 'shown',

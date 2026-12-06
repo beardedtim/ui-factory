@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantEvent, Workspace } from './assistant.logic'
 import type { Document } from '../search/search.logic'
-import { appliedEdit, receiveProposal, updateWorkspace } from './workspace.logic'
+import { declaredWorkspace, receiveProposal, updateWorkspace } from './workspace.logic'
+
+// The Widgets declared in these tests: Search alone.
+const declared = ['search']
 
 const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 const salesReport: Document = { id: '2', title: 'Sales Report', type: 'Report', snippet: 'Sales by region.' }
@@ -19,7 +22,7 @@ describe('the assistant opens Search', () => {
       results: [leavePolicy],
     }
 
-    expect(updateWorkspace(undefined, event)).toEqual(showingPolicy)
+    expect(updateWorkspace(undefined, event, declared)).toEqual(showingPolicy)
   })
 })
 
@@ -34,7 +37,7 @@ describe('the assistant changes the search', () => {
       results: [salesReport],
     }
 
-    expect(updateWorkspace(showingPolicy, event)).toEqual({
+    expect(updateWorkspace(showingPolicy, event, declared)).toEqual({
       id: 'w1',
       version: 2,
       widget: 'search',
@@ -55,7 +58,7 @@ describe('no matches', () => {
       results: [],
     }
 
-    expect(updateWorkspace(undefined, event)).toEqual({
+    expect(updateWorkspace(undefined, event, declared)).toEqual({
       id: 'w1',
       version: 1,
       widget: 'search',
@@ -69,21 +72,21 @@ describe('an event for an unknown widget', () => {
   it('leaves the Workspace unchanged', () => {
     const event = { type: 'workspace.update', widget: 'chart', series: [1, 2] } as unknown as AssistantEvent
 
-    expect(updateWorkspace(showingPolicy, event)).toBe(showingPolicy)
-    expect(updateWorkspace(undefined, event)).toBeUndefined()
+    expect(updateWorkspace(showingPolicy, event, declared)).toBe(showingPolicy)
+    expect(updateWorkspace(undefined, event, declared)).toBeUndefined()
   })
 
   it('leaves the Workspace unchanged for a widget name that is only a property of every object', () => {
     const event = { type: 'workspace.update', widget: 'toString' } as unknown as AssistantEvent
 
-    expect(updateWorkspace(showingPolicy, event)).toBe(showingPolicy)
+    expect(updateWorkspace(showingPolicy, event, declared)).toBe(showingPolicy)
   })
 })
 
 describe('Events that are not for the Workspace', () => {
   it('leave the Workspace unchanged', () => {
-    expect(updateWorkspace(showingPolicy, { type: 'text.delta', text: 'I found' })).toBe(showingPolicy)
-    expect(updateWorkspace(showingPolicy, { type: 'message.end' })).toBe(showingPolicy)
+    expect(updateWorkspace(showingPolicy, { type: 'text.delta', text: 'I found' }, declared)).toBe(showingPolicy)
+    expect(updateWorkspace(showingPolicy, { type: 'message.end' }, declared)).toBe(showingPolicy)
   })
 })
 
@@ -97,7 +100,7 @@ describe("the assistant's Proposal", () => {
   }
 
   it('the user edits during the reply: holds what the assistant wants the Search widget to be', () => {
-    expect(receiveProposal(undefined, proposal)).toEqual({
+    expect(receiveProposal(undefined, proposal, declared)).toEqual({
       id: 'w1',
       widget: 'search',
       query: 'report',
@@ -106,13 +109,13 @@ describe("the assistant's Proposal", () => {
   })
 
   it('the user edits during the reply: leaves the Workspace unchanged', () => {
-    expect(updateWorkspace(showingPolicy, proposal)).toBe(showingPolicy)
+    expect(updateWorkspace(showingPolicy, proposal, declared)).toBe(showingPolicy)
   })
 
   it('a newer proposal replaces the one before', () => {
     const budget: AssistantEvent = { ...proposal, query: 'budget', results: [] }
 
-    expect(receiveProposal(receiveProposal(undefined, proposal), budget)).toEqual({
+    expect(receiveProposal(receiveProposal(undefined, proposal, declared), budget, declared)).toEqual({
       id: 'w1',
       widget: 'search',
       query: 'budget',
@@ -121,17 +124,30 @@ describe("the assistant's Proposal", () => {
   })
 
   it('a proposal for an unknown widget, and any other Event, change nothing', () => {
-    const held = receiveProposal(undefined, proposal)
+    const held = receiveProposal(undefined, proposal, declared)
     const chart = { type: 'workspace.proposal', id: 'w1', widget: 'chart' } as unknown as AssistantEvent
 
-    expect(receiveProposal(held, chart)).toBe(held)
-    expect(receiveProposal(held, { type: 'message.end' })).toBe(held)
+    expect(receiveProposal(held, chart, declared)).toBe(held)
+    expect(receiveProposal(held, { type: 'message.end' }, declared)).toBe(held)
+  })
+})
+
+describe("a Widget the app doesn't have", () => {
+  const update: AssistantEvent = { type: 'workspace.update', id: 'w2', version: 1, widget: 'search', query: 'report', results: [] }
+  const proposal: AssistantEvent = { type: 'workspace.proposal', id: 'w1', widget: 'search', query: 'report', results: [] }
+
+  it('with no declaration for the Widget an Event names, the Workspace and the open Proposal stay as they were', () => {
+    const held = { id: 'w1', widget: 'search', query: 'audit', results: [] }
+
+    expect(updateWorkspace(showingPolicy, update, [])).toBe(showingPolicy)
+    expect(updateWorkspace(undefined, update, [])).toBeUndefined()
+    expect(receiveProposal(held, proposal, [])).toBe(held)
+    expect(receiveProposal(undefined, proposal, [])).toBeUndefined()
   })
 
-  it('apply: is the Edit that sets the Search widget to the proposed Query', () => {
-    expect(appliedEdit({ id: 'w1', widget: 'search', query: 'report', results: [salesReport] })).toEqual({
-      widget: 'search',
-      query: 'report',
-    })
+  it('a Workspace the Assistant API kept is nothing without a declaration for its Widget, and itself with one', () => {
+    expect(declaredWorkspace(showingPolicy, [])).toBeUndefined()
+    expect(declaredWorkspace(showingPolicy, declared)).toBe(showingPolicy)
+    expect(declaredWorkspace(undefined, declared)).toBeUndefined()
   })
 })

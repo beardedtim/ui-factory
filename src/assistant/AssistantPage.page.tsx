@@ -1,12 +1,12 @@
 import { Box, Flex, Heading, Splitter, Stack, useSplitter } from '@chakra-ui/react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import type { ConversationEntry, ConversationRecord } from './assistant.logic'
 import { AssistantChat } from './AssistantChat.view'
 import { AssistantHistory } from './AssistantHistory.view'
 import { AssistantWorkspace } from './AssistantWorkspace.view'
 import { AssistantWorkspaceToggle } from './AssistantWorkspaceToggle.view'
 import { ConversationUnavailable } from './ConversationUnavailable.view'
-import { useAssistant } from './useAssistant.session'
+import { useAssistant, useShownWidget } from './useAssistant.session'
 import { useConversations } from './useConversations.session'
 
 // The Assistant page: the History sidebar on the left, a fixed width that collapses to its toggle, then the
@@ -49,7 +49,8 @@ export function AssistantPage(options: {
 }
 
 // One Conversation's Assistant session: the chat and, beside it, the Workspace, which starts collapsed and expands when
-// the assistant opens or changes its Widget; its toggle shows a dot while it is collapsed with a Proposal open. They
+// the assistant opens or changes its Widget; its toggle shows a dot while it is collapsed with a Proposal open. The
+// Widget is drawn as its declaration says, by its own Session and View, afresh each time it is sent. They
 // start afresh for each Conversation, so panel sizes and whether the Workspace is collapsed reset when the user goes to
 // another Conversation, or reloads.
 function ConversationPanels(conversation: {
@@ -57,6 +58,8 @@ function ConversationPanels(conversation: {
   onStart: (conversation: ConversationEntry) => void
 }) {
   const assistant = useAssistant(conversation)
+  const { workspace } = assistant
+  const show = useShownWidget(workspace?.state.widget)
   // The panels' sizes are kept here rather than in the splitter, so the Workspace can expand as soon as a Conversation
   // opens with a Widget in it, before the splitter has started.
   const [size, setSize] = useState([100, 0])
@@ -73,7 +76,7 @@ function ConversationPanels(conversation: {
     if (!workspaceOpen) setSize([60, 40])
   }
   // The Workspace expands each time the assistant opens or changes its Widget, but not when the user changes it.
-  const opened = assistant.workspace?.opened ?? 0
+  const opened = workspace?.opened ?? 0
   const [expandedFor, setExpandedFor] = useState(0)
   if (opened !== expandedFor) {
     setExpandedFor(opened)
@@ -100,7 +103,9 @@ function ConversationPanels(conversation: {
         <Splitter.Panel id="workspace" as="section" aria-label="Workspace" overflowY="auto">
           {/* Hidden rather than removed while collapsed, as the panel keeps its place beside the chat. */}
           <Box padding="4" hidden={!workspaceOpen}>
-            <AssistantWorkspace {...assistant} />
+            <AssistantWorkspace {...assistant}>
+              {workspace && show && <Fragment key={workspace.sent}>{show(workspace)}</Fragment>}
+            </AssistantWorkspace>
           </Box>
         </Splitter.Panel>
       </Splitter.RootProvider>

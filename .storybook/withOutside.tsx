@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { fakeAssistantApi } from '../src/assistant/fakeAssistantApi.logic'
 import { fakeSearchDocuments } from '../src/search/fakeSearchDocuments.logic'
+import { SearchWidget } from '../src/search/SearchWidget.page'
+import { searchWidget } from '../src/search/searchWidget.logic'
 import { fakeAddresses } from '../src/shell/fakeAddresses.logic'
 import { Outside } from '../src/shell/outside.session'
 
@@ -14,7 +16,7 @@ export const fakeAssistant: Loader = ({ parameters }) => ({ assistant: fakeAssis
 // The one decorator every story runs in: the one provider (`Outside`), filled with Fakes, with a fresh cache per story.
 // A story says what the Fakes hold in its parameters: `manifest` for the features the Manifest allows (every feature,
 // if it does not say), `search` for Search (a `FakeSearch`) and `assistant` for the Assistant API. The Addresses are
-// the Fake ones.
+// the Fake ones, and the Widgets the app's: Search, by its declaration, with what draws it.
 export const withOutside: Decorator = (Story, { parameters, loaded }) => (
   <FreshQueryClient>
     <Outside
@@ -22,6 +24,7 @@ export const withOutside: Decorator = (Story, { parameters, loaded }) => (
       addresses={fakeAddresses}
       searchDocuments={fakeSearchDocuments(parameters.search)}
       assistantApi={loaded.assistant.api}
+      widgets={[{ ...searchWidget, show: (widget) => <SearchWidget {...widget} /> }]}
     >
       <Story />
     </Outside>

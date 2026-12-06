@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn } from 'storybook/test'
+import { SearchView } from '../search/SearchView.view'
 import type { WorkspaceScreen } from './assistantScreen.logic'
 import { AssistantWorkspace } from './AssistantWorkspace.view'
 
-// One story per state of the Workspace, each on a literal part of the Assistant Screen: searching, applying and
-// dismissing say what was asked for, and change nothing else.
+// One story per state of the Workspace, each on a literal part of the Assistant Screen, its Widget drawn by Search's
+// View on a literal Search Screen: searching, applying and dismissing say what was asked for, and change nothing else.
 const meta = {
   component: AssistantWorkspace,
   args: { workspace: undefined, proposal: undefined, apply: fn(), dismiss: fn() },
@@ -18,13 +19,17 @@ const leavePolicy = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: '
 // What the user's typing in the Workspace's Search asks for.
 const search = fn()
 
-// Search, as the assistant opened it for "policy".
+// Search, as the assistant opened it for "policy", under the heading its declaration gives the Workspace.
 const policySearch: WorkspaceScreen = {
-  widget: 'search',
-  search: { state: { kind: 'results', query: 'policy', documents: [leavePolicy] }, search, retry: fn() },
+  title: 'Search',
+  state: { widget: 'search', query: 'policy', results: [leavePolicy] },
+  edit: fn(),
   sent: 1,
   opened: 1,
 }
+const policySearchView = (
+  <SearchView state={{ kind: 'results', query: 'policy', documents: [leavePolicy] }} search={search} retry={fn()} />
+)
 
 export const AnEmptyWorkspace: Story = {
   play: async ({ canvas }) => {
@@ -34,7 +39,7 @@ export const AnEmptyWorkspace: Story = {
 }
 
 export const AWorkspaceWithSearch: Story = {
-  args: { workspace: policySearch },
+  args: { workspace: policySearch, children: policySearchView },
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByRole('heading', { name: 'Search' })).toBeVisible()
     const box = canvas.getByRole('searchbox', { name: 'Search' })
@@ -52,7 +57,8 @@ export const AWorkspaceWithSearch: Story = {
 export const AnOpenProposal: Story = {
   args: {
     workspace: policySearch,
-    proposal: { id: 'w1', widget: 'search', query: 'report', results: [] },
+    children: policySearchView,
+    proposal: 'The assistant wants to change this search to "report"',
   },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent('The assistant wants to change this search to "report"')

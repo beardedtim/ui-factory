@@ -1,5 +1,13 @@
-import type { AssistantApi, AssistantEvent, ConversationRecord, KeptTurn, OpenWorkspace } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type {
+  AssistantApi,
+  AssistantEvent,
+  ConversationRecord,
+  KeptTurn,
+  OpenWorkspace,
+  Widget,
+  WorkspaceEdit,
+} from './assistant.logic'
+import { opened } from './workspace.logic'
 
 // What the fake Assistant API holds, and the switches it starts with.
 export type FakeAssistantApi = {
@@ -7,8 +15,8 @@ export type FakeAssistantApi = {
   reply?: string
   // The Workspace Events (or any others) sent with the Reply to a Question, before its text; none by default.
   workspace?: (question: string) => AssistantEvent[]
-  // The documents the API finds for a Query the user types in the Search widget; none by default.
-  found?: (query: string) => Document[]
+  // What the API makes of the user's Edit of the Widget, the Widget's whole state; by default, the Edit itself.
+  edited?: (edit: WorkspaceEdit) => Widget
   // The Conversations the API keeps, newest first; none by default.
   conversations?: ConversationRecord[]
   // Every Question, and listing and opening Conversations, fail until `recover()` is called.
@@ -33,7 +41,7 @@ export type FakeAssistantApi = {
 export function fakeAssistantApi({
   reply = 'Done.',
   workspace = () => [],
-  found = () => [],
+  edited = (edit) => edit,
   conversations = [],
   fails = false,
   editsFail = false,
@@ -69,10 +77,8 @@ export function fakeAssistantApi({
       yield { type: 'message.start', id: crypto.randomUUID() }
       for (const event of workspace(question)) {
         if (event.type === 'workspace.update') {
-          const { id, version, widget, query, results } = event
-          const opened = { id, version, widget, query, results }
-          workspaces.set(id, opened)
-          if (conversation) conversation.workspace = opened
+          workspaces.set(event.id, opened(event))
+          if (conversation) conversation.workspace = opened(event)
         }
         yield event
       }
@@ -86,14 +92,14 @@ export function fakeAssistantApi({
       conversation?.turns.push(turn)
       yield { type: 'message.end' }
     },
-    editWorkspace: async (id, { widget, query }) => {
+    editWorkspace: async (id, edit) => {
       if (editsFailing) throw new Error('The Assistant API failed')
       const held = workspaces.get(id) ?? kept.find(({ workspace }) => workspace?.id === id)?.workspace
       if (!held) throw new Error('No such Workspace')
-      const edited = { id, version: held.version + 1, widget, query, results: found(query) }
-      workspaces.set(id, edited)
-      for (const conversation of kept) if (conversation.workspace?.id === id) conversation.workspace = edited
-      return edited
+      const made = { id, version: held.version + 1, ...edited(edit) }
+      workspaces.set(id, made)
+      for (const conversation of kept) if (conversation.workspace?.id === id) conversation.workspace = made
+      return made
     },
     listConversations: async () => (failing ? failed() : kept.map(({ id, title }) => ({ id, title }))),
     getConversation: async (id) => (failing ? failed() : find(id)),

@@ -34,33 +34,30 @@ export function useSearch(options: { query?: string; onQueryChange?: (query: str
   return useSearchWith(searchDocuments, options)
 }
 
-// A Search session that another Session drives, as the Assistant's does for the Search in its Workspace. It searches
-// with the `searchDocuments` it is handed, whatever the provider holds. With a `cache`, its results stay there, apart
-// from every other session's, and it shows what the cache holds for the Query it starts from without searching again.
-// Each time `restart` changes it starts afresh from `query`, dropping a Query still being typed.
+// A Search session that searches with the `searchDocuments` it is handed, whatever the provider holds, as Search does
+// as a Widget (useSearchWidget.session.tsx). With a `cache`, its results stay there, apart from every other session's,
+// and it shows what the cache holds for the Query it starts from without searching again.
 export function useSearchWith(
   searchDocuments: SearchDocuments,
   {
     query: startingQuery = '',
     onQueryChange,
     cache,
-    restart = 0,
-  }: { query?: string; onQueryChange?: (query: string) => void; cache?: QueryClient; restart?: number } = {},
+  }: { query?: string; onQueryChange?: (query: string) => void; cache?: QueryClient } = {},
 ): SearchScreen {
-  // The Query, whether the user typed it, and the `restart` it belongs to: after another, the session is at its start.
-  const [last, setLast] = useState({ query: startingQuery, typed: false, restart })
-  const { query, typed } = last.restart === restart ? last : { query: startingQuery, typed: false }
+  // The Query, and whether the user typed it.
+  const [{ query, typed }, setLast] = useState({ query: startingQuery, typed: false })
   const options = searchQueryOptions(searchDocuments, query)
   const { data, isError } = useQuery({ ...options, ...(cache && !typed && { staleTime: Infinity }) }, cache)
   const queryClient = useQueryClient(cache)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [restart])
+  useEffect(() => () => clearTimeout(timer.current), [])
   return {
     state: searchState(query, { result: data, failed: isError }),
     search: (next) => {
       clearTimeout(timer.current)
       timer.current = setTimeout(() => {
-        setLast({ query: next, typed: true, restart })
+        setLast({ query: next, typed: true })
         onQueryChange?.(next)
       }, pause)
     },

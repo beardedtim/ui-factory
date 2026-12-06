@@ -18,6 +18,9 @@ const results: Record<string, Document[]> = {
   zzzz: [],
 }
 
+// What the Assistant API makes of the user's Edit of Search: the Query, with the documents it finds.
+const edited: FakeAssistantApi['edited'] = ({ query }) => ({ widget: 'search', query, results: results[String(query)] ?? [] })
+
 // An assistant that opens Search for "search for X", and sends an Event for a Widget the app does not have for
 // anything else. The user's own searches in the Widget find the same documents.
 const searching: FakeAssistantApi = {
@@ -27,7 +30,7 @@ const searching: FakeAssistantApi = {
       return [{ type: 'workspace.update', id: 'w1', version: 1, widget: 'search', query, results: results[query] }]
     return [{ type: 'workspace.update', widget: 'chart', series: [1, 2] } as unknown as AssistantEvent]
   },
-  found: (query) => results[query] ?? [],
+  edited,
 }
 
 // An assistant that opens Search for "search for policy", and, as if the user had changed the Workspace while it
@@ -41,7 +44,7 @@ const proposing: FakeAssistantApi = {
       return [{ type: 'workspace.proposal', id: 'w1', widget: 'search', query, results: results[query] }]
     return []
   },
-  found: (query) => results[query] ?? [],
+  edited,
 }
 
 // The Workspace on the Assistant page, its real sessions talking to the fake Assistant API each story's

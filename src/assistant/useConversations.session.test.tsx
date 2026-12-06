@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeSearchDocuments } from '../search/fakeSearchDocuments.logic'
 import type { Document } from '../search/search.logic'
+import { searchWidget } from '../search/searchWidget.logic'
 import { fakeAddresses } from '../shell/fakeAddresses.logic'
 import { Outside } from '../shell/outside.session'
 import type { AssistantApi, ConversationRecord, ReplyPart } from './assistant.logic'
@@ -34,9 +35,9 @@ const report: ConversationRecord = {
 const entry = ({ id, title }: ConversationRecord): HistoryLink => ({ id, title, href: `/ask/${id}`, current: false })
 const current = (conversation: ConversationRecord): HistoryLink => ({ ...entry(conversation), current: true })
 
-// What the Workspace shows for each of the two Conversations: Search, with the Query and results the API kept.
-const policySearch = { search: { state: { kind: 'results', query: 'policy', documents: [leavePolicy] } } }
-const reportSearch = { search: { state: { kind: 'results', query: 'report', documents: [salesReport] } } }
+// What the Workspace holds for each of the two Conversations: Search, with the Query and results the API kept.
+const policySearch = { title: 'Search', state: { widget: 'search', query: 'policy', results: [leavePolicy] } }
+const reportSearch = { title: 'Search', state: { widget: 'search', query: 'report', results: [salesReport] } }
 
 // The one fake Assistant API, keeping these Conversations, newest first, replying "Done." to every Question.
 const fakeApi = (...conversations: ConversationRecord[]) => fakeAssistantApi({ conversations }).api
@@ -60,7 +61,13 @@ function renderAssistant(api: AssistantApi, conversationId?: string) {
     return current.status === 'open' && <AssistantProbe key={current.number} from={current.from} onStart={current.onStart} />
   }
   const at = (id?: string) => (
-    <Outside manifest={[]} addresses={fakeAddresses} searchDocuments={fakeSearchDocuments()} assistantApi={api}>
+    <Outside
+      manifest={[]}
+      addresses={fakeAddresses}
+      searchDocuments={fakeSearchDocuments()}
+      assistantApi={api}
+      widgets={[{ ...searchWidget, show: () => null }]}
+    >
       <Probe id={id} />
     </Outside>
   )

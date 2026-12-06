@@ -1,23 +1,24 @@
 import type { AssistantEvent } from './assistant.logic'
-import type { Engine, EngineEvent, ReplyTools } from './engine.logic'
+import { noSuchTool, type Engine, type EngineEvent, type ReplyTool, type Used } from './engine.logic'
 import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel.logic'
-import { enough, lookedUp, modelInput, modelTools, refused, shownSearch, unknownTool } from './modelInput.logic'
+import { enough, modelInput, refused } from './modelInput.logic'
 
-// An Engine in which a model, asked through this Adapter, answers: it is given the model input, and may look documents
-// up and show a search, with the tools of the Reply, each call answered and the model asked again, until it answers
-// without one; after 8 Steps it is given no more tools. It throws before the Reply begins if asking does, and breaks
-// the Reply if the answer does after it began. Stopping the Reply stops the model.
+// An Engine in which a model, asked through this Adapter, answers: it is given the model input, and may use the tools
+// of the Reply, each call answered and the model asked again, until it answers without one; after 8 Steps it is given
+// no more tools. It throws before the Reply begins if asking does, and breaks the Reply if the answer does after it
+// began. Stopping the Reply stops the model.
 export const modelEngine =
   (ask: AskModel, systemPrompt?: string): Engine =>
-  async ({ question, turns, workspace, tools, signal }) => {
-    const given = modelInput(question, turns, workspace, systemPrompt)
+  async ({ question, turns, briefing, tools, signal }) => {
+    const given = modelInput(question, turns, briefing, systemPrompt)
+    const offered = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
     const asking = (said: ModelMessage[], moreTools: boolean) =>
-      ask({ messages: [...given, ...said], ...(moreTools && { tools: modelTools }), signal })
+      ask({ messages: [...given, ...said], ...(moreTools && offered.length > 0 && { tools: offered }), signal })
     return replyFrom(await asking([], true), { asked: given.at(-1)!, askAgain: asking, tools })
   }
 
-// How many Steps a Reply may have. Each other call the model makes counts as one too, except the search it shows, so a
-// model that keeps calling tools cannot go on for ever.
+// How many Steps a Reply may have. Each other call the model makes counts as one too, except the one that changes the
+// Workspace or proposes to, so a model that keeps calling tools cannot go on for ever.
 const mostSteps = 8
 
 // The Reply's Events, from the model's first answer and each one after it: whenever the model calls tools, each is
@@ -34,7 +35,7 @@ async function* replyFrom(
   }: {
     asked: ModelMessage
     askAgain: (said: ModelMessage[], moreTools: boolean) => Promise<ModelAnswer>
-    tools: ReplyTools
+    tools: readonly ReplyTool[]
   },
 ): AsyncGenerator<EngineEvent> {
   yield { type: 'message.start', id: crypto.randomUUID() }
@@ -51,8 +52,8 @@ async function* replyFrom(
     said.push(message)
     if (!message.toolCalls) break
     for (const call of message.toolCalls) {
-      const { result, counted } =
-        steps < mostSteps ? yield* passed(used(call, tools), noted) : { result: refused, counted: false }
+      const { told: result, counted } =
+        steps < mostSteps ? yield* passed(used(call, tools), noted) : { told: refused, counted: false }
       if (counted) steps += 1
       said.push({
         role: 'tool',
@@ -114,17 +115,15 @@ async function* passed<Result>(
 // The Events that add a part to a Reply's Timeline, or more to its last.
 const timelineEvents = new Set<AssistantEvent['type']>(['text.delta', 'thinking.delta', 'step.start', 'step.end'])
 
-// What a tool the model called gives back to it, used with the tools of the Reply, and whether the call counts towards
-// the Reply's Steps: every call does, but the one that shows a search in the Workspace or proposes it.
-async function* used(
-  { name, arguments: args }: ToolCall,
-  tools: ReplyTools,
-): AsyncGenerator<AssistantEvent, { result: string; counted: boolean }> {
-  const query = typeof args?.query === 'string' ? args.query.trim() : ''
-  if (query && name === 'search_documents') return { result: lookedUp(yield* tools.lookUp(query)), counted: true }
-  if (query && name === 'show_search') {
-    const shown = yield* tools.showSearch(query)
-    return { result: shownSearch(shown), counted: shown.outcome !== 'shown' && shown.outcome !== 'proposed' }
-  }
-  return { result: unknownTool(name), counted: true }
+// What came of a tool the model called, used with the tools of the Reply. A tool the Reply does not have is not
+// used: the model is told so, and the call counts towards the Reply's Steps.
+function used({ name, arguments: args }: ToolCall, tools: readonly ReplyTool[]): AsyncGenerator<AssistantEvent, Used> {
+  const tool = tools.find((one) => one.name === name)
+  return tool ? tool.use(args ?? {}) : notUsed(noSuchTool(name, tools.map((one) => one.name)))
+}
+
+// A call that used no tool: the model is told why.
+// eslint-disable-next-line require-yield -- it sends no Events, as no tool was used
+async function* notUsed(told: string): AsyncGenerator<AssistantEvent, Used> {
+  return { told, counted: true }
 }
