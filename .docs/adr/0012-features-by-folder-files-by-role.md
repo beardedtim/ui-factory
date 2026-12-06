@@ -1,5 +1,8 @@
 # A feature is one folder, and each file's role is in its name
 
+> Superseded by [ADR 0013](./0013-features-and-roles.md), which holds everything here that is still true. This was
+> the record while the features moved, one at a time, and both shapes stood. What follows is history.
+
 A feature's code lives in one folder under `src/` (Search is `src/search/`, the Assistant `src/assistant/`), so a
 reader follows it top to bottom without a map. What belongs to no feature, the shell, is one more such folder
 (`src/shell/`): the header, the nav, the home page, the Manifest, the Addresses, the Dev switches, the router, the

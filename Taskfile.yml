@@ -42,7 +42,7 @@ tasks:
     cmd: pnpm lint
 
   boundaries:
-    desc: Check that every file is in a Layer, and each Layer imports only the Layers and packages it may (rules in .dependency-cruiser.cjs)
+    desc: Check that every file is in a feature folder with its role in its name, and each role imports only the roles and packages it may (rules in .dependency-cruiser.cjs)
     cmd: pnpm boundaries
 
   check:

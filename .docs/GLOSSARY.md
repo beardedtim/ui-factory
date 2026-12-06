@@ -5,8 +5,8 @@ An app shell whose features (Search, Assistant) are switched on per user by a Ma
 ## Search
 
 **Search session**:
-One ongoing search in one place on screen: its current **Query** and the **Search state** it shows. It is
-independent of the URL; a page may choose to mirror its **Query** there.
+The **Session** of Search: one ongoing search in one place on screen, with its current **Query** and the **Search
+state** it shows. A **Page** may choose to mirror its **Query** in the URL.
 _Avoid_: search context, search provider
 
 **Query**:
@@ -17,11 +17,6 @@ _Avoid_: search term, `q`
 What a **Search session** tells the user: the prompt, results, no results, or that the search failed, and whether
 a search is running.
 _Avoid_: search status, view state
-
-**Screen**:
-What a feature offers a person in one place: its state, such as the **Search state**, and the actions a person can
-take on it, such as search and retry, each described in words.
-_Avoid_: view model, props, view (a View draws a **Screen**)
 
 ## Assistant
 
@@ -85,7 +80,7 @@ _Avoid_: canvas, artifact panel, side panel
 **Widget**:
 What the assistant opens in the **Workspace**, by a name the **Assistant API** gives, such as Search: a **Search
 session** whose **Query** the assistant sets and the user can change with an **Edit**.
-_Avoid_: tool, panel, card, view
+_Avoid_: tool, panel, card, view (a **View** shows a **Widget**, but a **Widget** is not one)
 
 **Edit**:
 The user's own change to the **Widget** in the **Workspace**, such as typing a new **Query**. It goes to the
@@ -164,8 +159,8 @@ The **Working mode** for someone who reads the code: the agent may change anythi
 _Avoid_: engineering mode, dev mode
 
 **Look and feel**:
-The **Working mode** for someone who judges the product by using it: the agent may change only the components, widgets
-and pages **Layers** and their stories, and ends with evidence they can see.
+The **Working mode** for someone who judges the product by using it: the agent may change only the **Views**, the
+**Pages** and their stories, and ends with evidence they can see.
 _Avoid_: product mode, design mode
 
 **Restyle**:
@@ -184,25 +179,39 @@ _Avoid_: spec, request
 
 ## Code
 
-**Layer**:
-A folder of the code that one person or team owns, across every feature, with the **Layers** and packages it may import
-and its own check. Every file under `src/` is in exactly one **Layer**.
-_Avoid_: module, tier, package
+**Role**:
+What a file is, said in its name, which decides what it may import: logic, **Session**, **View**, **Page** or edge.
+Every file of a feature has exactly one, and whoever owns a **Role** owns it across every feature.
+_Avoid_: layer, tier, kind
+
+**Screen**:
+What a feature offers a person in one place: its state, such as the **Search state**, and the actions a person can
+take on it, such as search and retry, each described in words.
+_Avoid_: view model, props, view (a **View** draws a **Screen**)
+
+**Session**:
+One ongoing use of a feature in one place on screen, such as a **Search session**: it keeps the feature's state and
+carries out its actions, and gives them as a live **Screen**. It is independent of the URL and of how it looks.
+_Avoid_: hook, store, context, controller
+
+**View**:
+What draws a **Screen**, or part of one, and decides nothing: it keeps no state but state about the look, such as
+open or closed.
+_Avoid_: component, widget (a **Widget** is what the assistant opens)
+
+**Page**:
+What a person sees at one **Address**: the **Sessions** it starts, arranged as **Views**.
+_Avoid_: route, screen (a **Screen** is what a **Session** gives)
 
 **Framework**:
-TanStack Start and Router: the routes, the server functions and the server's HTTP handlers. Only the app **Layer**
-and a feature folder's edge files use it; everything else is plain code.
+TanStack Start and Router: the routes, the server functions and the server's HTTP handlers. Only files whose **Role**
+is edge use it; everything else is plain code.
 _Avoid_: platform, runtime
 
 **Address**:
-Where a page is in the app, such as `/search` or a **Conversation**'s `/assistant/<id>`. Only the shell's edge files
-know them; the one provider hands them to Sessions, widgets and pages.
+Where a **Page** is in the app, such as `/search` or a **Conversation**'s `/assistant/<id>`. Only the shell knows
+them: it hands them to **Sessions**, and **Views** and **Pages** are given them.
 _Avoid_: URL, path, route (for the address itself)
-
-**Owned area**:
-Part of the repo one person or team owns, with its own checks: a **Layer**, the end-to-end suite (`e2e/`, which may
-import nothing from the app), or the **Guard files**. `task check` runs every area's checks, whatever changed.
-_Avoid_: zone, scope
 
 **Guard files**:
 The files that define the rules and the tools: the boundaries rules, the Taskfile, the TypeScript, ESLint, Vite,
@@ -211,18 +220,18 @@ Vitest, Playwright and Storybook config, `package.json` and the lockfile, the re
 _Avoid_: config, infra
 
 **Contract test**:
-The one suite of tests that says what an interface between **Layers** promises, beside the interface: in core for those
-the UI builds against, in the server for what it asks of infrastructure. Every implementation of the interface, and its
-**Fake**, runs it, so they cannot drift apart unnoticed.
+The one suite of tests that says what an interface promises, such as the **Assistant API** or asking a model, beside
+the interface. Every implementation of the interface, and its **Fake**, runs it, so they cannot drift apart
+unnoticed.
 _Avoid_: integration test, shared spec
 
 **Adapter**:
-The one piece of code that talks to an outside system, such as Ollama or Together, doing what the server asks in the
-server's own words, such as "ask a model". It holds no decisions of its own and reads no settings: replacing the outside
-system is writing a new **Adapter** and choosing it in the app's wiring.
+The one piece of code that talks to an outside system, such as Ollama or Together, doing what the app's logic asks
+in its own words, such as "ask a model". It holds no decisions of its own: replacing the outside system is writing a
+new **Adapter** and choosing it where the server is wired.
 _Avoid_: client (the browser's), driver, provider, integration
 
 **Fake**:
-A stand-in for an interface between **Layers**, such as the **Assistant API**, that keeps its **Contract test**, with
+A stand-in for an interface, such as the **Assistant API**, that keeps its **Contract test**, with
 switches that make it fail, wait or stream on demand. One per interface, for tests and stories only.
 _Avoid_: mock, stub (a test's own one-off stand-in), story assistant

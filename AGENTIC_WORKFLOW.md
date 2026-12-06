@@ -6,7 +6,7 @@ the code, or by using the product. If you don't pick one, the agent asks before 
 ## `/look-and-feel`: for product
 
 You judge the work by what you see and do, never by the code. The agent may change how things look (the
-`components`, `widgets` and `pages` Layers and their Storybook stories), and uses the logic behind them as it is.
+views, the pages and their Storybook stories, in every feature), and uses the Sessions behind them as they are.
 
 It does two kinds of work:
 

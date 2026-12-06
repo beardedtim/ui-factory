@@ -33,6 +33,7 @@ assistant), e.g. `ASSISTANT_API_URL=http://localhost:4000/assistant task dev`. S
 [ADR 0001](./.docs/adr/0001-assistant-api.md) for the Events it must send, and [ADR 0002](./.docs/adr/0002-reply-timeline-and-steps.md)
 for the Steps and Thinking a Reply shows.
 
-Code lives in one folder per Layer under `src/`; each folder's README says what belongs there, what it may import, and
-how it is checked. `task boundaries` fails on a file in no Layer, or an import its Layer's rule does not allow
-([ADR 0006](./.docs/adr/0006-layers.md)).
+Code lives in one folder per feature under `src/` (`search`, `assistant`, and `shell` for what belongs to none), and
+every file carries its role in its name: logic, session, view, page or edge. `task boundaries` fails on a file with no
+role or outside a feature folder, or an import its role's rule does not allow
+([ADR 0013](./.docs/adr/0013-features-and-roles.md)).

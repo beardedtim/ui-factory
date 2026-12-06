@@ -25,7 +25,7 @@ and `{"error":{"message":"model 'x' not found"}}`, as Together refuses.
   tool results name the tool, not the call, so two calls to one tool in an answer could not be told apart. Ollama's
   `/v1` now streams `reasoning` and ids as Together does.
 - **An SDK** (OpenAI's, or an AI framework): a dependency for one streamed request and a line-by-line read.
-- **The model types in core**: core holds only the interfaces the UI builds against ([ADR 0006](./0006-layers.md));
-  how the server asks a model is the server's business, and its own Layer's.
+- **The model types beside the types the UI builds against**: how the server asks a model is the server's business,
+  so its types sit beside the server's own logic.
 - **The server deciding what the token cap means**: the cap is how the OpenAI format says an answer was cut off, so
   dropping its half-made tool calls is part of reading that format, and stays in the Adapter.

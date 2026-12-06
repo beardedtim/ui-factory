@@ -6,7 +6,7 @@ description: Grills the user relentlessly to turn a product idea into handoff ti
 # Flesh It Out
 
 Turn a product idea into **handoff tickets**: the spec, in the product's own words, that engineering builds without
-asking anything. The idea is often a prototype, components with stories titled `Prototypes/…`. You write tickets,
+asking anything. The idea is often a prototype, views with stories titled `Prototypes/…`. You write tickets,
 never code.
 
 ## 1. Grill
@@ -46,7 +46,7 @@ share an understanding.
 
 Break the work into **vertical slices**. Each slice:
 
-- delivers one piece of user value a person can see or do, cutting through every layer it needs;
+- delivers one piece of user value a person can see or do, cutting through every role it needs;
 - can be verified on its own by following its Manual Test Steps;
 - fits in a single fresh context window.
 

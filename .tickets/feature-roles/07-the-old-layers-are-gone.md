@@ -74,5 +74,6 @@ Then they speak of features and roles: views, pages and stories, with Sessions u
 - Ownership is by role, across every feature: whoever owns the views owns the look of every feature.
 - The allow-list survives: five entries, a file with no role fails, the end-to-end suite imports nothing from `src/`.
 - The repo-root boundaries tests shrink to the role rules.
-- Open, for engineering to settle and record in the ADR: whether a new feature folder must be named in the rules, or
-  any folder under `src/` whose files all carry roles is a feature.
+- Settled by the developer, and recorded in ADR 0013: any folder under `src/` whose files all carry roles is a
+  feature, so a new feature folder is not named in the rules.
+- ADR 0013 also replaces ADR 0012, the record while both shapes stood, so one ADR holds the rules.

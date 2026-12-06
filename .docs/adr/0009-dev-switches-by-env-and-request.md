@@ -16,7 +16,7 @@ the suite had to run one test at a time and reset the file after each spec. Now 
   defaults; `.env.e2e` sets short ones, which the suite's servers are given.
 
 The shell's wiring (`src/shell/wiring.server.edge.ts`) reads the request being answered with the framework's `getRequest()`, so the
-server Layer's interface is unchanged: it is still given the Dev switches of the request, now from the env vars and
+server's logic is unchanged: it is still given the Dev switches of the request, now from the env vars and
 that request. As [ADR 0007](./0007-env-file-per-build-mode.md) says, a production build has none: it gives every
 switch off, whatever the env vars or cookies, and the code that reads them is not in the build.
 

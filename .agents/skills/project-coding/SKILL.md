@@ -21,16 +21,17 @@ skill). When code is hard to test, simplify the code.
 
 ## Throw-away
 
-Simple, verified code can be replaced. Any _layer_ can be thrown away and rewritten behind the same interface
-without touching any other layer. Code is cheap; the interfaces and the tests that drive them are what we keep.
+Simple, verified code can be replaced. Any _role_ of a feature can be thrown away and rewritten behind the same
+interface without touching any other: the views behind the Screen, an Adapter behind its Contract test. Code is
+cheap; the interfaces and the tests that drive them are what we keep.
 
 ## Tools
 
-Look an API up before writing against it. Each Layer has its own source:
+Look an API up before writing against it. Each role has its own source:
 
-- `components`, `widgets`, `pages`: the Storybook MCP, for the components and stories we already have, and the
-  Chakra MCP, for Chakra v3's components and props.
-- `app`: the Chakra MCP, and TanStack's skills for Router and Start, which ship with the installed packages:
+- views and pages (`*.view.tsx`, `*.page.tsx`): the Storybook MCP, for the views and stories we already have, and
+  the Chakra MCP, for Chakra v3's components and props.
+- edge files (`*.edge.ts`): TanStack's skills for Router and Start, which ship with the installed packages:
   `pnpm exec intent list`, then `pnpm exec intent load <package>#<skill>` for each one that matches.
 
 A running Storybook serves the Storybook MCP. Before you edit a story, or a file a story covers, start one in the
@@ -42,8 +43,8 @@ its own port.
 ## Done When
 
 - Every module you touched reads as a statement of what it does.
-- Every layer is reached only through its interface, and its tests drive only that interface.
-- You could delete any layer you touched, rewrite it, and the existing tests would tell you whether the
+- Every role is reached only through its interface, and its tests drive only that interface.
+- You could delete any file you touched, rewrite it, and the existing tests would tell you whether the
   rewrite is correct.
 - Every server you started for the work, Storybook included, is stopped.
 - You reviewed the finished unit of work with the code-review skill (or a review skill, where code-review is

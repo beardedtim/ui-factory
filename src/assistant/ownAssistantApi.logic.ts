@@ -44,8 +44,8 @@ export type AssistantApiNeeds = {
 }
 
 // The app's own Assistant API: its HTTP answer, a Response, to each request of the Assistant API
-// (.docs/adr/0001-assistant-api.md), as the app's routes pass them on. Not core's `AssistantApi`, which is what the
-// client offers the UI on the other side of HTTP.
+// (.docs/adr/0001-assistant-api.md), as the app's routes pass them on. Not the `AssistantApi` of
+// assistant.logic.ts, which is what its client offers the Sessions on the other side of HTTP.
 export type OwnAssistantApi = ReturnType<typeof ownAssistantApi>
 
 export const ownAssistantApi = (needs: AssistantApiNeeds) => ({

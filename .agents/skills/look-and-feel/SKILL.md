@@ -10,24 +10,26 @@ they can check without reading code.
 
 ## What You May Change
 
-- **Change** `src/components`, `src/widgets`, `src/pages` and their stories, and in a feature folder such as
-  `src/search/` or `src/shell/`, its views and pages (`*.view.tsx`, `*.page.tsx`) and their stories.
-- **Use as they are** the `hooks` and a feature's Sessions, the types from `core` and from logic, and the Fakes in
-  stories.
+- **Change** three roles, each a file pattern, in any folder under `src/`:
+  - views: `*.view.tsx`
+  - pages: `*.page.tsx`
+  - stories: `*.view.stories.tsx`, `*.page.stories.tsx`
+- **Use as they are** the Sessions (`*.session.*`) and the Screens they give, the types from logic, and the Fakes
+  in stories.
 - **Keep state about the look** in `useState` or `useReducer`: open or closed, the selected tab, a draft in an
   input, a sort order on screen.
 
-Everything else belongs to engineering. When the change needs a client, a query, a rule from `features`, any other
-folder, or a fix to a failing journey in `e2e/`, it is a **handoff**: explain in plain words what is needed and
-why, and write a handoff ticket with the flesh-it-out skill.
+Everything else belongs to engineering. When the change needs a new action or state on a Screen, a change to a
+Session, logic or an edge file, or a fix to a failing journey in `e2e/`, it is a **handoff**: explain in plain words
+what is needed and why, and write a handoff ticket with the flesh-it-out skill.
 
 ## 1. Agree to the Change
 
 Settle which kind of change this is:
 
-- **Restyle**: the same logic, a new look. It rebuilds components, widgets and pages on the hooks as they are,
+- **Restyle**: the same logic, a new look. It rebuilds views and pages on the Sessions as they are,
   and it ships.
-- **Prototype**: an idea the product doesn't offer yet. It is components with stories titled `Prototypes/…`,
+- **Prototype**: an idea the product doesn't offer yet. It is views with stories titled `Prototypes/…`,
   their fake data written in the story. Nothing real sits behind it, so it ends in a handoff.
 
 Done when: the user agrees what they will see and do once it's done.
@@ -36,7 +38,7 @@ Done when: the user agrees what they will see and do once it's done.
 
 Work in this session, designing with the project-coding skill and testing with the testing skill.
 
-Done when: `task check` and `task e2e` pass. A failure you can't fix inside your three layers is a handoff.
+Done when: `task check` and `task e2e` pass. A failure you can't fix inside your three roles is a handoff.
 
 ## 3. Show
 

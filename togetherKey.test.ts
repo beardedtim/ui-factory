@@ -23,12 +23,12 @@ const env = Object.fromEntries(
 let root = ''
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-// A throwaway git repo on main with this Taskfile, a file in a layer, and the key in the key file, .env.together.
+// A throwaway git repo on main with this Taskfile, a file of the shell, and the key in the key file, .env.together.
 function givenTheKeyFile() {
   root = mkdtempSync(join(tmpdir(), 'together-key-'))
   copyFileSync(join(repo, 'Taskfile.yml'), join(root, 'Taskfile.yml'))
-  mkdirSync(join(root, 'src/app'), { recursive: true })
-  writeFileSync(join(root, 'src/app/index.ts'), '// app\n')
+  mkdirSync(join(root, 'src/shell'), { recursive: true })
+  writeFileSync(join(root, 'src/shell/router.edge.ts'), '// the shell\n')
   writeFileSync(join(root, '.gitignore'), '.env.*\n.bin/\n')
   writeFileSync(join(root, '.env.together'), `TOGETHER_API_KEY=${key}\n`)
   const git = (...args: string[]) =>
@@ -40,7 +40,7 @@ function givenTheKeyFile() {
   git('add', '.')
   git('commit', '-q', '-m', 'base')
   git('switch', '-q', '-c', 'work')
-  writeFileSync(join(root, 'src/app/index.ts'), '// app, edited\n')
+  writeFileSync(join(root, 'src/shell/router.edge.ts'), '// the shell, edited\n')
 }
 
 // Runs a task with the fake pnpm and node, and gives back what they were asked to run.
