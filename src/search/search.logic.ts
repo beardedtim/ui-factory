@@ -1,16 +1,12 @@
-// A document the user can search for.
-export type Document = {
-  id: string
-  title: string
-  // What kind of document it is, for example "Policy" or "Report".
-  type: string
-  snippet: string
-}
+import type { Document } from '../documents/document.logic'
+
+// A document as Search finds it: its id, title and type, and a snippet of its text, without the whole of it.
+export type FoundDocument = Pick<Document, 'id' | 'title' | 'type'> & { snippet: string }
 
 // The documents that match a query.
 export type SearchResult = {
   query: string
-  documents: Document[]
+  documents: FoundDocument[]
 }
 
 // How a Search session runs a search: the documents that match a Query. The app hands its sessions one that asks the
@@ -21,7 +17,7 @@ export type SearchDocuments = (query: string) => Promise<SearchResult>
 export type SearchState =
   | { kind: 'prompt'; query: string }
   | { kind: 'searching'; query: string }
-  | { kind: 'results'; query: string; documents: Document[] }
+  | { kind: 'results'; query: string; documents: FoundDocument[] }
   | { kind: 'no results'; query: string }
   | { kind: 'failed'; query: string }
 

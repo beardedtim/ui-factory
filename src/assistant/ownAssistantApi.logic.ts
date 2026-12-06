@@ -1,5 +1,6 @@
 import {
   NotFound,
+  Outdated,
   Refused,
   type AssistantApi,
   type AssistantEvent,
@@ -21,8 +22,10 @@ import type { ServedWidget } from './widget.logic'
 import { kept, timeline } from './timeline.logic'
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
-// an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.
-type KeptConversation = ConversationEntry & { turns: ModelTurn[]; workspaceId?: string }
+// an Engine gave them (never sent to the UI), the id of its Workspace once the assistant opened a Widget there, and
+// every state of a Widget the assistant has seen in it, oldest first (`seen`): each its Workspace showed, whoever
+// changed it, and each its own Lookups found and its Proposals offered, out of sight.
+type KeptConversation = ConversationEntry & { turns: ModelTurn[]; workspaceId?: string; seen: Widget[] }
 
 // Where the app's Assistant API keeps what it made: each Conversation, by its id, oldest first, and each Workspace, by
 // its id, with the Widget it shows. The assistant's actions there and the user's Edits both change a Workspace, and
@@ -35,9 +38,9 @@ export type ConversationStore = {
 // A Conversation store in memory only, so a restart forgets it.
 export const inMemoryStore = (): ConversationStore => ({ conversations: new Map(), workspaces: new Map() })
 
-// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets the Manifest
-// turns on for the user whose request is being answered, each as it is served for that request, and where it keeps
-// Conversations. It knows no Widget but these.
+// What the app's own Assistant API is given by the app: the Engine that writes its Replies, the Widgets it serves the
+// user whose request is being answered, each as it is served for that request, with the actions their Manifest lets
+// the assistant take, and where it keeps Conversations. It knows no Widget but these.
 export type AssistantApiNeeds = {
   engine: Engine
   widgets: () => readonly ServedWidget[] | Promise<readonly ServedWidget[]>
@@ -63,7 +66,8 @@ const titleLength = 40
 // once the reader goes on past that; one in a Conversation it never made is refused. The Engine writes the Reply, from
 // the Question, the Conversation's Turns before it and the Workspace snapshot, with the tools the API gives it for the
 // Reply. Each Question whose Reply is sent whole is kept as a Turn of its Conversation, with the Reply's Timeline. If
-// the Engine cannot begin the Reply, the first Event throws, and the Question makes no Conversation.
+// the Engine cannot begin the Reply, the first Event throws, and the Question makes no Conversation. Each tool is
+// given every state the assistant has seen in the Conversation so far, and adds those it gives.
 async function* asked(
   question: string,
   workspace: Workspace,
@@ -83,7 +87,7 @@ async function* asked(
     turns: conversation.turns,
     workspace: snapshot,
     briefing: briefing(served, snapshot),
-    tools: replyTools(served, (state) => shown(state, snapshot, conversation, store)),
+    tools: replyTools(served, (state) => shown(state, snapshot, conversation, store), conversation.seen),
     signal,
   })
   if (conversationId === undefined) {
@@ -131,18 +135,25 @@ function known(conversationId: string, { conversations }: ConversationStore): Ke
 // A new Conversation, titled by its first Question. It is kept only once it is announced.
 function newConversation(question: string): KeptConversation {
   const title = question.length > titleLength ? `${question.slice(0, titleLength).trimEnd()}…` : question
-  return { id: crypto.randomUUID(), title, turns: [] }
+  return { id: crypto.randomUUID(), title, turns: [], seen: [] }
 }
 
 // The user's Edit of the Widget, which names the Widget and the part of it the user sets: the Widget says what its
-// state is then, which is kept as the Workspace's, and given back whole. It refuses an Edit that names no Widget it was
-// given, or no part of that Widget, and fails whenever the Widget cannot make it.
+// state is then, from the state the Workspace holds, which is kept as the Workspace's, and as seen in the Conversation
+// whose Workspace it is, and given back whole. It
+// refuses an Edit that names no Widget it was given, or no part of that Widget, and one the Workspace changed under
+// while the Widget made it (`Outdated`), saving nothing; and fails whenever the Widget cannot make it.
 async function workspaceEdit(workspaceId: string, edit: WorkspaceEdit, { widgets, store }: AssistantApiNeeds) {
   const served = await widgets()
-  if (!store.workspaces.has(workspaceId)) throw new NotFound('No such Workspace')
-  const edited = served.find(({ name }) => name === edit?.widget)?.edit(edit)
+  const kept = store.workspaces.get(workspaceId)
+  if (!kept) throw new NotFound('No such Workspace')
+  const edited = served.find(({ name }) => name === edit?.widget)?.edit(edit, kept)
   if (!edited) throw new Refused('Change the Widget in the Workspace')
-  return keep(workspaceId, await edited, store)
+  const widget = await edited
+  if (changedSince(workspaceId, kept.version, store)) throw new Outdated('The Workspace changed meanwhile')
+  const conversation = [...store.conversations.values()].find((one) => one.workspaceId === workspaceId)
+  conversation?.seen.push(widget)
+  return keep(workspaceId, widget, store)
 }
 
 // The one rule of Edits and Proposals, for every Widget: whoever changed the Widget last keeps it. The assistant puts
@@ -161,7 +172,7 @@ function shown(
   return { type: 'workspace.update', ...keep(id, state, store) }
 }
 
-// Whether the user changed the Workspace with this id since the version a Question saw.
+// Whether the Workspace with this id changed since the version a Question, or the Widget making an Edit, saw.
 const changedSince = (id: string, version: number | undefined, { workspaces }: ConversationStore): boolean => {
   const kept = workspaces.get(id)
   return kept !== undefined && kept.version !== version

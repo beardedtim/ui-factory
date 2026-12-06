@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantApi, AssistantEvent } from './assistant.logic'
 import { fixtureDocuments } from '../search/fixtureDocuments.edge'
+import { fixtureReadDocument } from '../documents/fixtureDocuments.edge'
 import { chunk, fakeOpenAiChat, finished, streaming, toolCall } from './fakeOpenAiChat.edge'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import type { Engine } from './engine.logic'
@@ -9,7 +10,8 @@ import systemPrompt from './assistantSystemPrompt.logic.md?raw'
 import { scriptEngine } from './scriptEngine.logic'
 import { searchScript } from '../search/searchScript.logic'
 import { servedSearchWidget } from '../search/searchWidget.logic'
-import searchGuidance from '../search/searchWidgetGuidance.logic.md?raw'
+import searchLookupGuidance from '../search/searchWidgetLookupGuidance.logic.md?raw'
+import searchShowingGuidance from '../search/searchWidgetShowingGuidance.logic.md?raw'
 import { assistantEngine, ollamaSettings, togetherSettings } from './assistantEngine.edge'
 
 afterEach(() => {
@@ -23,13 +25,14 @@ const key = 'test-key-not-real'
 // Without an Engine named, the scripted Engine, as the app's wiring picks it.
 const app = (engine?: Engine) =>
   ownAssistantApi({
-    engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript] }),
-    widgets: () => [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })],
+    engine: engine ?? scriptEngine({ switches: () => allOff, scripts: [searchScript()] }),
+    widgets: () => [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff }, { shows: true })],
     store: inMemoryStore(),
   })
 
-// What the model is given as its system prompt: the Assistant's own, then how to use Search's tools.
-const systemPromptWithSearch = `${systemPrompt.trim()}\n\n${searchGuidance.trim()}`
+// What the model is given as its system prompt: the Assistant's own, then how to use Search's Lookup, then what showing
+// Search adds.
+const systemPromptWithSearch = `${systemPrompt.trim()}\n\n${searchLookupGuidance.trim()}\n\n${searchShowingGuidance.trim()}`
 
 // The Events of the Reply to this Question, in a new Conversation, once it is complete.
 async function asked(api: AssistantApi, question: string) {

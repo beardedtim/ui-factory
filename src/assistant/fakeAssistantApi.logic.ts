@@ -15,8 +15,8 @@ export type FakeAssistantApi = {
   reply?: string
   // The Workspace Events (or any others) sent with the Reply to a Question, before its text; none by default.
   workspace?: (question: string) => AssistantEvent[]
-  // What the API makes of the user's Edit of the Widget, the Widget's whole state; by default, the Edit itself.
-  edited?: (edit: WorkspaceEdit) => Widget
+  // What the API makes of the user's Edit of the Widget it holds (`kept`): the Widget's whole state; by default, the Edit.
+  edited?: (edit: WorkspaceEdit, kept: Widget) => Widget
   // The Conversations the API keeps, newest first; none by default.
   conversations?: ConversationRecord[]
   // Every Question, and listing and opening Conversations, fail until `recover()` is called.
@@ -96,7 +96,7 @@ export function fakeAssistantApi({
       if (editsFailing) throw new Error('The Assistant API failed')
       const held = workspaces.get(id) ?? kept.find(({ workspace }) => workspace?.id === id)?.workspace
       if (!held) throw new Error('No such Workspace')
-      const made = { id, version: held.version + 1, ...edited(edit) }
+      const made = { id, version: held.version + 1, ...edited(edit, held) }
       workspaces.set(id, made)
       for (const conversation of kept) if (conversation.workspace?.id === id) conversation.workspace = made
       return made

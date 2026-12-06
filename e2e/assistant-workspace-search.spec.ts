@@ -171,3 +171,32 @@ test.describe("The Workspace survives the user's edit", () => {
     await expect(results(page)).toHaveText(policyTitles.map((title) => new RegExp(title)))
   })
 })
+
+test.describe("Reading a document in the Workspace's Search (documents ticket 02)", () => {
+  test('opening "Incident Report: Website Outage" shows it in place of the results, the assistant knows it is being read, and Back to results shows "report" again', async ({
+    page,
+  }) => {
+    await open(page)
+    await ask(page, 'search for report')
+    await expect(results(page)).toHaveText(reportTitles.map((title) => new RegExp(title)))
+
+    // Opening it is the user's Edit, which the next Question carries once the API has answered it.
+    await Promise.all([
+      page.waitForResponse((response) => isEdit(response.request())),
+      workspace(page).getByRole('button', { name: 'Incident Report: Website Outage' }).click(),
+    ])
+
+    const document = workspace(page).getByRole('complementary', { name: 'Document' })
+    await expect(document.getByRole('heading', { name: 'Incident Report: Website Outage' })).toBeVisible()
+    await expect(document.getByRole('heading', { name: 'What happened' })).toBeVisible()
+    await expect(searchBox(page)).toBeHidden()
+
+    await ask(page, 'what is this about?')
+    await expect(messages(page).last()).toContainText('Incident Report: Website Outage')
+    await expect(messages(page).last()).toContainText('expired certificate')
+
+    await workspace(page).getByRole('button', { name: 'Back to results' }).click()
+    await expect(searchBox(page)).toHaveValue('report')
+    await expect(results(page)).toHaveText(reportTitles.map((title) => new RegExp(title)))
+  })
+})

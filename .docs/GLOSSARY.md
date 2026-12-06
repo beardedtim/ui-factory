@@ -18,6 +18,30 @@ What a **Search session** tells the user: the prompt, results, no results, or th
 a search is running.
 _Avoid_: search status, view state
 
+**Found document**:
+A **Document** as **Search** found it, shown as a result: its title and type, and a snippet of its text.
+_Avoid_: search result document, hit
+
+## Documents
+
+**Document**:
+One of the organisation's documents: its title, its type (such as Policy or Report), a short summary written with it,
+and its whole text, formatted. Documents is core, on whatever the **Manifest** says: **Search** finds documents,
+showing each as a result with a snippet; Documents shows one whole, read-only. The assistant opens one in the
+**Workspace** only if it has found it in the **Conversation**: if it has seen it there, among a search's results or
+open, whoever searched, in the **Workspace** or in its own searches out of sight.
+_Avoid_: file, page, article, result (a result is how **Search** shows a **Document** it found)
+
+**Documents session**:
+The **Session** of Documents: the one **Document** open in one place on screen, if any, and its **Document state**. A
+**Page** may choose to mirror which **Document** is open in the URL.
+_Avoid_: document viewer, reader
+
+**Document state**:
+What a **Documents session** tells the user: no **Document** open, or that the open one is loading, shown, doesn't
+exist, or couldn't be loaded.
+_Avoid_: document status
+
 ## Assistant
 
 **Assistant**:
@@ -61,8 +85,8 @@ _Avoid_: tool call, action, activity
 
 **Lookup**:
 The assistant taking an action a **Widget** declares out of sight, for itself, to answer from what it finds, such as
-searching the documents: a **Step** in the **Reply**, which never changes the **Workspace**. Showing is the other way
-the assistant takes an action: in the **Workspace**, for the user to see, at most once per **Reply**.
+searching the documents or reading one: a **Step** in the **Reply**, which never changes the **Workspace**. Showing is
+the other way the assistant takes an action: in the **Workspace**, for the user to see, at most once per **Reply**.
 _Avoid_: tool call, retrieval, search (for a **Lookup**)
 
 **Thinking**:
@@ -78,15 +102,18 @@ first opens a **Widget** there.
 _Avoid_: canvas, artifact panel, side panel
 
 **Widget**:
-What the assistant opens in the **Workspace**, by a name the **Assistant API** gives, such as Search: a **Search
-session** whose **Query** the assistant sets and the user can change with an **Edit**. A feature becomes one by a
-declaration in its own folder: its name, and each action of its **Screen** the assistant may take, in words the model
-reads. Those actions are all the assistant's tools for it, and the **Manifest** turns it on for a user.
+What the assistant opens in the **Workspace**, by a name the **Assistant API** gives: Search, a **Search session**
+whose **Query** the assistant sets and the user can change with an **Edit**; or Document, one **Document** the
+assistant opened, which the user cannot change. A feature becomes one by a declaration in its own folder: its name, and
+each action of its **Screen** the assistant may take, in words the model reads. Those actions are all the assistant's
+tools for it. The assistant always has a **Lookup** the **Widget** declares; the **Manifest** decides only whether it
+may show the **Widget** to a user, but Document, which is core and always shows.
 _Avoid_: tool, panel, card, view (a **View** shows a **Widget**, but a **Widget** is not one)
 
 **Edit**:
-The user's own change to the **Widget** in the **Workspace**, such as typing a new **Query**. It goes to the
-**Assistant API**, never starts a **Turn**, and the **Widget** shows what the API makes of it.
+The user's own change to the **Widget** in the **Workspace**, such as typing a new **Query** or opening a
+**Document** among the results. It goes to the **Assistant API**, never starts a **Turn**, and the **Widget** shows
+what the API makes of it.
 _Avoid_: user update, change request
 
 **Proposal**:
@@ -108,7 +135,7 @@ _Avoid_: backend, LLM API, chat endpoint
 
 **Engine**:
 What writes the assistant's **Replies** behind the app's own **Assistant API**, from the **Question**, the **Turns**
-before it and the **Context snapshot**, making **Lookups** and showing a search only with the tools it is given: the
+before it and the **Context snapshot**, making **Lookups** and showing a **Widget** only with the tools it is given: the
 scripted Engine (the mock assistant's script, and the default), or the model Engine, which asks a real model. Every
 Engine keeps one Contract.
 _Avoid_: backend, provider, LLM

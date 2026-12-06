@@ -54,22 +54,34 @@ export const briefing = (widgets: readonly ServedWidget[], workspace: WorkspaceS
     widgets.find(({ name }) => name === workspace.widget)?.seen(workspace) ?? '',
   ].filter(Boolean)
 
-// The tools of one Reply: for each action these Widgets declare, the tool that looks up, if the action has one, then
-// the tool that shows. The rules are the same for every Widget, and written here once:
-// - A Lookup takes the action out of sight, as a Step, worded by the Widget, and never changes the Workspace.
+// What the model is told when it shows a second time in one Reply, whichever Widgets the two are.
+export const alreadyShown =
+  'Not shown: you already showed something in the Workspace in this answer, and it shows only one thing at a time. ' +
+  'Do not try again: tell the user you can show only one thing at a time, and answer them.'
+
+// The tools of one Reply: for each action these Widgets declare, the tool that looks up, then the tool that shows,
+// each if the action has one, each given every state of a Widget the assistant has seen in the Conversation so far
+// (`seen`), to which each adds the state it gives, whether it looked it up, showed it or proposed it. The rules are
+// the same for every Widget, and written here once:
+// - A Lookup takes the action out of sight, as a Step, worded by the Widget, and never changes the Workspace: the
+//   Widget may take it its own way out of sight, such as reading what its state only refers to.
 // - Showing takes the action for the user to see: `show` gives the Workspace Event that puts the state it gave in the
-//   Workspace, or proposes it. The Workspace has one spot, so the assistant shows at most once per Reply: a second
-//   time is refused, and the Workspace keeps the first.
+//   Workspace, or proposes it. The Workspace has one spot, so the assistant shows at most once per Reply, whichever
+//   Widget: a second time is refused, and the Workspace keeps the first.
+// - An action the Widget will not take with these arguments shows no Step and changes nothing: the model is told why.
 // - Every use counts towards the Reply's Steps, but the one that changed the Workspace or proposed to.
 export function replyTools(
   widgets: readonly ServedWidget[],
   show: (state: Widget) => WorkspaceUpdate | WorkspaceProposal,
+  seen: Widget[] = [],
 ): ReplyTool[] {
   const names = widgets.flatMap(({ actions }) =>
-    Object.values(actions).flatMap(({ shows, looksUp }) => [...(looksUp ? [looksUp.tool] : []), shows.tool]),
+    Object.values(actions).flatMap(({ shows, looksUp }) =>
+      [looksUp?.tool, shows?.tool].filter((tool) => tool !== undefined),
+    ),
   )
   const misused = (tool: string): Used => ({ told: noSuchTool(tool, names), counted: true })
-  let shown: Widget | undefined
+  let showed = false
 
   const lookingUp = (widget: string, { parameters, take }: ServedAction, looksUp: NonNullable<ServedAction['looksUp']>): ReplyTool => ({
     name: looksUp.tool,
@@ -77,38 +89,48 @@ export function replyTools(
     parameters,
     widget,
     async *use(args) {
-      const taken = take(args)
+      const taken = (looksUp.take ?? take)(args, seen)
       if (!taken) return misused(looksUp.tool)
+      if (typeof taken === 'string') return { told: taken, counted: true }
       const id = crypto.randomUUID()
-      yield { type: 'step.start', id, title: looksUp.running(args) }
+      yield { type: 'step.start', id, title: looksUp.running(args, seen) }
       let state: Widget
       try {
         state = await taken()
       } catch {
-        yield { type: 'step.end', id, title: looksUp.failed(args), failed: true }
+        yield { type: 'step.end', id, title: looksUp.failed(args, seen), failed: true }
         return { told: looksUp.told(undefined), counted: true }
       }
+      // Seen as the Lookup gave it, whole: even all of a text the Workspace only refers to. `seen` stays on the server,
+      // with the Conversation, and is never sent to the user.
+      seen.push(state)
       yield { type: 'step.end', id, ...looksUp.done(state) }
       return { told: looksUp.told(state), counted: true, state }
     },
   })
 
-  const showing = (widget: string, { parameters, take, shows }: ServedAction): ReplyTool => ({
+  const showing = (
+    widget: string,
+    { parameters, take }: ServedAction,
+    shows: NonNullable<ServedAction['shows']>,
+  ): ReplyTool => ({
     name: shows.tool,
     description: shows.description,
     parameters,
     widget,
     async *use(args) {
-      if (shown) return { told: shows.told({ outcome: 'already shown', state: shown }), counted: true, state: shown }
-      const taken = take(args)
+      if (showed) return { told: alreadyShown, counted: true }
+      const taken = take(args, seen)
       if (!taken) return misused(shows.tool)
+      if (typeof taken === 'string') return { told: taken, counted: true }
       let state: Widget
       try {
         state = await taken()
       } catch {
         return { told: shows.told({ outcome: 'failed' }), counted: true }
       }
-      shown = state
+      showed = true
+      seen.push(state)
       const event = show(state)
       yield event
       return { told: shows.told({ outcome: event.type === 'workspace.update' ? 'shown' : 'proposed', state }), counted: false, state }
@@ -118,7 +140,7 @@ export function replyTools(
   return widgets.flatMap(({ name, actions }) =>
     Object.values(actions).flatMap((action) => [
       ...(action.looksUp ? [lookingUp(name, action, action.looksUp)] : []),
-      showing(name, action),
+      ...(action.shows ? [showing(name, action, action.shows)] : []),
     ]),
   )
 }

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssistantApi, AssistantEvent, OpenWorkspace } from './assistant.logic'
-import type { Document } from '../search/search.logic'
+import type { FoundDocument } from '../search/search.logic'
 import type { Asked, ModelSaid } from './askModel.logic'
 import type { ModelScript } from './askModel.logic.contract'
 import { inMemoryStore, ownAssistantApi } from './ownAssistantApi.logic'
 import { allOff, type DevSwitches } from '../shell/devSwitches.logic'
 import { fakeDocuments } from '../search/fakeDocuments.logic'
+import { fakeReadDocument } from '../documents/fakeReadDocument.logic'
 import { fakeModel, type FakeAnswer } from './fakeModel.logic'
 import type { Engine } from './engine.logic'
 import { engineContract } from './engine.logic.contract'
@@ -28,10 +29,10 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-const search = (switches: DevSwitches) => servedSearchWidget({ find, switches })
+const search = (switches: DevSwitches) => servedSearchWidget({ find, read: fakeReadDocument(), switches }, { shows: true })
 const api = (
   switches: DevSwitches,
-  engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript] }),
+  engine: Engine = scriptEngine({ switches: () => switches, scripts: [searchScript()] }),
   widgets: ServedWidget[] = [{ ...search(switches), guidance: undefined }],
 ) => ownAssistantApi({ engine, widgets: () => widgets, store })
 const ask = (assistantApi: AssistantApi, { said, workspace, conversation, signal }: Question) =>
@@ -99,7 +100,7 @@ engineContract('the model Engine, with a fake model', (task) => ({
 }))
 
 const travelGuidelines = JSON.stringify([
-  { title: 'Travel Guidelines', type: 'Guide', snippet: 'Booking trains and hotels in line with the travel policy.' },
+  { id: '4', title: 'Travel Guidelines', type: 'Guide', snippet: 'Booking trains and hotels in line with the travel policy.' },
 ])
 
 describe('the Assistant API with a model Engine', () => {
@@ -335,7 +336,7 @@ describe('the model looks things up and shows searches', () => {
       { type: 'message.end' },
     ])
     const { workspace, turns } = await assistantApiConversation(startedBy(events))
-    expect((workspace?.results as Document[]).map(({ title }) => title)).toEqual([
+    expect((workspace?.results as FoundDocument[]).map(({ title }) => title)).toEqual([
       'Annual Report 2025',
       'Quarterly Sales Report',
       'Incident Report: Website Outage',
@@ -427,7 +428,7 @@ describe('the model looks things up and shows searches', () => {
     expect(asked[2].messages.at(-1)).toEqual({
       role: 'tool',
       callId: 'call_2',
-      content: expect.stringContaining('you already showed Search for "report"'),
+      content: expect.stringContaining('you already showed something in the Workspace in this answer'),
     })
   })
 
@@ -449,7 +450,7 @@ describe('the model looks things up and shows searches', () => {
 
     expect(asked[2].messages[0].content).toBe(
       'You are a test assistant.\n\nThe Workspace beside the chat shows Search for "risk", which finds: ' +
-        '[{"title":"Risk Register","type":"Report","snippet":"The top risks to the business and who owns each one."}]',
+        '[{"id":"18","title":"Risk Register","type":"Report","snippet":"The top risks to the business and who owns each one."}]',
     )
   })
 
@@ -626,19 +627,19 @@ describe('the model looks things up and shows searches', () => {
   })
 })
 
-describe('the model Engine and the Manifest', () => {
+describe('the model Engine and the Widgets it is given', () => {
   it("Search is on: the model is told how to use Search's tools, after the system prompt, and is offered them", async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
     await eventsOf(ask(api(allOff, engine, [search(allOff)]), question('hello')))
 
     const [system] = asked[0].messages
-    expect(system.content.startsWith('You are a test assistant.\n\nYou have two tools:\n\n- `search_documents` looks up')).toBe(true)
-    expect(system.content).toContain('- `show_search` opens Search for a query in the Workspace')
+    expect(system.content.startsWith('You are a test assistant.\n\nSearch gives you `search_documents`: it looks up')).toBe(true)
+    expect(system.content).toContain('Search also gives you `show_search`: it opens Search for a query in the Workspace')
     expect(offered(asked[0])).toEqual(['search_documents', 'show_search'])
   })
 
-  it('the Manifest turns it on: without Search, the model is offered no tools and told of none', async () => {
+  it('without Search, the model is offered no tools and told of none', async () => {
     const { engine, asked } = model(says(text('Hi.')))
 
     await eventsOf(ask(api(allOff, engine, []), question('hello')))
@@ -647,7 +648,7 @@ describe('the model Engine and the Manifest', () => {
     expect(asked[0].tools).toBeUndefined()
   })
 
-  it('the Manifest turns it on: without Search, a model that calls its tools anyway opens no Widget, looks nothing up, and is told there is no such tool', async () => {
+  it('without Search, a model that calls its tools anyway opens no Widget, looks nothing up, and is told there is no such tool', async () => {
     const { engine, asked } = model(
       says(call('call_1', 'show_search', 'policy'), call('call_2', 'search_documents', 'policy')),
       says(text('I cannot search.')),

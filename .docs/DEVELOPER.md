@@ -10,8 +10,8 @@ free ports it picks itself, so worktrees can run it side by side
 ([ADR 0008](./.docs/adr/0008-e2e-suite-on-a-fresh-e2e-build.md)). `task test` does not run it.
 
 Dev switches make the app fail or slow down on purpose, to try its error and waiting states by hand: start it with
-their env vars, e.g. `SEARCH_SLOW=1 task dev`. `SEARCH_FAILS`, `SEARCH_SLOW`, `ASSISTANT_FAILS`, `ASSISTANT_SLOW` and
-`ASSISTANT_DROPS` each turn one on; `ASSISTANT_SLOW_EVENT_MS` (300), `ASSISTANT_SLOW_STEP_MS` (1500) and
+their env vars, e.g. `SEARCH_SLOW=1 task dev`. `SEARCH_FAILS`, `SEARCH_SLOW`, `ASSISTANT_FAILS`, `ASSISTANT_SLOW`,
+`ASSISTANT_DROPS` and `DOCUMENTS_FAILS` each turn one on; `ASSISTANT_SLOW_EVENT_MS` (300), `ASSISTANT_SLOW_STEP_MS` (1500) and
 `SEARCH_SLOW_MS` (2000) set how slow the slow ones are. The end-to-end suite sets them per test instead
 ([ADR 0009](./.docs/adr/0009-dev-switches-by-env-and-request.md)).
 

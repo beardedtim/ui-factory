@@ -16,7 +16,7 @@ Every file carries one of five roles in its name, before its extension and befor
 | --- | --- | --- | --- |
 | logic | Plain code: types, rules, the server's answers, and the Screen | logic | no package, no Node built-in, no `fetch`, no environment |
 | session | A hook that gives a live Screen | logic, sessions | React, TanStack Query |
-| view | Takes a Screen, or part of one, as props and draws it; may keep state about the look with `useState` | views, types from logic | React, Chakra, and what formats a Reply's markdown (react-markdown, remark-gfm, remend) |
+| view | Takes a Screen, or part of one, as props and draws it; may keep state about the look with `useState` | views, types from logic | React, Chakra, what formats a Reply's markdown (react-markdown, remark-gfm, remend), and what shows a Document's text (TipTap: `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/markdown`) |
 | page | Calls Sessions and arranges views | views, sessions, pages, types from logic | React, Chakra |
 | edge | Server functions, routes, Adapters, wiring: whatever touches the Framework or the outside | every role | anything |
 
@@ -33,7 +33,7 @@ described in words beside its type, so an assistant can later read them. It is w
 two sides of a feature meet there and nowhere else:
 
 - a **Session** is a hook that gives a live Screen. It reaches the outside only through what one provider at the top
-  hands it (the shell's `Outside`: the Manifest, the Addresses, what Search searches with, the Assistant API): the
+  hands it (the shell's `Outside`: the Manifest, the Addresses, what Search searches with, what Documents reads with, the Assistant API): the
   real things in the app, where the root route fills it, Fakes in stories and tests. It takes per-page settings, such
   as the starting Query, as options, and never learns of the URL;
 - a **view** takes a Screen as props and draws it. It imports only types from logic, so it can decide nothing;
@@ -47,26 +47,47 @@ Screen without touching a view.
 The assistant can open a feature in the Workspace, see it as the user does, and act on it as the user could. What makes
 a feature able to is one declaration in its own folder, in logic (`src/search/searchWidget.logic.ts`): the Widget's
 name, the Workspace's heading, the Proposal's wording, and each action of its Screen the assistant may take, described
-in words the model reads. The Assistant's folder says nothing of any feature: it knows a Widget only by the declaration
-the shell hands it, typed in `src/assistant/widget.logic.ts`, and a test fails if Search's name, its Query or its tools
-appear there outside tests and stories.
+in words the model reads. Search and Document are the two (`src/documents/documentWidget.logic.ts`). The Assistant's
+folder says nothing of any feature: it knows a Widget only by the declaration the shell hands it, typed in
+`src/assistant/widget.logic.ts`, and a test fails if Search's or Documents' names, Search's Query or their tools appear
+there outside tests and stories (`nothingAboutFeatures.edge.test.ts`).
 
 - **The assistant's tools are exactly the declared actions.** Each is taken in the Workspace, for the user to see, or,
   where the declaration allows it, out of sight as a Step, a Lookup. So the assistant can do nothing with a Widget
   that a person could not do by hand. What the model is told about the tools, and the part of the mock assistant's
   script that tries the Widget, live beside the declaration.
-- **The Manifest turns it on.** The shell hands the declaration over in two places. The server's wiring hands the
-  app's own Assistant API only the Widgets whose name the user's Manifest lists: without it the assistant has no tools
-  for the Widget, and opens none. The root route hands the provider every Widget the app has, so the app draws what
-  the Assistant API opens, also when that API is another's ([ADR 0001](./0001-assistant-api.md)); an Event naming a
-  Widget with no declaration leaves the Workspace as it was.
+- **The Manifest turns on showing it, never the Lookup.** The shell hands the declaration over in two places. The
+  server's wiring hands the app's own Assistant API every Widget, as served for the user, and makes the cut where it
+  reads their Manifest, in one function (`src/shell/servedWidgets.logic.ts`). A feature in the Manifest is the
+  user's own: its page, its link, and the assistant showing its Widget in the Workspace. Without it, the Widget keeps
+  only its Lookups: the assistant has no tool that shows it, is told of none, and an Edit of it is refused. So Search
+  without the Manifest is searched out of sight, as a Step, and never shown. An action may declare a Lookup, a way to
+  show, or both, and the Assistant offers a tool only for what is there. Document is always served whole, its Lookup
+  and its showing: Documents is core. The root route hands the provider every Widget the app has, so the app draws
+  what the Assistant API opens, also when that API is another's ([ADR 0001](./0001-assistant-api.md)): an Event
+  naming a Widget with no declaration leaves the Workspace as it was. So the app's own Assistant API never shows
+  Search to a user without it; another's may.
 - **One rule for Edits and Proposals, for every Widget**, written once in the Assistant: whoever changed the Widget
   last keeps it. The assistant's change of a Widget the user changed since the Question becomes a Proposal.
 - **The Widget draws itself.** The Workspace part of the Assistant Screen holds the Widget's state and the user's
   Edit; the feature's own Session and View draw it from them, the same ones as on its page.
 
+- **A rule one Widget needs from another is handed over by the wiring.** Document opens only documents the assistant
+  has found in the Conversation, which other Widgets show. The Assistant API keeps, on the Conversation, every state
+  of a Widget the assistant has seen there, without reading them: each its Workspace showed, whoever changed it, and
+  each the assistant's Lookups found and its Proposals offered, out of sight; and it gives each action that list. The
+  rule of what counts as found is one function in the shell (`src/shell/foundDocuments.logic.ts`), asking each
+  feature which documents a state of its Widget shows, and the wiring hands it to Documents. So Documents imports
+  nothing of Search, and the rule changes in one place. The mock assistant's script is handed over the same way: each
+  Widget's part gets from the wiring how to use the other's tool, never its arguments.
+
 Adding a Widget is writing its declaration and handing it over in those two places; nothing in `src/assistant/`
-changes. We did not build more than that: no registry, and no second Widget until a feature needs one.
+changes. Document, the second Widget, came that way: what it needed of the Assistant was general (each action is given
+what the assistant has seen in the Conversation; an action may tell the model why it is not taken; the one show per
+Reply is worded once, for every Widget; a Lookup may take its action its own way, as reading a document gives its
+whole text where opening it gives a reference, and its Step is worded from what the assistant has seen too, as
+"Reading '<title>'" from the id it is given). We did not build more than that: no registry, and the Widgets are listed
+where they are handed over.
 
 ## Two levels of story
 

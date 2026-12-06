@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Document } from './search.logic'
+import type { FoundDocument } from './search.logic'
 import { searchState } from './search.logic'
 
-const leavePolicy: Document = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
+const leavePolicy: FoundDocument = { id: '1', title: 'Leave Policy', type: 'Policy', snippet: 'How to book time off.' }
 
 describe('searchState', () => {
   it('asks for a Query when the Query is empty', () => {

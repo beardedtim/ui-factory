@@ -158,6 +158,10 @@ export class Refused extends Error {}
 // The Assistant API does not know the Conversation or the Workspace it was asked about. Over HTTP, a `404`.
 export class NotFound extends Error {}
 
+// The Assistant API refuses an Edit because the Workspace changed while it was being made, so it was made on a state
+// that is out of date. Over HTTP, a `409`.
+export class Outdated extends Error {}
+
 // Everything the Assistant asks of the Assistant API.
 export type AssistantApi = {
   ask: Ask

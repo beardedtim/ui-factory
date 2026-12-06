@@ -5,7 +5,8 @@ import type { ModelTurn } from '../src/assistant/modelInput.logic'
 import { modelEngine } from '../src/assistant/modelEngine.logic'
 import { scriptEngine } from '../src/assistant/scriptEngine.logic'
 import { fixtureDocuments } from '../src/search/fixtureDocuments.edge'
-import type { Document } from '../src/search/search.logic'
+import { fixtureReadDocument } from '../src/documents/fixtureDocuments.edge'
+import type { FoundDocument } from '../src/search/search.logic'
 import { searchScript } from '../src/search/searchScript.logic'
 import { servedSearchWidget } from '../src/search/searchWidget.logic'
 import { openAiChat } from '../src/assistant/openAiChat.edge'
@@ -58,7 +59,7 @@ export async function comparedModel({
 }): Promise<Comparison> {
   const engine = modelEngine(openAiChat({ name: 'Ollama', url: `${url.replace(/\/+$/, '')}/v1`, model }))
   // No Dev switch changes what the comparison sees, even one left on in the switches file.
-  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript] })
+  const script = scriptEngine({ switches: () => allOff, scripts: [searchScript()] })
   const answers: Answer[] = []
   for (let round = 1; round <= rounds; round++)
     for (const conversation of conversations) {
@@ -104,7 +105,7 @@ async function replyTo(question: string, { turns, workspace }: Asked, longest: n
   const since = () => performance.now() - sent
   const events: { event: EngineEvent; at: number }[] = []
   let version = workspace.version ?? 0
-  const widgets = [servedSearchWidget({ find: fixtureDocuments(), switches: allOff })]
+  const widgets = [servedSearchWidget({ find: fixtureDocuments(), read: fixtureReadDocument(), switches: allOff }, { shows: true })]
   const tools = replyTools(widgets, (found) => ({ type: 'workspace.update', id: 'compared', version: (version += 1), ...found }))
   let failed: string | undefined
   try {
@@ -156,7 +157,7 @@ function timing(events: { event: EngineEvent; at: number }[]): { firstWords?: nu
 // every document its rule says.
 function scored({ question, uses = [], mentions = [], shows = [] }: Question, reply: Reply): Answer {
   const called = new Set(reply.calls.map(([name]) => name))
-  const found = ((reply.workspace?.results ?? []) as Document[]).map(({ title }) => title)
+  const found = ((reply.workspace?.results ?? []) as FoundDocument[]).map(({ title }) => title)
   // Some models write a no-break space between words, as gpt-oss does in "Annual Report\u202f2025".
   const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ')
   const named = (words: string) => plain(reply.text).includes(plain(words))

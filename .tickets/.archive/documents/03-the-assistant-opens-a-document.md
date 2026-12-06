@@ -75,6 +75,9 @@ Then nothing opens, and the assistant tells me it couldn't open it
 - The Document Widget is always on wherever the Assistant is: Documents is core, not in the Manifest.
 - The assistant opens only documents it has found in this Conversation, by the document, never by a guessed title.
   This rule must be easy to change.
+- "Found" means found anywhere in this Conversation, whoever searched: what its Workspace showed (a search the user
+  typed, or a document they opened there themselves, counts as much as the assistant's own), and what the assistant
+  found searching out of sight, earlier in the same Reply included.
 - The user can't Edit the Document Widget: it has no close or back button.
 - What the assistant is told about it is a reference, never the whole text: `Reading Document: "<title>". <summary>`.
 - A change the user made while the assistant replied wins, and the open becomes a Proposal, as for Search.

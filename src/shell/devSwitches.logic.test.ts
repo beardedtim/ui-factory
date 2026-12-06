@@ -7,6 +7,7 @@ const allOff = {
   'assistant.fails': false,
   'assistant.slow': false,
   'assistant.drops': false,
+  'documents.fails': false,
 }
 
 // A request from a browser holding these cookies.
@@ -20,6 +21,7 @@ describe('Dev switches by env var, for the developer running task dev', () => {
     expect(devSwitches({ ASSISTANT_FAILS: '1' }, noCookies)).toEqual({ ...allOff, 'assistant.fails': true })
     expect(devSwitches({ ASSISTANT_SLOW: 'true' }, noCookies)).toEqual({ ...allOff, 'assistant.slow': true })
     expect(devSwitches({ ASSISTANT_DROPS: 'true' }, noCookies)).toEqual({ ...allOff, 'assistant.drops': true })
+    expect(devSwitches({ DOCUMENTS_FAILS: '1' }, noCookies)).toEqual({ ...allOff, 'documents.fails': true })
   })
 
   it('with no env var set, or one set to 0 or empty, every switch is off', () => {
@@ -30,9 +32,16 @@ describe('Dev switches by env var, for the developer running task dev', () => {
 
 describe('Dev switches by request, for one end-to-end test', () => {
   it('a request turns on the switches its dev-switch cookies name, for itself only', () => {
-    const request = withCookies('theme=dark; dev-switch.search.fails=on; dev-switch.assistant.slow=on')
+    const request = withCookies(
+      'theme=dark; dev-switch.search.fails=on; dev-switch.assistant.slow=on; dev-switch.documents.fails=on',
+    )
 
-    expect(devSwitches({}, request)).toEqual({ ...allOff, 'search.fails': true, 'assistant.slow': true })
+    expect(devSwitches({}, request)).toEqual({
+      ...allOff,
+      'search.fails': true,
+      'assistant.slow': true,
+      'documents.fails': true,
+    })
     expect(devSwitches({}, noCookies)).toEqual(allOff)
   })
 

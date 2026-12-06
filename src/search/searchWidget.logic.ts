@@ -1,12 +1,17 @@
-import type { Widget } from '../assistant/assistant.logic'
+import { Refused, type Widget } from '../assistant/assistant.logic'
 import type { ServedWidget, Shown, WidgetAction, WidgetDeclaration } from '../assistant/widget.logic'
-import type { Document, SearchScreen } from './search.logic'
+import { documentAnswer, type DocumentNeeds } from '../documents/documentAnswer.logic'
+import { reading, referenceTo, type DocumentReference } from '../documents/document.logic'
+import type { FoundDocument, SearchScreen } from './search.logic'
 import { documentsFor, searchAnswer, type SearchNeeds } from './searchAnswer.logic'
-// How the model is to use Search's tools, in a file of its own so it can be edited without touching code.
-import guidance from './searchWidgetGuidance.logic.md?raw'
+// How the model is to use Search's tools, in files of their own so they can be edited without touching code: its
+// Lookup, and what showing Search adds, while the assistant may show it.
+import lookupGuidance from './searchWidgetLookupGuidance.logic.md?raw'
+import showingGuidance from './searchWidgetShowingGuidance.logic.md?raw'
 
-// Search's whole state as a Widget: its Query, and the documents the Query found.
-export type SearchWidgetState = { widget: 'search'; query: string; results: Document[] }
+// Search's whole state as a Widget: its Query, the documents the Query found, and the one of them the user is reading,
+// if any, as a reference: never its text.
+export type SearchWidgetState = { widget: 'search'; query: string; results: FoundDocument[]; document?: DocumentReference }
 
 // The Widget's state, read as Search's: the Assistant hands back what this declaration gave it.
 const searchOf = (state: Partial<Widget>) => state as Partial<SearchWidgetState>
@@ -42,22 +47,32 @@ export const searchWidget = {
   applies: (proposed) => ({ widget: 'search', query: searchOf(proposed).query }),
 } satisfies WidgetDeclaration
 
-// Search as the app's own Assistant API serves it, searching as the app gives it: the documents `find` finds, with the
-// Dev switches of the request being answered. The assistant's search fails while `search.fails` is on; the user's
-// Edit, like a search on /search, also takes its pace while `search.slow` is on, and an empty Query searches nothing.
-export function servedSearchWidget(needs: SearchNeeds): ServedWidget {
-  const searched = (query: string, results: Document[]): SearchWidgetState => ({ widget: 'search', query, results })
+// Search as the app's own Assistant API serves it, searching and reading documents as the app gives it: the documents
+// `find` finds and `read` reads, with the Dev switches of the request being answered. The assistant's search fails
+// while `search.fails` is on; the user's Edit, like a search on /search, also takes its pace while `search.slow` is on,
+// and an empty Query searches nothing. The user opening a document fails while `documents.fails` is on. Unless it
+// `shows`, which every caller must say, the assistant only searches out of sight, with its Lookup: it has no tool that
+// shows Search, is told of none, and the user's Edit, which only Search in the Workspace makes, is no part of it.
+export function servedSearchWidget(needs: SearchNeeds & DocumentNeeds, { shows }: { shows: boolean }): ServedWidget {
+  const searched = (query: string, results: FoundDocument[]): SearchWidgetState => ({ widget: 'search', query, results })
+  // The document with this id, as Search's state refers to it. Opening one no document has the id of is refused.
+  const referenceOf = async (id: string) => {
+    const document = await documentAnswer(id, needs)
+    if (!document) throw new Refused(`No document has the id ${id}`)
+    return referenceTo(document)
+  }
+  const { parameters, shows: showing } = searchWidget.actions.search
   return {
     ...searchWidget,
-    guidance,
+    guidance: shows ? `${lookupGuidance.trim()}\n\n${showingGuidance.trim()}` : lookupGuidance,
     actions: {
       search: {
-        ...searchWidget.actions.search,
+        parameters,
         take: (args) => {
           const query = queryIn(args)
           return query ? async () => searched(query, await documentsFor(query, needs)) : undefined
         },
-        shows: { ...searchWidget.actions.search.shows, told: shownSearch },
+        ...(shows && { shows: { ...showing, told: shownSearch } }),
         looksUp: {
           ...searchWidget.actions.search.looksUp,
           running: (args) => searching(queryIn(args)),
@@ -71,15 +86,33 @@ export function servedSearchWidget(needs: SearchNeeds): ServedWidget {
       },
     },
     seen: (snapshot) => {
-      const { query, results } = searchOf(snapshot)
-      if (!query) return 'The Workspace beside the chat shows Search, with no Query yet.'
-      return `The Workspace beside the chat shows Search for "${query}", which finds: ${documents(results)}`
+      const { query, results, document } = searchOf(snapshot)
+      const shows = query
+        ? `The Workspace beside the chat shows Search for "${query}", which finds: ${documents(results)}`
+        : 'The Workspace beside the chat shows Search, with no Query yet.'
+      return document ? `${shows} ${reading(document)}` : shows
     },
-    edit: ({ query }) => {
-      if (typeof query !== 'string') return undefined
-      return (async () => searched(query, query ? (await searchAnswer(query, needs)).documents : []))()
+    // The user sets a new Query, which closes any document; or opens one of the results (`document`, its id), or goes
+    // back to them (`document: null`), keeping the Query and results. A document opens only in Search.
+    edit: ({ query, document }, kept) => {
+      if (!shows) return undefined
+      if (typeof query === 'string')
+        return (async () => searched(query, query ? (await searchAnswer(query, needs)).documents : []))()
+      if (kept.widget !== searchWidget.name) return undefined
+      const { query: shown = '', results = [] } = searchOf(kept)
+      if (document === null) return Promise.resolve(searched(shown, results))
+      if (typeof document === 'string')
+        return (async () => ({ ...searched(shown, results), document: await referenceOf(document) }))()
+      return undefined
     },
   }
+}
+
+// The documents seen in a state of Search: its results, and the one open among them, if any; none for another Widget's.
+export const documentsSeenInSearch = (state: Widget): Pick<FoundDocument, 'id' | 'title'>[] => {
+  if (state.widget !== searchWidget.name) return []
+  const { results = [], document } = searchOf(state)
+  return [...results, ...(document ? [document] : [])].map(({ id, title }) => ({ id, title }))
 }
 
 // The Query among a tool's arguments, as the model gave them: trimmed, and empty if it gave none.
@@ -89,12 +122,12 @@ const queryIn = (args: Record<string, unknown>): string => (typeof args.query ==
 export const searching = (query: string): string => `Searching for "${query}"`
 
 // How many documents these are, in words: "no documents", "1 document", "5 documents".
-export const counted = (found: Document[]): string =>
+export const counted = (found: FoundDocument[]): string =>
   found.length === 0 ? 'no documents' : found.length === 1 ? '1 document' : `${found.length} documents`
 
-// Documents as the model reads them: their title, type and snippet, as JSON.
-const documents = (found: Document[] = []): string =>
-  JSON.stringify(found.map(({ title, type, snippet }) => ({ title, type, snippet })))
+// Documents as the model reads them: their id, by which it opens one, title, type and snippet, as JSON.
+const documents = (found: FoundDocument[] = []): string =>
+  JSON.stringify(found.map(({ id, title, type, snippet }) => ({ id, title, type, snippet })))
 
 // What the model is told when its Lookup failed.
 const lookupFailed =
@@ -113,11 +146,6 @@ function shownSearch(shown: Shown): string {
         `Not shown: the user changed the Workspace themselves while you were answering, so it still shows their own ` +
         `search. Yours, Search for "${query}", is offered to them as a suggestion they can apply or ` +
         `dismiss: tell them so, and do not say the Workspace shows it. It would find: ${documents(results)}`
-      )
-    case 'already shown':
-      return (
-        `Not shown: you already showed Search for "${query}" in this answer, and can show only one. ` +
-        'Do not try again: answer the user.'
       )
   }
 }

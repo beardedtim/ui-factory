@@ -5,6 +5,7 @@ export type DevSwitches = {
   'assistant.fails': boolean
   'assistant.slow': boolean
   'assistant.drops': boolean
+  'documents.fails': boolean
 }
 
 // Every Dev switch off: the app as it really is.
@@ -14,6 +15,7 @@ export const allOff: DevSwitches = {
   'assistant.fails': false,
   'assistant.slow': false,
   'assistant.drops': false,
+  'documents.fails': false,
 }
 
 // The env var that turns each Dev switch on for every request, as the developer starts the app: `SEARCH_SLOW=1 task dev`.
@@ -23,6 +25,7 @@ const envVars: Record<keyof DevSwitches, string> = {
   'assistant.fails': 'ASSISTANT_FAILS',
   'assistant.slow': 'ASSISTANT_SLOW',
   'assistant.drops': 'ASSISTANT_DROPS',
+  'documents.fails': 'DOCUMENTS_FAILS',
 }
 
 type Env = Record<string, string | undefined>
