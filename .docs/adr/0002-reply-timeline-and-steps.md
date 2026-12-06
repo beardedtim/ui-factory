@@ -112,9 +112,10 @@ It answers "think first", in any case, with Thinking, a Step that searches for "
 Thinking, and more text, each a few words per Event, so every place Thinking can take in a Reply can be seen without a
 real model.
 
-The mock keeps each Turn as it sends `message.end`, folding the Events it sent into parts with code of the Assistant
-API's own, not the UI's, which any engine's Events can go through, so a scripted Reply and a real model's are kept the
-same way.
+The mock keeps each Turn as it sends `message.end`, folding the Events it sent into parts, which any engine's Events
+can go through, so a scripted Reply and a real model's are kept the same way. The API and the UI fold Events with the
+same code, the Timeline's (`timeline.logic`): the rules above are written once, so a reopened Reply cannot differ from
+the live one. Only the kept shape is the API's own: the fold's parts are turned into kept parts, without ids or status.
 
 ## Considered Options
 
@@ -139,6 +140,7 @@ same way.
 - **Keeping a Step's `id` and status** in its part: the `id` only ties a `step.end` to its `step.start`, and an answered
   Reply's Steps all ended, so `failed` says all the status there is.
 - **Keeping both `"reply"` and `"parts"`**: no other reader needs the text alone, and two shapes could disagree.
-- **The mock folding the kept parts with the UI's own code** (the reducer that draws a live Reply): less code, but the
-  shape the API keeps would follow the UI's model, and every engine behind the API would need the UI's code to keep a
-  Turn.
+- **The API and the UI each folding Events their own way**, so the kept shape would never follow the UI's model: that
+  is what we did at first, and the two folds drifted: the API dropped a Step that ended without starting, which the UI
+  showed. The fold now belongs to the Timeline, not to the UI, and the kept shape is still the API's own, made from the
+  fold by one conversion.

@@ -5,9 +5,9 @@ import {
   type AssistantEvent,
   type ConversationEntry,
   type ConversationRecord,
-  type KeptPart,
   type KeptTurn,
   type OpenWorkspace,
+  type ReplyPart,
   type Widget,
   type Workspace,
   type WorkspaceEdit,
@@ -18,6 +18,7 @@ import { briefing, replyTools, type Engine, type EngineEvent, type WorkspaceSnap
 import type { ModelMessage } from './askModel.logic'
 import type { ModelTurn } from './modelInput.logic'
 import type { ServedWidget } from './widget.logic'
+import { kept, timeline } from './timeline.logic'
 
 // A Conversation as the app's Assistant API keeps it: its answered Turns, each with the model's own messages for it if
 // an Engine gave them (never sent to the UI), and the id of its Workspace once the assistant opened a Widget there.
@@ -182,47 +183,15 @@ async function* keeping(
   keep: (turn: ModelTurn) => void,
   events: AsyncIterable<EngineEvent>,
 ): AsyncGenerator<AssistantEvent> {
-  let timeline: KeptTimeline = []
   let messages: ModelMessage[] | undefined
+  let parts: ReplyPart[] = []
   for await (const event of events) {
     if (event.type === 'model.messages') {
       messages = event.messages
       continue
     }
-    if (event.type === 'message.end') keep({ question, parts: timeline.map(({ part }) => part), ...(messages && { messages }) })
-    timeline = kept(timeline, event)
+    if (event.type === 'message.end') keep({ question, parts: kept(parts), ...(messages && { messages }) })
+    parts = timeline(parts, event)
     yield event
   }
-}
-
-// A Reply's Timeline as the Assistant API keeps it while the Reply arrives: its parts in order, each Step with the id
-// its Events name it by.
-type KeptTimeline = { part: KeptPart; stepId?: string }[]
-
-// The Timeline once this Event arrives: text or Thinking adds to the last part while it is of the same kind, or starts
-// a new part; a Step is kept where it starts, worded as it ends. Any other Event changes nothing.
-function kept(timeline: KeptTimeline, event: AssistantEvent): KeptTimeline {
-  switch (event.type) {
-    case 'text.delta':
-      return written(timeline, 'text', event.text)
-    case 'thinking.delta':
-      return written(timeline, 'thinking', event.text)
-    case 'step.start':
-      return [...timeline, { part: { type: 'step', title: event.title }, stepId: event.id }]
-    case 'step.end': {
-      const { id, title, detail, failed } = event
-      const step: KeptPart = { type: 'step', title, ...(detail && { detail }), ...(failed && { failed }) }
-      return timeline.map((entry) => (entry.stepId === id ? { part: step, stepId: id } : entry))
-    }
-    default:
-      return timeline
-  }
-}
-
-// The Timeline with this text or Thinking after it: more of the last part if it is of the same kind, or else a new part.
-function written(timeline: KeptTimeline, type: 'text' | 'thinking', text: string): KeptTimeline {
-  const last = timeline.at(-1)?.part
-  return last?.type === type
-    ? [...timeline.slice(0, -1), { part: { type, text: last.text + text } }]
-    : [...timeline, { part: { type, text } }]
 }

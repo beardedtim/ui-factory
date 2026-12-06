@@ -728,6 +728,28 @@ describe('asking a Question, looking something up', () => {
     ])
   })
 
+  it('a step that ends without starting is kept where it ended, as the live Reply shows it', async () => {
+    const endsOnly: AssistantEvent[] = [
+      { type: 'message.start', id: 'm1' },
+      { type: 'step.end', id: 's1', title: 'Searched for "policy" · no documents', detail: [] },
+      { type: 'text.delta', text: 'Nothing.' },
+      { type: 'message.end' },
+    ]
+    const given = ownAssistantApi({
+      engine: async () => (async function* () { yield* endsOnly })(),
+      widgets: () => [],
+      store,
+    })
+    const id = startedBy(await all(given.ask('research policy', undefined as unknown as Workspace)))
+
+    expect((await given.getConversation(id))?.turns).toEqual([
+      {
+        question: 'research policy',
+        parts: [{ type: 'step', title: 'Searched for "policy" · no documents', detail: [] }, said('Nothing.')],
+      },
+    ])
+  })
+
   it('the stream drops while assistant.drops is on: it ends while the first step is still running', async () => {
     const events = await ask('research policy', { switches: { ...allOff, 'assistant.drops': true } })
 

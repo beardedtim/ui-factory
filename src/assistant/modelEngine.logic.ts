@@ -1,7 +1,8 @@
-import type { AssistantEvent } from './assistant.logic'
+import type { AssistantEvent, ReplyPart } from './assistant.logic'
 import { noSuchTool, type Engine, type EngineEvent, type ReplyTool, type Used } from './engine.logic'
 import type { AskModel, ModelAnswer, ModelMessage, ToolCall } from './askModel.logic'
 import { enough, modelInput, refused } from './modelInput.logic'
+import { timeline } from './timeline.logic'
 
 // An Engine in which a model, asked through this Adapter, answers: it is given the model input, and may use the tools
 // of the Reply, each call answered and the model asked again, until it answers without one; after 8 Steps it is given
@@ -41,14 +42,15 @@ async function* replyFrom(
   yield { type: 'message.start', id: crypto.randomUUID() }
   const said: ModelMessage[] = []
   let steps = 0
-  // Whether the Reply's Timeline so far ends in text: the last of its parts to arrive, Thinking, a Step or text, is text.
-  let endsInText = false
+  // The Reply's Timeline so far, to tell whether it ends in text.
+  let parts: ReplyPart[] = []
+  const endsInText = () => parts.at(-1)?.type === 'text'
   const noted = (event: AssistantEvent) => {
-    if (timelineEvents.has(event.type)) endsInText = event.type === 'text.delta'
+    parts = timeline(parts, event)
     return event
   }
   for (let answer = first, offered = true; ; offered = steps < mostSteps, answer = await askAgain(said, offered)) {
-    const message = yield* passed(answered(answer), paragraphed(() => endsInText, noted))
+    const message = yield* passed(answered(answer), paragraphed(endsInText, noted))
     said.push(message)
     if (!message.toolCalls) break
     for (const call of message.toolCalls) {
@@ -111,9 +113,6 @@ async function* passed<Result>(
     await events.return(undefined as Result)
   }
 }
-
-// The Events that add a part to a Reply's Timeline, or more to its last.
-const timelineEvents = new Set<AssistantEvent['type']>(['text.delta', 'thinking.delta', 'step.start', 'step.end'])
 
 // What came of a tool the model called, used with the tools of the Reply. A tool the Reply does not have is not
 // used: the model is told so, and the call counts towards the Reply's Steps.

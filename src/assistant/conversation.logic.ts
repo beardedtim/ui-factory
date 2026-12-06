@@ -1,21 +1,10 @@
-import type { AssistantEvent, Conversation, KeptPart, KeptTurn, ReplyPart, Step, StepEnd, Turn } from './assistant.logic'
+import type { AssistantEvent, Conversation, KeptTurn, ReplyPart, Turn } from './assistant.logic'
+import { fromKept, timeline } from './timeline.logic'
 
 // The Conversation as the Assistant API kept it: each of its Turns answered, its Reply's Timeline as it was kept, each
 // Step done or failed, as it ended.
 export const kept = (turns: KeptTurn[]): Conversation =>
-  turns.map(({ question, parts }) => ({ question, parts: parts.map(keptPart), status: 'answered' }))
-
-// A kept part of a Reply's Timeline, as the Reply shows it. A Step gets its place in the Timeline as its id.
-const keptPart = (part: KeptPart, index: number): ReplyPart =>
-  part.type === 'step'
-    ? {
-        type: 'step',
-        id: String(index),
-        title: part.title,
-        ...(part.detail && { detail: part.detail }),
-        status: part.failed ? 'failed' : 'done',
-      }
-    : part
+  turns.map(({ question, parts }) => ({ question, parts: fromKept(parts), status: 'answered' }))
 
 // Whether the last Question is still waiting for its Reply, or the Reply is still arriving.
 export const replyPending = (conversation: Conversation): boolean => {
@@ -49,15 +38,10 @@ export const receive = (conversation: Conversation, event: AssistantEvent): Conv
     case 'message.start':
       return updateLast(conversation, () => ({ status: 'replying' }))
     case 'text.delta':
-      return updateLast(conversation, ({ parts }) => ({ parts: written(parts, 'text', event.text) }))
     case 'thinking.delta':
-      return updateLast(conversation, ({ parts }) => ({ parts: written(parts, 'thinking', event.text) }))
     case 'step.start':
-      return updateLast(conversation, ({ parts }) => ({
-        parts: [...parts, { type: 'step', id: event.id, title: event.title, status: 'running' }],
-      }))
     case 'step.end':
-      return updateLast(conversation, ({ parts }) => ({ parts: ended(parts, event) }))
+      return updateLast(conversation, ({ parts }) => ({ parts: timeline(parts, event) }))
     case 'message.end':
       return updateLast(conversation, () => ({ status: 'answered' }))
     case 'error':
@@ -83,24 +67,6 @@ export const stop = (conversation: Conversation): Conversation =>
   replyPending(conversation)
     ? updateLast(conversation, ({ parts }) => ({ status: 'stopped', parts: unfinished(parts) }))
     : conversation
-
-// The parts with this text or Thinking after them: more of the last part if it is of the same kind, or else a new part
-// below them.
-const written = (parts: ReplyPart[], type: 'text' | 'thinking', text: string): ReplyPart[] => {
-  const last = parts.at(-1)
-  return last?.type === type
-    ? [...parts.slice(0, -1), { type, text: last.text + text }]
-    : [...parts, { type, text }]
-}
-
-// The parts with the Step this Event names ended, as the Event words it: done, or failed. A Step that never began is
-// added where it ended.
-const ended = (parts: ReplyPart[], { id, title, detail, failed }: StepEnd): ReplyPart[] => {
-  const step: Step = { type: 'step', id, title, ...(detail && { detail }), status: failed ? 'failed' : 'done' }
-  return parts.some((part) => part.type === 'step' && part.id === id)
-    ? parts.map((part) => (part.type === 'step' && part.id === id ? step : part))
-    : [...parts, step]
-}
 
 // The parts with each Step still running left unfinished.
 const unfinished = (parts: ReplyPart[]): ReplyPart[] =>
