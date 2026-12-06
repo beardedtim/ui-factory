@@ -7,6 +7,7 @@ the code, or by using the product. If you don't pick one, the agent asks before 
 
 You judge the work by what you see and do, never by the code. The agent may change how things look (the
 views, the pages and their Storybook stories, in every feature), and uses the Sessions behind them as they are.
+`task look` fails if its change touched anything else, naming each file.
 
 It does two kinds of work:
 

@@ -99,7 +99,7 @@ Ownership is by role, across every feature: whoever owns the views owns Chakra a
 owns the edge files owns the Framework and the outside. This amends [ADR 0010](./0010-working-modes.md):
 `/look-and-feel` may change three roles, named as file patterns, in any feature: views (`*.view.tsx`), pages
 (`*.page.tsx`) and their stories (`*.view.stories.tsx`, `*.page.stories.tsx`). It uses the Sessions, and the Screens
-they give, as they are.
+they give, as they are. `task look` fails a change that touched anything else (ADR 0010).
 
 ## Why features, and not a folder per kind of code
 

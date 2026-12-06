@@ -66,3 +66,14 @@ Then it names the same file patterns the check uses, and the command that runs t
 - Sessions are used as they are; a change that needs one edited is a handoff.
 - The limit is checked against what the change touched since main; how the check knows the mode is engineering's
   call, and ADR 0010 records it.
+- Settled by engineering, and recorded in ADR 0010: the mode is known by which command is run. `task look` is the
+  check, the look-and-feel skill makes it part of its "done when", and `task check` never runs it. Nothing stores the
+  mode: no marker file, no setting.
+- The look is six patterns, written once in `lookAndFeelLimit.ts` and held equal to the skill's by a test:
+  `src/**/*.view.tsx`, `src/**/*.page.tsx`, `src/**/*.view.stories.tsx`, `src/**/*.page.stories.tsx`,
+  `.tickets/*/*.md`, `.verification/**`. Archived tickets and verification are outside it.
+- "Since main" is the merge-base with `main`; `LOOK_BASE` names another branch. Committed, staged, edited and
+  untracked files all count, a deletion counts, and a rename counts by both names.
+- A view's or page's own test is a test, so it is outside the look.
+- The limit tells an agent that runs it; it does not stop one that doesn't. Work committed straight onto `main` has
+  already left the base, so only what is not yet committed there is seen.

@@ -16,7 +16,8 @@ for this project.
 
 `pnpm install`, then `task --list` for the commands (`task dev`, `task test`, `task lint`). `task check` says
 whether a change is OK by running everything, every time: lint, boundaries, every unit test, every story, then the
-end-to-end suite.
+end-to-end suite. `task look` says whether a `/look-and-feel` change stayed within the look; `task check` never runs
+it ([ADR 0010](./.docs/adr/0010-working-modes.md)).
 
 `task e2e` runs the end-to-end suite (`e2e/`) in a real browser against servers started from a fresh e2e build, on
 free ports it picks itself, so worktrees can run it side by side

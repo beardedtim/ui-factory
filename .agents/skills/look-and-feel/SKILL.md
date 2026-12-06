@@ -10,18 +10,23 @@ they can check without reading code.
 
 ## What You May Change
 
-- **Change** three roles, each a file pattern, in any folder under `src/`:
-  - views: `*.view.tsx`
-  - pages: `*.page.tsx`
-  - stories: `*.view.stories.tsx`, `*.page.stories.tsx`
+- **Change** three roles, each a file pattern, in any folder under `src/`, new files included:
+  - views: `src/**/*.view.tsx`
+  - pages: `src/**/*.page.tsx`
+  - stories: `src/**/*.view.stories.tsx`, `src/**/*.page.stories.tsx`
+- **Add** handoff tickets (`.tickets/*/*.md`) and recorded verification (`.verification/**`), never under `.archive/`.
 - **Use as they are** the Sessions (`*.session.*`) and the Screens they give, the types from logic, and the Fakes
   in stories.
 - **Keep state about the look** in `useState` or `useReducer`: open or closed, the selected tab, a draft in an
   input, a sort order on screen.
 
-Everything else belongs to engineering. When the change needs a new action or state on a Screen, a change to a
-Session, logic or an edge file, or a fix to a failing journey in `e2e/`, it is a **handoff**: explain in plain words
-what is needed and why, and write a handoff ticket with the flesh-it-out skill.
+Everything else belongs to engineering: logic, Sessions, edge files, every test (a view's own included), `e2e/`, the
+Guard files, the docs and the skills. When the change needs a new action or state on a Screen, a change to a Session,
+logic or an edge file, or a fix to a failing journey in `e2e/`, it is a **handoff**: explain in plain words what is
+needed and why, and write a handoff ticket with the flesh-it-out skill.
+
+This is a hard limit. `task look` fails when the change touched a file outside those patterns since it left `main`,
+committed or not, and names each one. Put each back as it is on `main`, and hand it off.
 
 ## 1. Agree to the Change
 
@@ -38,7 +43,7 @@ Done when: the user agrees what they will see and do once it's done.
 
 Work in this session, designing with the project-coding skill and testing with the testing skill.
 
-Done when: `task check` and `task e2e` pass. A failure you can't fix inside your three roles is a handoff.
+Done when: `task look`, `task check` and `task e2e` pass. A failure you can't fix inside your three roles is a handoff.
 
 ## 3. Show
 

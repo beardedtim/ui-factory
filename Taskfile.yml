@@ -45,6 +45,10 @@ tasks:
     desc: Check that every file is in a feature folder with its role in its name, and each role imports only the roles and packages it may (rules in .dependency-cruiser.cjs)
     cmd: pnpm boundaries
 
+  look:
+    desc: Say whether a /look-and-feel change stayed within the look (views, pages, their stories, handoff tickets, recorded verification) since it left main (`LOOK_BASE=<branch>` for another); task check never runs it
+    cmd: node lookAndFeelLimit.ts
+
   check:
     desc: Say whether a change is OK, by running everything (lint, boundaries, every unit test, every story, the end-to-end suite)
     cmds:
